@@ -133,8 +133,7 @@ class AdminHistoryAccessTests(ReturnFixture):
         self.client.force_login(make_admin())
         r = self.client.get(HISTORY)
         self.assertEqual(r.status_code, 200)
-        menu = {m["key"]: m for m in r.context["nav_menu"]}
-        self.assertTrue(menu["admin-history"]["ready"] and menu["admin-history"]["active"])
+        self.assertEqual([m["key"] for m in r.context["nav_menu"]], ["staff-requests"])  # ซ่อนจากเมนูก่อน แต่ URL ยังเข้าได้
         self.assertEqual(self.client.get(HISTORY + "?tab=units").status_code, 200)
         self.assertEqual(self.client.get(reverse("staff:history_detail", args=[self.req.pk])).status_code, 200)
         self.assertEqual(self.client.get(DAMAGED).status_code, 403)  # หน้าอื่นของเจ้าหน้าที่ยังเข้าไม่ได้

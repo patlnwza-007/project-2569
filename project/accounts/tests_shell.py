@@ -71,8 +71,8 @@ class MenuTests(TestCase):
         r = self.client.get(reverse("coming_soon", args=["staff-dashboard"]))
         self.assertEqual(self._menu_keys(r), [m.key for m in MENU[STAFF]])
         self.client.force_login(make_admin())
-        r = self.client.get(reverse("coming_soon", args=["user-list"]))
-        self.assertEqual(self._menu_keys(r), [m.key for m in MENU[ADMIN]])
+        r = self.client.get(reverse("admin_panel:staff_requests"))
+        self.assertEqual(self._menu_keys(r), ["staff-requests"])  # แอดมินมีหน้าเดียวก่อน
 
     def test_staff_menu_is_grouped_like_mockup(self):
         self.client.force_login(make_staff())

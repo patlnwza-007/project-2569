@@ -93,11 +93,10 @@ MENU = {
         NavItem("suggestion-review", "คำเสนอแนะสิ่งของ", "💡", "suggestion:review", group="คลังสิ่งของ"),
         NavItem("student-list", "รายชื่อผู้ยืม", "🎓", "staff_student:student_list", group="ผู้ใช้"),
     ],
+    # ตอนนี้แอดมินมีหน้าเดียว: ยืนยันสิทธิ์การขอเป็นเจ้าหน้าที่ (UC-40) · เมนูอื่นใน mockup ยังไม่เปิดใน Django
+    # (จัดการบัญชีและสิทธิ์ผู้ใช้ / จัดการคลังสิ่งของ / ประวัติการยืม-คืนทั้งระบบ) เพิ่มกลับเข้ามาที่นี่เมื่อทำเสร็จ
     ADMIN: [
-        NavItem("user-list", "จัดการบัญชีและสิทธิ์ผู้ใช้", "👥", "admin_panel:user_list"),
-        NavItem("item-overview", "จัดการคลังสิ่งของ", "📦", "staff_inventory:item_overview"),
         NavItem("staff-requests", "คำขอสิทธิ์เจ้าหน้าที่", "📨", "admin_panel:staff_requests", _staff_requests),
-        NavItem("admin-history", "ประวัติการยืม-คืนทั้งระบบ", "📜", "staff:all_history"),
     ],
 }
 

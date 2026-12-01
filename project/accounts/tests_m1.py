@@ -51,7 +51,7 @@ class AdminLoginTests(TestCase):
 
     def test_superuser_logs_in_and_lands_on_admin_home(self):
         r = self.client.post(ADMIN_LOGIN, {"username": "admin", "password": "s3cret-pass"}, follow=True)
-        self.assertEqual(r.redirect_chain[-1][0], reverse("coming_soon", args=["user-list"]))
+        self.assertEqual(r.redirect_chain[-1][0], reverse("admin_panel:staff_requests"))
         self.admin.refresh_from_db()
         self.assertIsNotNone(self.admin.last_login)          # ADMIN.last_login อัปเดต
         self.assertEqual(self.client.get("/admin/").status_code, 200)  # เปิด /admin/ ได้โดยไม่ต้อง login ซ้ำ

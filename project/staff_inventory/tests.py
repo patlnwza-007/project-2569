@@ -54,8 +54,7 @@ class AdminAccessTests(Fixture):
     def test_admin_sees_menu_and_pages(self):
         r = self.client.get(OVERVIEW)
         self.assertEqual(r.status_code, 200)
-        menu = {m["key"]: m for m in r.context["nav_menu"]}
-        self.assertTrue(menu["item-overview"]["ready"] and menu["item-overview"]["active"])
+        self.assertEqual([m["key"] for m in r.context["nav_menu"]], ["staff-requests"])  # ซ่อนจากเมนูก่อน แต่ URL ยังเข้าได้
         self.assertEqual(self.client.get(ADD).status_code, 200)
         self.assertEqual(self.client.get(url("item_edit", self.paper)).status_code, 200)
         detail = self.client.get(reverse("catalog:item_detail", args=[self.p1.pk]))
