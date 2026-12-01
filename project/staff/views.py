@@ -16,7 +16,6 @@ from accounts.roles import ADMIN, STAFF, get_ubu_user
 from borrow import services as borrow
 from borrow.models import BorrowItem, BorrowRequest, DamageReport, ReturnItem, ReturnRequest
 from catalog.models import Equipment
-from suggestion.models import Suggestion
 
 from . import services
 

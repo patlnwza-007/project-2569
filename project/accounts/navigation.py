@@ -47,11 +47,6 @@ def _damaged(_):
     )
 
 
-def _new_suggestions(_):
-    from suggestion.models import Suggestion
-    return Suggestion.objects.filter(status=Suggestion.Status.SUBMITTED).count()
-
-
 def _unpaid_rounds(_):
     from borrow.models import ReturnRequest
     from staff import services as staff_services
@@ -94,7 +89,7 @@ MENU = {
         NavItem("fines", "ค่าปรับและค่าชดใช้", "💰", "staff:fines", _unpaid_rounds, group="การยืม-คืน"),
         NavItem("item-overview", "จัดการคลังสิ่งของ", "📦", "staff_inventory:item_overview", group="คลังสิ่งของ"),
         NavItem("damaged-equipment", "ครุภัณฑ์เสียหาย", "⚠️", "staff:damaged_equipment", _damaged, group="คลังสิ่งของ"),
-        NavItem("suggestion-review", "คำเสนอแนะสิ่งของ", "💡", "suggestion:review", _new_suggestions, group="คลังสิ่งของ"),
+        NavItem("suggestion-review", "คำเสนอแนะสิ่งของ", "💡", "suggestion:review", group="คลังสิ่งของ"),
         NavItem("student-list", "รายชื่อผู้ยืม", "🎓", "staff_student:student_list", group="ผู้ใช้"),
     ],
     ADMIN: [
