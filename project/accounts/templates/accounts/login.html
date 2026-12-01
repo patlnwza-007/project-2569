@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load socialaccount %}
-{# UC-15 · mockup page-login.html — หน้าปกติแสดงเฉพาะ UBU SSO · ช่องทางผู้ดูแลระบบเปิดด้วย ?tab=admin #}
+{# UC-15 · mockup page-login.html — หน้าปกติแสดงเฉพาะ Google · ช่องทางผู้ดูแลระบบเปิดด้วย ?tab=admin #}
 
 {% block title %}เข้าสู่ระบบ · YuemDee{% endblock %}
 {% block main_class %}min-h-full p-6 flex flex-col items-center justify-center{% endblock %}
@@ -10,22 +10,22 @@
 <div class="bg-white rounded-3xl shadow-xl p-8 max-w-lg w-full border border-gray-100">
 
     {# แท็บแอดมินถูกซ่อนจากหน้าที่ทุกคนเห็น — แอดมินเข้าผ่าน ?tab=admin (ดู docs/conflicts.md) #}
-    <!-- TAB 1: UBU SSO -->
+    <!-- TAB 1: Google -->
     {% if active_tab == 'sso' %}
     <div id="p_login_tab_sso">
         <div class="text-center mb-6">
             <div class="text-4xl mb-2">🔐</div>
-            <h1 class="text-lg font-bold text-gray-800">เข้าสู่ระบบด้วย UBU Single Sign-On</h1>
-            <p class="text-xs text-gray-500 mt-1">ยืนยันตัวตนผ่านบริการกลางของมหาวิทยาลัยอุบลราชธานี (@ubu.ac.th)</p>
+            <h1 class="text-lg font-bold text-gray-800">เข้าสู่ระบบด้วย Google</h1>
+            <p class="text-xs text-gray-500 mt-1">ยืนยันตัวตนด้วยบัญชี Google ของคุณ</p>
         </div>
         <form method="post" action="{% provider_login_url 'google' %}">
             {% csrf_token %}
             <button type="submit" id="p_login_sso_btn"
                     class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl px-4 py-3 text-sm shadow-sm transition flex items-center justify-center gap-2">
-                <span>🏛️</span> เข้าสู่ระบบด้วยอีเมล UBU (@ubu.ac.th)
+                เข้าสู่ระบบด้วย Google
             </button>
         </form>
-        <p class="text-[11px] text-gray-400 text-center mt-3">ครั้งแรกที่เข้าใช้งาน นักศึกษาต้องบันทึกรหัสนักศึกษาและเบอร์โทรศัพท์</p>
+        <p class="text-[11px] text-gray-400 text-center mt-3">ครั้งแรกที่เข้าใช้งาน ต้องบันทึกชื่อและเบอร์โทรศัพท์</p>
     </div>
 
     {% else %}
@@ -34,7 +34,7 @@
         <div class="text-center mb-5">
             <div class="text-4xl mb-2">🛠️</div>
             <h1 class="text-lg font-bold text-gray-800">เข้าสู่ระบบผู้ดูแลระบบ (Admin)</h1>
-            <p class="text-xs text-gray-500 mt-1">ใช้บัญชี Local Database บัญชีเดียวกับ <b>Django Admin Backend (/admin/)</b><br>ไม่ต้องใช้บัญชีอีเมล UBU SSO</p>
+            <p class="text-xs text-gray-500 mt-1">ใช้บัญชี Local Database บัญชีเดียวกับ <b>Django Admin Backend (/admin/)</b><br>ไม่ต้องใช้บัญชี Google</p>
         </div>
 
         <div class="bg-purple-50/90 border border-purple-200 text-purple-900 rounded-2xl p-3.5 mb-5 text-xs flex items-start gap-2.5 shadow-sm">
@@ -60,7 +60,7 @@
             </button>
         </form>
         <div class="mt-4 text-center">
-            <a href="{% url 'accounts:login' %}" class="text-xs text-gray-500 hover:text-blue-700 hover:underline">← เข้าสู่ระบบด้วย UBU SSO</a>
+            <a href="{% url 'accounts:login' %}" class="text-xs text-gray-500 hover:text-blue-700 hover:underline">← เข้าสู่ระบบด้วย Google</a>
         </div>
     </div>
     {% endif %}

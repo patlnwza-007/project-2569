@@ -102,7 +102,8 @@ SOCIALACCOUNT_PROVIDERS = {
     }
 }
 
-# บังคับให้ล็อกอินผ่าน Google (UBU SSO) ได้เฉพาะอีเมล @ubu.ac.th เท่านั้น
+# เข้าสู่ระบบด้วย Google · ปิดการสมัครบัญชีแบบอีเมล/รหัสผ่าน
+ACCOUNT_ADAPTER = 'accounts.adapters.NoLocalSignupAccountAdapter'
 SOCIALACCOUNT_ADAPTER = 'accounts.adapters.UBUSocialAccountAdapter'
 
 SOCIALACCOUNT_LOGIN_ON_GET = True

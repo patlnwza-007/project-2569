@@ -82,9 +82,17 @@ class SSOAdapterTests(TestCase):
     def _login(self, email):
         return SimpleNamespace(user=SimpleNamespace(email=email))
 
-    def test_non_ubu_email_rejected(self):
+    def test_any_google_email_accepted(self):
+        UBUSocialAccountAdapter().pre_social_login(self._request(), self._login("x@gmail.com"))
+
+    def test_missing_email_rejected(self):
         with self.assertRaises(ImmediateHttpResponse):
-            UBUSocialAccountAdapter().pre_social_login(self._request(), self._login("x@gmail.com"))
+            UBUSocialAccountAdapter().pre_social_login(self._request(), self._login(""))
+
+    def test_local_signup_closed(self):
+        r = self.client.post("/accounts/signup/", {"email": "a@gmail.com", "username": "a", "password1": "x9!Kd02pQz", "password2": "x9!Kd02pQz"})
+        self.assertFalse(User.objects.filter(username="a").exists())
+        self.assertNotContains(r, 'name="password1"')
 
     def test_blocked_user_rejected(self):
         UbuUser.objects.create(email="b@ubu.ac.th", blocked=True, block_reason="ค้างคืน")
@@ -124,31 +132,21 @@ class FirstTimeSetupTests(TestCase):
         self.client.force_login(self.auth)
 
     def _post(self, **data):
-        payload = {"name": "สมใจ ใหม่", "student_id": "66114549999", "phone": "0899999999"} | data
+        payload = {"name": "สมใจ ใหม่", "phone": "0899999999"} | data
         return self.client.post(ONBOARDING, payload)
 
     def test_valid_saves_and_goes_home(self):
         r = self._post()
         self.assertRedirects(r, "/", fetch_redirect_response=False)
         s = Student.objects.get(pk=self.auth.ubu_user.pk)
-        self.assertEqual((s.student_id, s.phone, s.user.name), ("66114549999", "0899999999", "สมใจ ใหม่"))
+        self.assertEqual((s.student_id, s.phone, s.user.name), (None, "0899999999", "สมใจ ใหม่"))
         self.assertTrue(s.is_profile_complete)
-
-    def test_student_id_must_be_11_digits(self):
-        r = self._post(student_id="6611")
-        self.assertFormError(r.context["form"], "student_id", "กรุณากรอกรหัสนักศึกษาให้ถูกต้อง (เป็นตัวเลข 11 หลัก)")
-        self.assertFalse(Student.objects.get(pk=self.auth.ubu_user.pk).is_profile_complete)
 
     def test_phone_format(self):
         """ตัดสินใจ M1 ข้อ 1: ^0[689]\\d{8}$"""
         for bad in ["0212345678", "08123", "08a2345678"]:
             with self.subTest(phone=bad):
                 self.assertFormError(self._post(phone=bad).context["form"], "phone", PHONE_MESSAGE)
-
-    def test_duplicate_student_id(self):
-        make_student("other@ubu.ac.th")  # ใช้ 66114540001
-        r = self._post(student_id="66114540001")
-        self.assertIn("ถูกใช้งานแล้ว", r.context["form"].errors["student_id"][0])
 
     def test_complete_student_is_sent_home(self):
         self._post()
@@ -169,7 +167,7 @@ class ProfileTests(TestCase):
         r = self.client.get(PROFILE)
         self.assertFalse(r.context["edit_mode"])
         self.assertContains(r, 'id="p_profile_btn_edit"')
-        self.assertContains(r, "66114540001")
+        self.assertNotContains(r, "รหัสนักศึกษา")
         self.assertContains(r, "s1@ubu.ac.th")
         self.assertNotContains(r, 'id="p_profile_f-phone"')
 

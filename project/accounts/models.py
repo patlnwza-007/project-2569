@@ -12,7 +12,6 @@ from django.db.models import Q
 
 STUDENT_ID_VALIDATOR = RegexValidator(r"^\d{11}$", "รหัสนักศึกษาต้องเป็นตัวเลข 11 หลัก")
 PHONE_VALIDATOR = RegexValidator(r"^0[689]\d{8}$", "เบอร์โทรศัพท์ต้องเป็นตัวเลข 10 หลัก ขึ้นต้นด้วย 06, 08 หรือ 09")
-UBU_EMAIL_DOMAIN = "ubu.ac.th"
 
 
 class Admin(models.Model):
@@ -23,7 +22,7 @@ class Admin(models.Model):
         verbose_name="บัญชี login (Django superuser)",
     )
     name = models.CharField("ชื่อผู้ดูแลระบบ", max_length=150, blank=True)
-    email = models.EmailField("อีเมล (ไม่บังคับ @ubu)", blank=True)
+    email = models.EmailField("อีเมล (ไม่บังคับ)", blank=True)
     created_at = models.DateTimeField("วันที่สร้างบัญชี", auto_now_add=True)
 
     class Meta:
@@ -56,7 +55,7 @@ class UbuUser(models.Model):
         help_text="ว่างได้ กรณีแอดมินตั้ง Role Override ไว้ล่วงหน้าให้อีเมลที่ยังไม่เคย login (UC-33)",
     )
     name = models.CharField("ชื่อ-นามสกุล", max_length=150, blank=True)
-    email = models.EmailField("อีเมล @ubu.ac.th", unique=True)
+    email = models.EmailField("อีเมลจากบัญชี Google", unique=True)
     first_login = models.DateTimeField("เข้าสู่ระบบครั้งแรก", null=True, blank=True)
     created_at = models.DateTimeField("วันที่สร้างบัญชี", auto_now_add=True)
     blocked = models.BooleanField("สถานะระงับสิทธิ์", default=False)
@@ -72,8 +71,8 @@ class UbuUser(models.Model):
 
     class Meta:
         db_table = "user"
-        verbose_name = "ผู้ใช้ UBU SSO (USER)"
-        verbose_name_plural = "ผู้ใช้ UBU SSO (USER)"
+        verbose_name = "ผู้ใช้ (USER)"
+        verbose_name_plural = "ผู้ใช้ (USER)"
         constraints = [
             models.CheckConstraint(
                 condition=Q(blocked_by_staff__isnull=True) | Q(blocked_by_admin__isnull=True),
@@ -96,10 +95,6 @@ class UbuUser(models.Model):
     @property
     def is_staff_member(self):
         return hasattr(self, "staff")
-
-    def clean(self):
-        if self.email and not self.email.lower().endswith(f"@{UBU_EMAIL_DOMAIN}"):
-            raise ValidationError({"email": f"ต้องเป็นอีเมล @{UBU_EMAIL_DOMAIN} เท่านั้น"})
 
 
 class Student(models.Model):
@@ -126,7 +121,7 @@ class Student(models.Model):
     @property
     def is_profile_complete(self):
         """UC-13 / UC-06: ต้องมีรหัสนักศึกษาและเบอร์โทรก่อนส่งคำขอยืม"""
-        return bool(self.student_id and self.phone)
+        return bool(self.phone)  # รหัสนักศึกษาไม่บังคับ (ผู้ยืมไม่จำเป็นต้องเป็นนักศึกษา)
 
 
 class Staff(models.Model):

@@ -58,9 +58,8 @@ class SSOLinkTests(TestCase):
 
 
 class UbuUserRuleTests(TestCase):
-    def test_email_must_be_ubu(self):
-        with self.assertRaises(ValidationError):
-            UbuUser(email="someone@gmail.com").full_clean()
+    def test_any_google_email_allowed(self):
+        UbuUser(email="someone@gmail.com").full_clean()
 
     def test_blocked_by_only_one(self):
         """ERD: blocked_by_staff / blocked_by_admin อย่างใดอย่างหนึ่งเท่านั้น"""

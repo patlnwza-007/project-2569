@@ -22,7 +22,7 @@
         <div class="flex items-center justify-between pb-3 border-b border-gray-100">
             <div>
                 <h2 class="text-base font-bold text-gray-800">ข้อมูลบัญชีผู้ใช้</h2>
-                <p class="text-xs text-gray-500">ข้อมูลที่ลงทะเบียนผ่านบัญชีมหาวิทยาลัย (@ubu.ac.th)</p>
+                <p class="text-xs text-gray-500">ข้อมูลที่ลงทะเบียนผ่านบัญชี Google</p>
             </div>
             {% if not edit_mode %}
             <a id="p_profile_btn_edit" href="?edit=1"
@@ -32,14 +32,6 @@
             {% else %}
             <span class="text-[11px] font-semibold text-blue-700 bg-blue-50 px-2.5 py-1 rounded-full">โหมดแก้ไข</span>
             {% endif %}
-        </div>
-
-        <div>
-            <label class="text-xs font-semibold text-gray-500 uppercase tracking-wider">รหัสนักศึกษา (11 หลัก)</label>
-            <div id="p_profile_view_id" class="mt-1 font-mono text-sm font-bold text-gray-800 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 flex justify-between">
-                <span>{{ student.student_id|default:"-" }}</span>
-                {% if edit_mode %}<span class="text-xs font-normal text-gray-400">🔒 แก้ไขไม่ได้</span>{% endif %}
-            </div>
         </div>
 
         <div>
@@ -57,7 +49,7 @@
         </div>
 
         <div>
-            <label class="text-xs font-semibold text-gray-500 uppercase tracking-wider">อีเมลมหาวิทยาลัย</label>
+            <label class="text-xs font-semibold text-gray-500 uppercase tracking-wider">อีเมล</label>
             <div id="p_profile_view_email" class="mt-1 font-mono text-sm text-gray-700 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 flex justify-between">
                 <span>{{ ubu_user.email }}</span>
                 {% if edit_mode %}<span class="text-xs font-normal text-gray-400">🔒 แก้ไขไม่ได้</span>{% endif %}

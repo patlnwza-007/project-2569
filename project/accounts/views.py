@@ -94,14 +94,14 @@ def _safe_next(request):
 
 @login_required
 def first_time_setup_view(request):
-    """UC-15 ข้อ 3ก (FirstTimeSetupView): บันทึกรหัสนักศึกษา 11 หลัก + เบอร์โทร 10 หลัก ก่อนเข้าใช้งาน"""
+    """UC-15 ข้อ 3ก (FirstTimeSetupView): บันทึกชื่อ + เบอร์โทร 10 หลัก ก่อนเข้าใช้งาน"""
     ubu = get_ubu_user(request.user)
     if not ubu or not ubu.is_student or ubu.student.is_profile_complete:
         return redirect('home')
     student = ubu.student
     form = FirstTimeSetupForm(
         request.POST or None, student=student,
-        initial={'name': ubu.name, 'student_id': student.student_id or '', 'phone': student.phone},
+        initial={'name': ubu.name, 'phone': student.phone},
     )
     if request.method == 'POST' and form.is_valid():
         form.save()

@@ -1,16 +1,24 @@
+from allauth.account.adapter import DefaultAccountAdapter
 from allauth.core.exceptions import ImmediateHttpResponse
 from allauth.socialaccount.adapter import DefaultSocialAccountAdapter
 from django.contrib import messages
 from django.shortcuts import redirect
 
-from .models import UBU_EMAIL_DOMAIN, UbuUser
+from .models import UbuUser
 from .services import link_sso_user
+
+
+class NoLocalSignupAccountAdapter(DefaultAccountAdapter):
+    """ปิดการสมัครด้วยอีเมล/รหัสผ่านที่ /accounts/signup/ (UC-15 เข้าได้ด้วย Google หรือ Django Admin เท่านั้น)"""
+
+    def is_open_for_signup(self, request):
+        return False
 
 
 class UBUSocialAccountAdapter(DefaultSocialAccountAdapter):
     """
-    UC-15 ช่องทางที่ 1: เข้าสู่ระบบผ่าน UBU SSO (Google @ubu.ac.th) เท่านั้น
-    - ปฏิเสธอีเมลที่ไม่ใช่ @ubu.ac.th
+    UC-15 ช่องทางที่ 1: เข้าสู่ระบบด้วยบัญชี Google
+    - ปฏิเสธบัญชีที่ไม่ส่งอีเมลมาให้ (ระบบใช้อีเมลระบุตัวผู้ใช้)
     - ปฏิเสธบัญชีที่ถูกระงับสิทธิ์
     - login ครั้งแรก → สร้าง USER + STUDENT
     """
@@ -21,8 +29,8 @@ class UBUSocialAccountAdapter(DefaultSocialAccountAdapter):
 
     def pre_social_login(self, request, sociallogin):
         email = (sociallogin.user.email or "").lower()
-        if not email.endswith(f"@{UBU_EMAIL_DOMAIN}"):
-            self._reject(request, f"ระบบอนุญาตให้เข้าใช้งานด้วยอีเมลมหาวิทยาลัย (@{UBU_EMAIL_DOMAIN}) เท่านั้น")
+        if not email:
+            self._reject(request, "ไม่ได้รับอีเมลจากบัญชี Google จึงเข้าสู่ระบบไม่ได้")
         ubu_user = UbuUser.objects.filter(email=email).first()
         if ubu_user and ubu_user.blocked:
             reason = f" เหตุผล: {ubu_user.block_reason}" if ubu_user.block_reason else ""
@@ -30,7 +38,7 @@ class UBUSocialAccountAdapter(DefaultSocialAccountAdapter):
 
     def is_open_for_signup(self, request, sociallogin):
         email = (sociallogin.user.email or "").lower()
-        return email.endswith(f"@{UBU_EMAIL_DOMAIN}")
+        return bool(email)
 
     def save_user(self, request, sociallogin, form=None):
         user = super().save_user(request, sociallogin, form)
