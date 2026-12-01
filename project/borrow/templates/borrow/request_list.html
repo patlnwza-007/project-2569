@@ -34,6 +34,13 @@
     </div>
     {% endif %}
 
+    {% if staff_pending %}
+    <div id="p_request_staff_pending" class="mb-5 bg-amber-50 border border-amber-300 rounded-2xl p-4 text-xs text-amber-900">
+        <p class="font-bold text-sm">คำขอสิทธิ์เจ้าหน้าที่ของคุณอยู่ระหว่างรอแอดมินพิจารณา</p>
+        <p class="mt-1 text-amber-800">ระหว่างนี้ใช้งานในฐานะผู้ยืมได้ตามปกติ · ดูรายละเอียดได้ที่เมนู "โปรไฟล์ส่วนตัว"</p>
+    </div>
+    {% endif %}
+
     {% if alerts %}
     <div id="p_request_alert" class="border rounded-2xl p-4 mb-5 {% if has_overdue %}bg-red-50 border-red-300 text-red-800{% else %}bg-amber-50 border-amber-300 text-amber-800{% endif %}">
         <div class="font-bold text-sm mb-2">{% if has_overdue %}มีรายการเร่งด่วน{% else %}แจ้งเตือน{% endif %}</div>

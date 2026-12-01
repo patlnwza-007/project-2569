@@ -257,6 +257,7 @@ def request_list_view(request):
     return render(request, "borrow/request_list.html", {
         "student": student, "summary": services.home_summary(student, today), "cards": cards,
         "alerts": alerts, "has_overdue": has_overdue, "debt": _home_debt(student),
+        "staff_pending": student.staff_requests.filter(status="PENDING").exists(),
     })
 
 
