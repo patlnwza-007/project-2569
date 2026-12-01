@@ -100,6 +100,11 @@ def reject_request(staff, borrow_request, reason):
 
 
 # ---- UC-18 ตรวจรับคืน + UC-36 ค่าปรับ -----------------------------------------
+def announce_date(pending):
+    """วันที่ผู้ยืมแจ้งคืน = วันที่ของ RETURN_REQUEST.created_at (ERD: ค่าปรับคิดถึงวันนี้ ไม่ใช่วันที่เจ้าหน้าที่ตรวจรับ)"""
+    return timezone.localtime(pending.created_at).date()
+
+
 def outstanding_lines(borrow_request):
     """ของที่ยังไม่คืน + สิ่งที่นักศึกษาแจ้งไว้ (ถ้ามี): [(bi, outstanding, declared ReturnItem|None)]"""
     pending = borrow.pending_return(borrow_request)
@@ -112,6 +117,7 @@ def confirm_return(staff, borrow_request, rows, custom_fine=None, fine_reason=""
     """UC-18: ยืนยันรับคืน
 
     rows = [(borrow_item_id, qty, condition, lost_compensation, note)]
+    ค่าปรับคิดถึงวันที่ผู้ยืมแจ้งคืน (ชิ้นที่ไม่ได้แจ้งไว้คิดถึงวันที่ตรวจรับ)
     ไม่มีการแจ้งคืนจากนักศึกษา → สร้าง RETURN_REQUEST ให้ (ตัดสินใจ M6 ข้อ 3)
     """
     today = today or timezone.localdate()
@@ -128,6 +134,7 @@ def confirm_return(staff, borrow_request, rows, custom_fine=None, fine_reason=""
                                                  note=WALK_IN_NOTE)
     declared_photos = dict(rr.items.values_list("borrow_item_id", "photo"))  # เก็บรูปรายชิ้นที่ นศ. แนบไว้
     declared_ids = set(declared_photos)
+    notified_on = announce_date(rr) if pending else today
     rr.items.all().delete()
 
     received, notify_items, equipment_notes = set(), [], []
@@ -149,7 +156,7 @@ def confirm_return(staff, borrow_request, rows, custom_fine=None, fine_reason=""
                 comp = (item.purchase_price * qty).quantize(Decimal("0.01"))
         ReturnItem.objects.create(
             return_request=rr, borrow_item=bi, qty_returned=qty, condition_status=condition,
-            fine=borrow.compute_fine(bi, today, qty), lost_compensation=comp, photo=declared_photos.get(bi_id) or "",
+            fine=borrow.compute_fine(bi, notified_on if bi_id in declared_ids else today, qty), lost_compensation=comp, photo=declared_photos.get(bi_id) or "",
         )
         received.add(bi_id)
         note = (note or "").strip()

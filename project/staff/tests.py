@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from accounts.tests_shell import make_staff, make_student
 from borrow import services as borrow
+from borrow.tests_m3b import png
 from borrow.models import BorrowItem, BorrowRequest, Queue, ReturnItem, ReturnRequest
 from catalog.models import Equipment, Item
 from catalog.services import create_item
@@ -81,6 +82,40 @@ class DashboardTests(Fixture):
     def test_no_banner_when_nothing_to_do(self):
         r = self.client.get(reverse("staff:dashboard"))
         self.assertNotContains(r, 'id="p_dashboard_banner"')
+
+
+class FineDateTests(Fixture):
+    """UC-18: ค่าปรับคิดถึงวันที่ผู้ยืมแจ้งคืน ไม่ใช่วันที่เจ้าหน้าที่ตรวจรับ (ตาม ERD)"""
+
+    def _loan(self):
+        req = self.request_for(self.st, (self.hdmi, 1))
+        services.approve_request(self.staff, req, [bi.pk for bi in req.items.all()])
+        bi = req.items.get()
+        BorrowItem.objects.filter(pk=bi.pk).update(due_date=timezone.localdate() - timedelta(days=10))
+        bi.refresh_from_db()
+        return req, bi
+
+    def test_fine_counts_to_announce_date(self):
+        req, bi = self._loan()
+        rr = borrow.notify_return(self.st, req, [(bi.pk, 1, "NORMAL", "", png())])
+        # แจ้งคืนเมื่อ 6 วันก่อน (เลยกำหนด 4 วัน) แต่เจ้าหน้าที่ตรวจรับวันนี้ (เลยกำหนด 10 วัน)
+        ReturnRequest.objects.filter(pk=rr.pk).update(created_at=timezone.now() - timedelta(days=6))
+        services.confirm_return(self.staff, req, [(bi.pk, 1, "NORMAL", "", "")])
+        item = ReturnItem.objects.get(borrow_item=bi)
+        self.assertEqual(item.fine, Decimal("40.00"))  # 4 วัน × 10 บาท
+
+    def test_not_announced_counts_to_inspection_date(self):
+        req, bi = self._loan()
+        services.confirm_return(self.staff, req, [(bi.pk, 1, "NORMAL", "", "")])
+        self.assertEqual(ReturnItem.objects.get(borrow_item=bi).fine, Decimal("100.00"))  # 10 วัน × 10 บาท
+
+    def test_return_list_preview_uses_announce_date(self):
+        req, bi = self._loan()
+        rr = borrow.notify_return(self.st, req, [(bi.pk, 1, "NORMAL", "", png())])
+        ReturnRequest.objects.filter(pk=rr.pk).update(created_at=timezone.now() - timedelta(days=6))
+        r = self.client.get(reverse("staff:return_list"))
+        row = r.context["cards"][0]["rows"][0]
+        self.assertEqual((row["late_days"], row["fine_preview"]), (4, Decimal("40.00")))
 
 
 class ApproveTests(Fixture):

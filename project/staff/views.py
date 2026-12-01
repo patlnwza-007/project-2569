@@ -170,9 +170,12 @@ def return_list_view(request):
         partial = any(bi.qty_returned for bi in r.items.all())
         if (tab == "overdue" and not overdue) or (tab == "partial" and not partial):
             continue
-        rows = [{"bi": bi, "left": left, "declared": d,
-                 "fine_preview": borrow.compute_fine(bi, today, left),
-                 "late_days": max(0, (today - bi.due_date).days) if bi.due_date else 0} for bi, left, d in lines]
+        rows = []
+        for bi, left, d in lines:
+            until = services.announce_date(pending) if d else today  # แจ้งคืนแล้วคิดถึงวันที่แจ้ง
+            rows.append({"bi": bi, "left": left, "declared": d,
+                         "fine_preview": borrow.compute_fine(bi, until, left),
+                         "late_days": max(0, (until - bi.due_date).days) if bi.due_date else 0})
         cards.append({"req": r, "pending": pending, "rows": rows, "overdue": overdue, "partial": partial,
                       "returned": sum(bi.qty_returned for bi in r.items.all() if bi.item.is_returnable),
                       "total": sum(bi.qty for bi in r.items.all() if bi.item.is_returnable)})
