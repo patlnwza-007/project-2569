@@ -320,7 +320,7 @@ class ReturnTests(ReturnFixture):
         self.req.refresh_from_db()
         self.assertEqual(self.req.status, S.RETURNED)
         rr = ReturnRequest.objects.get()
-        self.assertEqual((rr.status, rr.inspected_by, rr.is_walk_in), ("RETURNED", self.staff, False))
+        self.assertEqual((rr.status, rr.inspected_by), ("RETURNED", self.staff))
         self.assertEqual(self.fresh(self.proj).equipment.status, Equipment.Status.AVAILABLE)
         self.assertEqual(self.fresh(self.hdmi).durablematerial.qty_available, 10)
 
@@ -573,26 +573,3 @@ class QueueHoldDisplayTests(ReturnFixture):
 
 
 
-class ReturnSourceBadgeTests(ReturnFixture):
-    """ป้ายวิธีคืนในประวัติ: รับคืนที่เคาน์เตอร์ vs แจ้งคืนผ่านระบบ"""
-
-    def test_old_walk_in_rounds_still_show_badge(self):
-        """ใบรับคืนที่เคาน์เตอร์ที่บันทึกไว้ก่อนตัดความสามารถนี้ ยังแสดงป้ายในประวัติ"""
-        self.confirm([(self.proj_bi, 1, "NORMAL")])
-        ReturnRequest.objects.update(note=services.WALK_IN_NOTE)
-        rr = ReturnRequest.objects.get()
-        self.assertTrue(rr.is_walk_in)
-        r = self.client.get(reverse("staff:history_detail", args=[self.req.pk]))
-        self.assertContains(r, 'data-source="counter"')
-        r = self.client.get(reverse("staff:all_history"))
-        self.assertContains(r, "รับคืนที่เคาน์เตอร์")
-
-    def test_notified_badge(self):
-        from borrow.tests_m3b import png
-        from django.test import override_settings
-        with override_settings(MEDIA_ROOT="/tmp/yuemdee-test-media-6a"):
-            borrow.notify_return(self.st, self.req, [(self.proj_bi.pk, 1, "NORMAL", "", png())])
-            self.confirm([(self.proj_bi, 1, "NORMAL")])
-        self.assertFalse(ReturnRequest.objects.get().is_walk_in)
-        r = self.client.get(reverse("staff:history_detail", args=[self.req.pk]))
-        self.assertContains(r, 'data-source="notified"')

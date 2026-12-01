@@ -14,7 +14,6 @@ from catalog.models import DurableMaterial, Equipment
 
 S = BorrowRequest.Status
 C = ReturnItem.Condition
-WALK_IN_NOTE = ReturnRequest.WALK_IN_NOTE
 
 
 def _money(value, field):

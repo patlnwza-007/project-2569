@@ -174,7 +174,6 @@ class ReturnRequest(models.Model):
     custom_fine = models.DecimalField("ยอดค่าปรับที่เรียกเก็บจริง", null=True, blank=True, **MONEY)
     paid = models.BooleanField("ชำระเงินแล้ว (ทั้งใบ: ค่าปรับ + ค่าชดใช้)", default=False)
     fine_reason = models.TextField("เหตุผลการปรับ/ลดหย่อน", blank=True)
-    note = models.TextField("หมายเหตุการส่งคืน", blank=True)
     created_at = models.DateTimeField("วันที่แจ้งคืน", auto_now_add=True)
     returned_at = models.DateTimeField("วันที่ตรวจรับคืนสำเร็จ", null=True, blank=True)
 
@@ -186,13 +185,6 @@ class ReturnRequest(models.Model):
 
     def __str__(self):
         return f"แจ้งคืน #{self.pk} · คำขอ #{self.borrow_request_id}"
-
-    WALK_IN_NOTE = "รับคืนที่เคาน์เตอร์ (นักศึกษาไม่ได้แจ้งคืนในระบบ)"
-
-    @property
-    def is_walk_in(self):
-        """เจ้าหน้าที่รับคืนที่เคาน์เตอร์โดยนักศึกษาไม่ได้แจ้งคืนในระบบ (ตัดสินใจ M6 ข้อ 3)"""
-        return (self.note or "").startswith(self.WALK_IN_NOTE)
 
     @property
     def total_fine(self):

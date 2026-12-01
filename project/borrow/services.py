@@ -362,7 +362,7 @@ def pending_return(borrow_request):
 
 
 @transaction.atomic
-def notify_return(student, borrow_request, selections, note=""):
+def notify_return(student, borrow_request, selections):
     """UC-08: แจ้งคืนบางส่วน/ทั้งหมด → RETURN_PENDING
 
     selections = [(borrow_item_id, qty, condition, description, item_photo)]
@@ -401,8 +401,6 @@ def notify_return(student, borrow_request, selections, note=""):
                                   note=desc, photo=item_photo or "")
         if bi.item.is_equipment:
             Equipment.objects.filter(pk=bi.item_id).update(status=Equipment.Status.RETURN_PENDING)
-    rr.note = (note or "").strip()  # หมายเหตุรวมของรอบ · หมายเหตุรายชิ้นอยู่ที่ RETURN_ITEM.note
-    rr.save(update_fields=["note"])
     req.status = BorrowRequest.Status.RETURN_PENDING
     req.save(update_fields=["status"])
     return rr

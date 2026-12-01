@@ -64,14 +64,14 @@ class ReturnTests(Fixture):
     def test_partial_return_with_conditions(self):
         r = self.client.post(self.url, {
             f"pick_{self.hdmi_bi.pk}": "1", f"qty_{self.hdmi_bi.pk}": "2", f"cond_{self.hdmi_bi.pk}": "DAMAGED",
-            f"desc_{self.hdmi_bi.pk}": "หัวงอ", f"photo_{self.hdmi_bi.pk}": png(), "note": "มาคืนช่วงบ่าย"})
+            f"desc_{self.hdmi_bi.pk}": "หัวงอ", f"photo_{self.hdmi_bi.pk}": png()})
         self.assertRedirects(r, reverse("borrow:request_list"))
         self.req.refresh_from_db()
         self.assertEqual(self.req.status, "RETURN_PENDING")
         rr = ReturnRequest.objects.get()
         self.assertTrue(rr.items.get().photo)      # รูปรายชิ้น (แนบได้)
         self.assertFalse(hasattr(rr, "return_photo"))  # ERD ไม่มีรูปรวมทั้งรอบ
-        self.assertEqual(rr.note, "มาคืนช่วงบ่าย")  # หมายเหตุรวมของรอบ
+        self.assertFalse(hasattr(rr, "note"))  # ERD ไม่มีหมายเหตุรวมทั้งรอบ
         ri = rr.items.get()
         # ผู้ยืมแจ้งสภาพและหมายเหตุรายชิ้น · ผลตรวจจริงของเจ้าหน้าที่ยังว่างจนกว่าจะตรวจรับ
         self.assertEqual((ri.qty_returned, ri.declared_condition, ri.note), (2, "DAMAGED", "หัวงอ"))
