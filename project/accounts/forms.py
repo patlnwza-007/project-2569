@@ -2,7 +2,7 @@ from django import forms
 from django.contrib.auth.forms import AuthenticationForm
 from django.core.validators import RegexValidator
 
-from .models import Student
+from .models import Student, UbuUser
 from .services import can_request_staff, submit_staff_request
 
 INVALID_LOGIN = "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง"
@@ -58,16 +58,15 @@ class FirstTimeSetupForm(forms.Form):
     def save(self):
         ubu = self.student.user
         ubu.name = self.cleaned_data["name"]
-        ubu.save(update_fields=["name"])
-        self.student.phone = self.cleaned_data["phone"]
-        self.student.save(update_fields=["phone"])
+        ubu.phone = self.cleaned_data["phone"]
+        ubu.save(update_fields=["name", "phone"])
         if self.offer_staff and self.cleaned_data.get("want_staff"):
             submit_staff_request(self.student, self.cleaned_data["staff_reason"])
         return self.student
 
 
 class ProfileForm(forms.ModelForm):
-    """UC-13: โหมดแก้ไขของโปรไฟล์ แก้ได้ชื่อ-นามสกุลและเบอร์โทร (อีเมลล็อก)
+    """UC-13: โหมดแก้ไขของโปรไฟล์ แก้ได้ชื่อ-นามสกุลและเบอร์โทร (อีเมลล็อก) ใช้ได้ทั้งผู้ยืมและเจ้าหน้าที่
 
     ชื่อแก้ได้เพิ่มจาก UC-13 (ผู้ใช้ขอ 2026-11-13 · ดู docs/conflicts.md)
     """
@@ -76,12 +75,11 @@ class ProfileForm(forms.ModelForm):
     phone = forms.CharField(label="เบอร์โทรศัพท์ติดต่อ", max_length=10, validators=[phone_validator])
 
     class Meta:
-        model = Student
-        fields = ["phone"]
+        model = UbuUser
+        fields = ["name", "phone"]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["name"].initial = self.instance.user.name
         self.fields["name"].widget.attrs.update({
             "id": "p_profile_f-name",
             "class": "w-full border border-blue-400 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20",
@@ -97,11 +95,3 @@ class ProfileForm(forms.ModelForm):
         if not name:
             raise forms.ValidationError("กรุณากรอกชื่อ - นามสกุล")
         return name
-
-    def save(self, commit=True):
-        student = super().save(commit=commit)
-        ubu = student.user
-        ubu.name = self.cleaned_data["name"]
-        if commit:
-            ubu.save(update_fields=["name"])
-        return student

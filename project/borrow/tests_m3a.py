@@ -6,7 +6,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from accounts.models import Student
+from accounts.models import Student, UbuUser
 from accounts.tests_shell import make_staff, make_student
 from catalog.models import Equipment, Item
 from catalog.services import create_item
@@ -36,8 +36,10 @@ class Fixture(TestCase):
     def other_student(self, n=2):
         a = make_student(f"o{n}@ubu.ac.th", complete=False)
         s = a.ubu_user.student
-        s.student_id, s.phone = f"6611454000{n}", "0899999999"
+        s.student_id = f"6611454000{n}"
         s.save()
+        s.user.phone = "0899999999"
+        s.user.save()
         return a, s
 
     def reload(self, *items):
@@ -136,7 +138,7 @@ class SubmitTests(Fixture):
 
     def test_incomplete_profile_goes_to_profile_and_back(self):
         """UC-06 Alternative → UC-13"""
-        Student.objects.filter(pk=self.student.pk).update(phone="")
+        UbuUser.objects.filter(pk=self.student.pk).update(phone="")
         self.client.post(add(self.paper), {"qty": "1"})
         # middleware ส่งไปหน้ากรอกข้อมูลครั้งแรกเพราะข้อมูลไม่ครบ (นศ. ที่ไม่มีเบอร์ = ข้อมูลไม่ครบ)
         r = self.client.get(NEW)

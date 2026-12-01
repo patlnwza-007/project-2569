@@ -139,7 +139,7 @@ class FirstTimeSetupTests(TestCase):
         r = self._post()
         self.assertRedirects(r, "/", fetch_redirect_response=False)
         s = Student.objects.get(pk=self.auth.ubu_user.pk)
-        self.assertEqual((s.student_id, s.phone, s.user.name), (None, "0899999999", "สมใจ ใหม่"))
+        self.assertEqual((s.student_id, s.user.phone, s.user.name), (None, "0899999999", "สมใจ ใหม่"))
         self.assertTrue(s.is_profile_complete)
 
     def test_phone_format(self):
@@ -195,13 +195,13 @@ class ProfileTests(TestCase):
         self.assertEqual(r.redirect_chain[-1][0], PROFILE)
         self.assertFalse(r.context["edit_mode"])
         self.assertContains(r, "บันทึกข้อมูลส่วนตัวสำเร็จ")
-        self.assertEqual(Student.objects.get(pk=self.auth.ubu_user.pk).phone, "0911111111")
+        self.assertEqual(UbuUser.objects.get(pk=self.auth.ubu_user.pk).phone, "0911111111")
 
     def test_invalid_phone_not_saved(self):
         r = self.client.post(PROFILE, {"name": "นักศึกษา ทดสอบ", "phone": "12345"})
         self.assertTrue(r.context["edit_mode"])
         self.assertContains(r, PHONE_MESSAGE)
-        self.assertEqual(Student.objects.get(pk=self.auth.ubu_user.pk).phone, "0812345678")
+        self.assertEqual(UbuUser.objects.get(pk=self.auth.ubu_user.pk).phone, "0812345678")
 
     def test_student_id_and_email_cannot_be_changed(self):
         self.client.post(PROFILE, {"name": "นักศึกษา ทดสอบ", "phone": "0911111111", "student_id": "99999999999", "email": "h@ubu.ac.th"})
@@ -226,7 +226,14 @@ class ProfileTests(TestCase):
         self.assertTrue(profile["ready"] and profile["active"])
         self.assertEqual(profile["url"], PROFILE)
 
-    def test_staff_cannot_open_profile(self):
-        """ตัดสินใจ M1 ข้อ 5"""
-        self.client.force_login(make_staff())
-        self.assertEqual(self.client.get(PROFILE).status_code, 403)
+    def test_staff_can_open_and_edit_profile(self):
+        """เจ้าหน้าที่มีโปรไฟล์เหมือนผู้ยืม (เบอร์เก็บที่ USER) · ไม่เห็นกล่องขอสิทธิ์เจ้าหน้าที่"""
+        auth = make_staff()
+        self.client.force_login(auth)
+        r = self.client.get(PROFILE)
+        self.assertEqual(r.status_code, 200)
+        self.assertNotContains(r, 'id="p_profile_staff_card"')
+        self.client.post(PROFILE, {"name": "เจ้าหน้าที่ ใหม่", "phone": "0877777777"})
+        ubu = UbuUser.objects.get(pk=auth.ubu_user.pk)
+        self.assertEqual((ubu.name, ubu.phone), ("เจ้าหน้าที่ ใหม่", "0877777777"))
+        self.assertFalse(ubu.is_student)

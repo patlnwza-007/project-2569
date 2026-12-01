@@ -41,7 +41,7 @@ class RoleSwitchTests(TestCase):
         self.client.post(SWITCH, {"role": STAFF})
         r = self.client.get(reverse("coming_soon", args=["staff-dashboard"]))
         self.assertEqual(r.status_code, 200)
-        self.assertEqual(self.client.get(reverse("accounts:profile")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("accounts:profile")).status_code, 200)  # เจ้าหน้าที่มีโปรไฟล์ด้วย
 
     def test_choice_resets_after_logout(self):
         auth = make_dual()

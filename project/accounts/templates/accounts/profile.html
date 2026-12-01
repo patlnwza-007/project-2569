@@ -63,7 +63,7 @@
             </label>
             {% if not edit_mode %}
             <div id="p_profile_phone_view_box" class="mt-1 flex items-center justify-between text-sm bg-gray-50 border border-gray-200 rounded-xl px-3 py-2">
-                <span id="p_profile_view_phone" class="font-mono font-medium text-gray-800">{{ student.phone|default:"-" }}</span>
+                <span id="p_profile_view_phone" class="font-mono font-medium text-gray-800">{{ ubu_user.phone|default:"-" }}</span>
                 <span class="text-xs text-gray-400">กดปุ่ม "แก้ไข" เพื่อเปลี่ยนเบอร์</span>
             </div>
             {% else %}
@@ -104,6 +104,7 @@
         {% endif %}
     </form>
 
+    {% if show_staff_card %}
     <!-- UC-39: สิทธิ์เจ้าหน้าที่ -->
     <div id="p_profile_staff_card" class="mt-5 bg-white rounded-2xl border border-gray-200 shadow-sm p-6 space-y-2">
         <h2 class="text-base font-bold text-gray-800">สิทธิ์เจ้าหน้าที่</h2>
@@ -130,5 +131,6 @@
         {% endif %}
         {% endif %}
     </div>
+    {% endif %}
 </div>
 {% endblock %}

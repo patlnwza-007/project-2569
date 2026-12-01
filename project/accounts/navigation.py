@@ -80,6 +80,7 @@ MENU = {
     ],
     STAFF: [
         NavItem("staff-dashboard", "แดชบอร์ด", "📊", "staff:dashboard"),
+        NavItem("profile", "โปรไฟล์ส่วนตัว", "👤", "accounts:profile"),
         NavItem("pending-requests", "คำขอรออนุมัติ", "✅", "staff:pending_requests", _pending_requests, group="การยืม-คืน"),
         NavItem("return-list", "รับคืนครุภัณฑ์", "↩️", "staff:return_list", _pending_returns, group="การยืม-คืน"),
         NavItem("all-history", "ประวัติทั้งระบบ", "📜", "staff:all_history", group="การยืม-คืน"),
@@ -95,7 +96,12 @@ MENU = {
     ],
 }
 
-NAV_BY_KEY = {item.key: (role, item) for role, items in MENU.items() for item in items}
+NAV_BY_KEY = {}   # key → (บทบาทแรกที่มีเมนูนี้, เมนู)
+NAV_ROLES = {}    # key → บทบาททั้งหมดที่มีเมนูนี้ (เช่น "โปรไฟล์ส่วนตัว" มีทั้งผู้ยืมและเจ้าหน้าที่)
+for _role, _items in MENU.items():
+    for _item in _items:
+        NAV_BY_KEY.setdefault(_item.key, (_role, _item))
+        NAV_ROLES.setdefault(_item.key, set()).add(_role)
 
 
 def url_ready(name, *args):

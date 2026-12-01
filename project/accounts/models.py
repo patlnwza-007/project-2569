@@ -56,6 +56,7 @@ class UbuUser(models.Model):
     )
     name = models.CharField("ชื่อ-นามสกุล", max_length=150, blank=True)
     email = models.EmailField("อีเมลจากบัญชี Google", unique=True)
+    phone = models.CharField("เบอร์โทรศัพท์", max_length=10, blank=True, validators=[PHONE_VALIDATOR])
     first_login = models.DateTimeField("เข้าสู่ระบบครั้งแรก", null=True, blank=True)
     created_at = models.DateTimeField("วันที่สร้างบัญชี", auto_now_add=True)
     blocked = models.BooleanField("สถานะระงับสิทธิ์", default=False)
@@ -108,8 +109,6 @@ class Student(models.Model):
         "รหัสนักศึกษา", max_length=11, unique=True, null=True, blank=True,
         validators=[STUDENT_ID_VALIDATOR],
     )
-    phone = models.CharField("เบอร์โทรศัพท์", max_length=10, blank=True, validators=[PHONE_VALIDATOR])
-
     class Meta:
         db_table = "student"
         verbose_name = "นักศึกษา (STUDENT)"
@@ -121,7 +120,7 @@ class Student(models.Model):
     @property
     def is_profile_complete(self):
         """UC-13 / UC-06: ต้องมีรหัสนักศึกษาและเบอร์โทรก่อนส่งคำขอยืม"""
-        return bool(self.phone)  # รหัสนักศึกษาไม่บังคับ (ผู้ยืมไม่จำเป็นต้องเป็นนักศึกษา)
+        return bool(self.user.phone)  # เบอร์เก็บที่ USER (ใช้ร่วมกับเจ้าหน้าที่) · รหัสนักศึกษาไม่บังคับ
 
 
 class Staff(models.Model):

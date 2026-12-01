@@ -18,7 +18,7 @@ RELEASE = date(2026, 11, 10)
 class BorrowFixture(TestCase):
     def setUp(self):
         self.student = Student.objects.create(
-            user=UbuUser.objects.create(email="s@ubu.ac.th"), student_id="66114540001", phone="0812345678",
+            user=UbuUser.objects.create(email="s@ubu.ac.th", phone="0812345678"), student_id="66114540001",
         )
         self.paper = create_item(Item.ItemType.MATERIAL, name="กระดาษ", qty_total=20)
         self.hdmi = create_item(Item.ItemType.DURABLE_MATERIAL, name="HDMI", qty_total=5,

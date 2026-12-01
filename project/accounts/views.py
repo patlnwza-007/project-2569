@@ -10,10 +10,10 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from .forms import AdminLoginForm, FirstTimeSetupForm, ProfileForm
-from .navigation import NAV_BY_KEY, home_url
+from .navigation import NAV_BY_KEY, NAV_ROLES, home_url
 from .permissions import role_required
 
-from .roles import SESSION_KEY, STUDENT, available_roles, get_role, get_ubu_user
+from .roles import SESSION_KEY, STAFF, STUDENT, available_roles, get_role, get_ubu_user
 from .services import can_request_staff, submit_staff_request
 
 
@@ -71,8 +71,8 @@ def coming_soon_view(request, key):
     """หน้าชั่วคราวของเมนูที่ยังไม่ได้ทำ (เฟส 3 จะแทนด้วยหน้าจริงทีละ module)"""
     if key not in NAV_BY_KEY:
         raise Http404
-    role, item = NAV_BY_KEY[key]
-    if get_role(request.user) != role:
+    _, item = NAV_BY_KEY[key]
+    if get_role(request.user) not in NAV_ROLES[key]:
         raise PermissionDenied("บทบาทของคุณไม่มีสิทธิ์เข้าถึงหน้านี้")
     return render(request, 'coming_soon.html', {'page_item': item})
 
@@ -102,7 +102,7 @@ def first_time_setup_view(request):
     student = ubu.student
     form = FirstTimeSetupForm(
         request.POST or None, student=student,
-        initial={'name': ubu.name, 'phone': student.phone},
+        initial={'name': ubu.name, 'phone': ubu.phone},
     )
     if request.method == 'POST' and form.is_valid():
         form.save()
@@ -111,26 +111,28 @@ def first_time_setup_view(request):
     return render(request, 'accounts/onboarding.html', {'form': form, 'ubu_user': ubu})
 
 
-@role_required(STUDENT)
+@role_required(STUDENT, STAFF)
 def profile_view(request):
     """UC-13 (ProfileDetailView / ProfileUpdateView): โหมดดูเป็นค่าเริ่มต้น · ?edit=1 = โหมดแก้ไขเบอร์โทร
 
     มาจาก UC-06 ด้วย ?next=<url> → เปิดโหมดแก้ไข แสดงแถบเตือน และบันทึกแล้วพากลับไปหน้าเดิม
     """
     ubu = get_ubu_user(request.user)
-    student = ubu.student
+    student = ubu.student if ubu.is_student else None  # เจ้าหน้าที่ล้วนไม่มีแถวผู้ยืม
     nxt = _safe_next(request)
     edit_mode = request.method == 'POST' or request.GET.get('edit') == '1' or bool(nxt)
 
-    form = ProfileForm(request.POST or None, instance=student)
+    form = ProfileForm(request.POST or None, instance=ubu)
     if request.method == 'POST' and form.is_valid():
         form.save()
         messages.success(request, 'บันทึกข้อมูลส่วนตัวสำเร็จ')
         return redirect(nxt or reverse('accounts:profile'))
 
-    staff_request = student.staff_requests.first()  # ล่าสุด
+    show_staff_card = get_role(request.user) == STUDENT  # ขอสิทธิ์ได้เฉพาะตอนใช้โหมดผู้ยืม
+    staff_request = student.staff_requests.first() if show_staff_card else None  # ล่าสุด
     return render(request, 'accounts/profile.html', {
-        'staff_request': staff_request, 'can_request_staff': can_request_staff(student),
+        'show_staff_card': show_staff_card, 'staff_request': staff_request,
+        'can_request_staff': show_staff_card and can_request_staff(student),
         'has_staff_role': ubu.is_staff_member,
         'ubu_user': ubu, 'student': student, 'form': form,
         'edit_mode': edit_mode, 'next': nxt,

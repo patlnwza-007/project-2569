@@ -14,7 +14,7 @@
             {% if req.is_special %}<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">⚡ กรณีพิเศษ ถึง {{ req.custom_due_date|date:"j M Y" }}</span>{% endif %}
         </div>
         <dl class="grid sm:grid-cols-2 gap-x-6 gap-y-1.5 text-sm">
-            <div><dt class="inline text-gray-500">ผู้ยืม:</dt> <dd class="inline font-semibold">{{ req.student.user.name }}</dd> <span class="text-xs text-gray-400">{{ req.student.student_id }} · {{ req.student.phone }}</span></div>
+            <div><dt class="inline text-gray-500">ผู้ยืม:</dt> <dd class="inline font-semibold">{{ req.student.user.name }}</dd> <span class="text-xs text-gray-400">{{ req.student.student_id }} · {{ req.student.user.phone }}</span></div>
             <div><dt class="inline text-gray-500">ส่งคำขอ:</dt> <dd class="inline">{{ req.created_at|date:"j M Y H:i" }}</dd></div>
             <div id="p_hd_approver"><dt class="inline text-gray-500">{% if req.status == 'REJECTED' %}ผู้ปฏิเสธ{% else %}ผู้ปล่อยของ{% endif %}:</dt> <dd class="inline">{{ req.approved_by.user.name|default:"-" }}</dd></div>
             <div><dt class="inline text-gray-500">เวลา:</dt> <dd class="inline">{{ req.approved_at|date:"j M Y H:i"|default:"-" }}</dd></div>

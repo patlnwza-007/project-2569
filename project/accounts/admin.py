@@ -18,9 +18,9 @@ class StaffInline(admin.StackedInline):
 
 @admin.register(UbuUser)
 class UbuUserAdmin(admin.ModelAdmin):
-    list_display = ("email", "name", "is_student", "is_staff_member", "blocked", "first_login")
+    list_display = ("email", "name", "phone", "is_student", "is_staff_member", "blocked", "first_login")
     list_filter = ("blocked",)
-    search_fields = ("email", "name", "student__student_id")
+    search_fields = ("email", "name", "phone", "student__student_id")
     readonly_fields = ("created_at",)
     inlines = [StudentInline, StaffInline]
 
@@ -35,8 +35,8 @@ class UbuUserAdmin(admin.ModelAdmin):
 
 @admin.register(Student)
 class StudentAdmin(admin.ModelAdmin):
-    list_display = ("student_id", "user", "phone")
-    search_fields = ("student_id", "user__email", "user__name", "phone")
+    list_display = ("student_id", "user")
+    search_fields = ("student_id", "user__email", "user__name", "user__phone")
 
 
 @admin.register(Staff)

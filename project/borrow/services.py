@@ -216,7 +216,7 @@ def submit_request(student, is_special=False, custom_due_date=None, photos=None)
     photos = {cart_item_id: uploaded_file} (ไม่บังคับ → BorrowItem.initial_photo)
     """
     if not student.is_profile_complete:
-        raise ValidationError("กรุณากรอกรหัสนักศึกษาและเบอร์โทรศัพท์ให้ครบก่อนส่งคำขอ")
+        raise ValidationError("กรุณากรอกเบอร์โทรศัพท์ก่อนส่งคำขอ")
     if student.user.blocked:
         raise ValidationError("บัญชีนี้ถูกระงับสิทธิ์ ไม่สามารถส่งคำขอยืมได้")
     if is_special:
