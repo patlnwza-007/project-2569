@@ -373,7 +373,7 @@ class FineTests(ReturnFixture):
         self.make_late(2)
         self.confirm([(self.proj_bi, 1, "NORMAL")], custom_fine="50", fine_reason="ลดให้ครึ่งหนึ่ง")
         rr = ReturnRequest.objects.get()
-        self.assertEqual((rr.total_fine, rr.fine_reason, rr.fine_paid), (Decimal("50.00"), "ลดให้ครึ่งหนึ่ง", False))
+        self.assertEqual((rr.total_fine, rr.fine_reason, rr.paid), (Decimal("50.00"), "ลดให้ครึ่งหนึ่ง", False))
         r = self.client.get(reverse("staff:fines"))
         self.assertEqual([x["rr"].pk for x in r.context["rounds"]], [rr.pk])
         self.client.force_login(self.s_auth)
@@ -385,7 +385,7 @@ class FineTests(ReturnFixture):
         self.client.post(reverse("staff:edit_fine", args=[rr.pk]), {"action": "fine", "custom_fine": ""})
         rr.refresh_from_db()
         self.assertEqual(rr.total_fine, Decimal("100.00"))  # กลับไปใช้ยอดอัตโนมัติ 2×50
-        self.client.post(reverse("staff:edit_fine", args=[rr.pk]), {"action": "fine_paid", "paid": "1"})
+        self.client.post(reverse("staff:edit_fine", args=[rr.pk]), {"action": "pay_all"})
         r = self.client.get(reverse("staff:fines"))
         self.assertEqual(r.context["rounds"], [])
 
@@ -394,9 +394,13 @@ class FineTests(ReturnFixture):
         ri = ReturnItem.objects.get()
         self.assertEqual(ri.lost_compensation, Decimal("15000.00"))
         rr = ri.return_request
-        self.client.post(reverse("staff:edit_fine", args=[rr.pk]), {"action": "lost", "item": ri.pk, "paid": "1"})
+        self.client.post(reverse("staff:edit_fine", args=[rr.pk]), {"action": "lost", "item": ri.pk, "lost_compensation": "9000"})
         ri.refresh_from_db()
-        self.assertTrue(ri.lost_paid)
+        self.assertEqual(ri.lost_compensation, Decimal("9000.00"))
+        self.assertFalse(rr.paid)
+        self.client.post(reverse("staff:edit_fine", args=[rr.pk]), {"action": "pay_all"})
+        rr.refresh_from_db()
+        self.assertTrue(rr.paid)
 
     def test_fines_page_tabs_and_pay_all(self):
         """หน้าค่าปรับและค่าชดใช้: ค้างชำระ → รับชำระทั้งใบ (ค่าปรับ + ค่าชดใช้) → ชำระแล้ว"""
@@ -414,8 +418,7 @@ class FineTests(ReturnFixture):
 
         self.client.post(reverse("staff:edit_fine", args=[rr.pk]), {"action": "pay_all"})
         rr.refresh_from_db()
-        self.assertTrue(rr.fine_paid)
-        self.assertFalse(ReturnItem.objects.filter(return_request=rr, lost_compensation__gt=0, lost_paid=False).exists())
+        self.assertTrue(rr.paid)  # ชำระทั้งใบ ทั้งค่าปรับและค่าชดใช้
         self.assertEqual(self.client.get(page).context["rounds"], [])
         paid = self.client.get(page + "?tab=paid")
         self.assertEqual((len(paid.context["rounds"]), paid.context["rounds"][0]["total"]), (1, Decimal("130.00")))

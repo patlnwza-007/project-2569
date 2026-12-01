@@ -33,7 +33,7 @@ def _unpaid(borrow_request):
     for rr in borrow_request.return_requests.all():
         if rr.status != ReturnRequest.Status.RETURNED:
             continue
-        if (rr.total_fine > 0 and not rr.fine_paid) or any(ri.lost_compensation > 0 and not ri.lost_paid for ri in rr.items.all()):
+        if rr.is_unpaid:
             return True
     return False
 

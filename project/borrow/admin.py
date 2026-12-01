@@ -42,8 +42,8 @@ class ReturnItemInline(admin.TabularInline):
 
 @admin.register(ReturnRequest)
 class ReturnRequestAdmin(admin.ModelAdmin):
-    list_display = ("id", "borrow_request", "status", "inspected_by", "custom_fine", "fine_paid", "created_at")
-    list_filter = ("status", "fine_paid")
+    list_display = ("id", "borrow_request", "status", "inspected_by", "custom_fine", "paid", "created_at")
+    list_filter = ("status", "paid")
     inlines = [ReturnItemInline]
 
 

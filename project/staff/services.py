@@ -113,7 +113,7 @@ def outstanding_lines(borrow_request):
 
 
 @transaction.atomic
-def confirm_return(staff, borrow_request, rows, custom_fine=None, fine_reason="", fine_paid=False, today=None):
+def confirm_return(staff, borrow_request, rows, custom_fine=None, fine_reason="", paid=False, today=None):
     """UC-18: ยืนยันรับคืน
 
     rows = [(borrow_item_id, qty, condition, lost_compensation, note)]
@@ -197,7 +197,7 @@ def confirm_return(staff, borrow_request, rows, custom_fine=None, fine_reason=""
     rr.returned_at = timezone.now()
     rr.custom_fine = custom_fine
     rr.fine_reason = (fine_reason or "").strip()
-    rr.fine_paid = bool(fine_paid)
+    rr.paid = bool(paid)
     if equipment_notes:
         rr.note = "\n".join(filter(None, [rr.note, *equipment_notes]))
     rr.save()
@@ -218,44 +218,30 @@ def update_fine(return_request, custom_fine, fine_reason=""):
     return_request.save(update_fields=["custom_fine", "fine_reason"])
 
 
-def set_fine_paid(return_request, paid):
-    return_request.fine_paid = bool(paid)
-    return_request.save(update_fields=["fine_paid"])
-
-
-def update_lost(return_item, compensation=None, paid=None):
-    if compensation is not None:
-        value = _money(compensation, "lost_compensation")
-        return_item.lost_compensation = value if value is not None else Decimal("0.00")
-    if paid is not None:
-        return_item.lost_paid = bool(paid)
-    return_item.save(update_fields=["lost_compensation", "lost_paid"])
+def update_lost(return_item, compensation):
+    value = _money(compensation, "lost_compensation")
+    return_item.lost_compensation = value if value is not None else Decimal("0.00")
+    return_item.save(update_fields=["lost_compensation"])
 
 
 def pay_round(return_request):
     """UC-36: รับชำระทั้งใบ (ค่าปรับ + ค่าชดใช้ของหาย) ในครั้งเดียว"""
-    if return_request.total_fine > 0 and not return_request.fine_paid:
-        return_request.fine_paid = True
-        return_request.save(update_fields=["fine_paid"])
-    return_request.items.filter(lost_compensation__gt=0, lost_paid=False).update(lost_paid=True)
+    return_request.paid = True
+    return_request.save(update_fields=["paid"])
 
 
 def round_total(return_request):
     """ยอดทั้งใบ = ค่าปรับที่เรียกเก็บ + ค่าชดใช้ของหายทุกรายการ"""
-    lost = sum((ri.lost_compensation for ri in return_request.items.all()), Decimal("0.00"))
-    return return_request.total_fine + lost
+    return return_request.total_charges
 
 
 def round_due(return_request):
-    """ยอดที่ยังต้องชำระของใบนี้"""
-    due = Decimal("0.00") if return_request.fine_paid else return_request.total_fine
-    return due + sum((ri.lost_compensation for ri in return_request.items.all() if not ri.lost_paid), Decimal("0.00"))
+    """ยอดที่ยังต้องชำระของใบนี้ (ชำระแล้ว = 0)"""
+    return Decimal("0.00") if return_request.paid else return_request.total_charges
 
 
 def has_unpaid(return_request):
-    if return_request.total_fine > 0 and not return_request.fine_paid:
-        return True
-    return return_request.items.filter(lost_compensation__gt=0, lost_paid=False).exists()
+    return return_request.total_charges > 0 and not return_request.paid
 
 
 # =============================================================================

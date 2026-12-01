@@ -173,7 +173,7 @@ class ReturnRequest(models.Model):
     status = models.CharField("สถานะ", max_length=20, choices=Status.choices, default=Status.RETURN_PENDING)
     return_photo = models.ImageField("รูปรวมทั้งรอบคืน (ไม่บังคับ)", upload_to="borrow/return/", blank=True)
     custom_fine = models.DecimalField("ยอดค่าปรับที่เรียกเก็บจริง", null=True, blank=True, **MONEY)
-    fine_paid = models.BooleanField("ชำระค่าปรับแล้ว", default=False)
+    paid = models.BooleanField("ชำระเงินแล้ว (ทั้งใบ: ค่าปรับ + ค่าชดใช้)", default=False)
     fine_reason = models.TextField("เหตุผลการปรับ/ลดหย่อน", blank=True)
     note = models.TextField("หมายเหตุการส่งคืน", blank=True)
     created_at = models.DateTimeField("วันที่แจ้งคืน", auto_now_add=True)
@@ -202,6 +202,21 @@ class ReturnRequest(models.Model):
             return self.custom_fine
         return self.items.aggregate(s=Sum("fine"))["s"] or Decimal("0.00")
 
+    @property
+    def total_lost(self):
+        """ค่าชดใช้ของหายรวมของรอบคืน"""
+        return self.items.aggregate(s=Sum("lost_compensation"))["s"] or Decimal("0.00")
+
+    @property
+    def total_charges(self):
+        """ยอดทั้งใบ = ค่าปรับที่เรียกเก็บ + ค่าชดใช้ (ชำระพร้อมกันทั้งใบ — RETURN_REQUEST.paid)"""
+        return self.total_fine + self.total_lost
+
+    @property
+    def is_unpaid(self):
+        """ตรวจรับแล้ว มียอดต้องชำระ และยังไม่ชำระ (UC-36)"""
+        return self.status == self.Status.RETURNED and self.total_charges > 0 and not self.paid
+
 
 class ReturnItem(models.Model):
     """ERD: RETURN_ITEM — รายการที่คืนในรอบนั้น"""
@@ -222,7 +237,6 @@ class ReturnItem(models.Model):
     photo = models.ImageField("รูปสภาพชิ้นนี้ ณ วันคืน", upload_to="borrow/return/items/", blank=True)
     fine = models.DecimalField("ค่าปรับเกินกำหนด", default=Decimal("0.00"), **MONEY)
     lost_compensation = models.DecimalField("ค่าชดใช้กรณีสูญหาย", default=Decimal("0.00"), **MONEY)
-    lost_paid = models.BooleanField("ชำระค่าชดใช้แล้ว", default=False)
 
     class Meta:
         db_table = "return_item"

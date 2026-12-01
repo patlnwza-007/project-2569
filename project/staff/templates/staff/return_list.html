@@ -84,7 +84,7 @@
                 <div class="flex flex-wrap items-end gap-2 text-xs">
                     <label>ค่าปรับที่เก็บจริง (฿) <span class="text-gray-400">ว่าง = คำนวณอัตโนมัติ</span><input name="custom_fine" class="block border border-gray-300 rounded-lg px-2 py-1 w-32"></label>
                     <label>เหตุผลการปรับ/ลดหย่อน<input name="fine_reason" class="block border border-gray-300 rounded-lg px-2 py-1 w-48"></label>
-                    <label class="flex items-center gap-1.5 pb-1"><input type="checkbox" name="fine_paid" class="rounded border-gray-300"> ชำระค่าปรับแล้ว</label>
+                    <label class="flex items-center gap-1.5 pb-1"><input type="checkbox" name="paid" class="rounded border-gray-300"> รับเงินครบแล้ว (ค่าปรับ + ค่าชดใช้)</label>
                 </div>
                 {% if card.pending %}
                 <button type="submit" class="bg-purple-600 hover:bg-purple-700 text-white text-sm font-semibold rounded-xl px-5 py-2" data-confirm>✓ ยืนยันรับคืน</button>

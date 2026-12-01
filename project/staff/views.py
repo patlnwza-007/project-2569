@@ -180,7 +180,7 @@ def return_confirm_view(request, pk):
     try:
         rr, now_qty, left = services.confirm_return(
             _staff(request), req, rows, request.POST.get("custom_fine"), request.POST.get("fine_reason"),
-            request.POST.get("fine_paid") == "on")
+            request.POST.get("paid") == "on")
     except (ValidationError, ValueError) as err:
         messages.error(request, f"คำขอ #{pk}: " + (_err(err) if isinstance(err, ValidationError) else "ข้อมูลไม่ถูกต้อง"))
     else:
@@ -193,23 +193,19 @@ def return_confirm_view(request, pk):
 @require_POST
 @role_required(STAFF)
 def edit_fine_view(request, pk):
-    """UC-36 (FineManagementView): แก้ยอดค่าปรับ / สลับสถานะชำระ / ค่าชดใช้ของหาย"""
+    """UC-36 (FineManagementView): แก้ยอดค่าปรับ / แก้ค่าชดใช้ของหาย / รับชำระทั้งใบ"""
     rr = get_object_or_404(ReturnRequest, pk=pk, status=ReturnRequest.Status.RETURNED)
     action = request.POST.get("action")
     try:
         if action == "fine":
             services.update_fine(rr, request.POST.get("custom_fine"), request.POST.get("fine_reason"))
             messages.success(request, f"บันทึกยอดค่าปรับรอบคืน #{rr.pk} แล้ว")
-        elif action == "fine_paid":
-            services.set_fine_paid(rr, request.POST.get("paid") == "1")
-            messages.success(request, f"บันทึกสถานะชำระค่าปรับรอบคืน #{rr.pk} แล้ว")
         elif action == "pay_all":
             services.pay_round(rr)
             messages.success(request, f"รับชำระรอบคืน #{rr.pk} ครบแล้ว")
         elif action == "lost":
             ri = get_object_or_404(ReturnItem, pk=request.POST.get("item"), return_request=rr)
-            services.update_lost(ri, request.POST.get("lost_compensation"),
-                                 request.POST.get("paid") == "1" if "paid" in request.POST else None)
+            services.update_lost(ri, request.POST.get("lost_compensation"))
             messages.success(request, "บันทึกค่าชดใช้แล้ว")
         else:
             raise Http404

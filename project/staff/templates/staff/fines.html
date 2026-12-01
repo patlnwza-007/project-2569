@@ -66,13 +66,13 @@
                         <button class="text-xs bg-gray-800 text-white rounded-lg px-3 py-1.5">บันทึกยอด</button>
                     </form>
                     {% endif %}
-                    {% for ri in r.lost %}{% if not ri.lost_paid %}
+                    {% for ri in r.lost %}
                     <form method="post" action="{% url 'staff:edit_fine' rr.pk %}" class="flex flex-wrap items-end gap-2">
                         {% csrf_token %}<input type="hidden" name="action" value="lost"><input type="hidden" name="item" value="{{ ri.pk }}"><input type="hidden" name="next" value="{{ request.get_full_path }}">
                         <label class="text-xs">ค่าชดใช้ · {{ ri.borrow_item.item.name }} (บาท)<input name="lost_compensation" value="{{ ri.lost_compensation }}" class="block border border-gray-300 rounded-lg px-2 py-1 w-28 font-mono"></label>
                         <button class="text-xs bg-gray-800 text-white rounded-lg px-3 py-1.5">บันทึกยอดชดใช้</button>
                     </form>
-                    {% endif %}{% endfor %}
+                    {% endfor %}
                 </div>
             </div>
             {% endif %}
