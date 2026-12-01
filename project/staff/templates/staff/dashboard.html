@@ -1,52 +1,52 @@
 {% extends "base.html" %}
-{# UC-16 แดชบอร์ดเจ้าหน้าที่ · mockup page-staff-dashboard.html · การ์ด 6 ใบ + คำขอรอตรวจล่าสุด #}
+{# UC-16 แดชบอร์ดเจ้าหน้าที่ · mockup page-staff-dashboard.html #}
 
 {% block title %}แดชบอร์ดเจ้าหน้าที่ · YuemDee{% endblock %}
 
 {% block content %}
 <div class="max-w-6xl mx-auto">
-    <h1 class="text-2xl font-bold text-gray-900">📊 แดชบอร์ดเจ้าหน้าที่</h1>
-    <p class="text-sm text-gray-500 mt-0.5 mb-5">ภาพรวมงานหน้าเคาน์เตอร์ ณ {% now "j M Y H:i" %}</p>
+    <h1 class="text-2xl font-bold text-gray-900">แดชบอร์ดภาพรวมระบบ</h1>
+    <p class="text-sm text-gray-500 mt-0.5 mb-5">ภาพรวมสถานการณ์ยืม-คืนทั้งระบบ อัปเดตล่าสุด {% now "j M Y H:i" %}</p>
 
-    <div class="grid grid-cols-2 lg:grid-cols-3 gap-3 mb-6">
+    {% if pending or borrowing or overdue %}
+    <!-- แถบรายการรอดำเนินการ -->
+    <div id="p_dashboard_banner" class="mb-6 bg-gradient-to-r from-blue-600 to-indigo-700 text-white rounded-2xl p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <div class="font-bold text-sm">รายการรอดำเนินการ</div>
+            <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-blue-100 mt-1">
+                {% if pending %}<span>• คำขอรออนุมัติ: <strong class="text-white">{{ pending }}</strong> รายการ</span>{% endif %}
+                <span>• รายการรอรับคืน: <strong class="text-white">{{ borrowing }}</strong> รายการ</span>
+                {% if overdue %}<span>• เกินกำหนดคืน: <strong class="text-amber-300">{{ overdue }}</strong> รายการ</span>{% endif %}
+            </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+            {% if pending %}<a href="{% url 'staff:pending_requests' %}" class="bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold px-3.5 py-2 rounded-xl">ไปคำขอรออนุมัติ ({{ pending }}) →</a>{% endif %}
+            <a href="{% url 'staff:return_list' %}" class="bg-white text-blue-700 hover:bg-blue-50 text-xs font-semibold px-3 py-2 rounded-xl">ไปรับคืนครุภัณฑ์ ({{ borrowing }}) →</a>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
         {% for c in cards %}
         {% if c.url %}<a href="{% url c.url %}{{ c.suffix }}"{% else %}<div{% endif %}
-           class="block bg-white rounded-2xl border border-gray-200 shadow-sm p-4 {% if c.url %}hover:border-blue-300 hover:shadow-md transition{% endif %}" data-card>
-            <div class="flex items-center justify-between">
-                <span class="text-2xl">{{ c.icon }}</span>
-                <span class="text-3xl font-black font-mono {% if c.count %}text-{{ c.color }}-600{% else %}text-gray-300{% endif %}">{{ c.count }}</span>
-            </div>
-            <p class="text-sm font-semibold text-gray-700 mt-2">{{ c.label }}</p>
+           class="block bg-white rounded-2xl border border-{{ c.color }}-200 shadow-sm p-4 {% if c.url %}hover:shadow-md transition{% endif %}" data-card>
+            <p class="text-xs text-gray-500 font-medium">{{ c.label }}</p>
+            <p class="text-2xl font-bold text-{{ c.color }}-700 mt-0.5">{{ c.count }}</p>
         {% if c.url %}</a>{% else %}</div>{% endif %}
         {% endfor %}
     </div>
 
-    <div class="flex flex-wrap gap-2 mb-4">
-        <a href="{% url 'staff:pending_requests' %}" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl px-4 py-2">✅ ไปหน้าตรวจของ / ปล่อยของ</a>
-        <a href="{% url 'staff:return_list' %}" class="bg-purple-600 hover:bg-purple-700 text-white text-sm font-semibold rounded-xl px-4 py-2">↩️ ไปหน้ารับคืน</a>
-    </div>
-
-    <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-x-auto">
-        <div class="px-4 py-3 border-b border-gray-100 font-semibold text-gray-800 text-sm">คำขอที่รอตรวจของ (เก่าสุดก่อน)</div>
-        <table class="w-full text-sm">
-            <thead class="bg-gray-50 text-xs text-gray-500"><tr>
-                <th class="text-left px-4 py-2">เลขที่</th><th class="text-left px-4 py-2">ผู้ยืม</th>
-                <th class="text-left px-4 py-2">รายการ</th><th class="text-left px-4 py-2">ส่งเมื่อ</th><th class="px-4 py-2"></th>
-            </tr></thead>
-            <tbody class="divide-y divide-gray-100">
-                {% for r in latest %}
-                <tr>
-                    <td class="px-4 py-2.5 font-bold">#{{ r.pk }}{% if r.is_special %} <span class="text-[10px] text-indigo-700">⚡พิเศษ</span>{% endif %}</td>
-                    <td class="px-4 py-2.5">{{ r.student.user.name }}<span class="block text-[11px] text-gray-400">{{ r.student.student_id }}</span></td>
-                    <td class="px-4 py-2.5 text-xs text-gray-600">{% for bi in r.items.all %}{{ bi.item.name }} ×{{ bi.qty }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
-                    <td class="px-4 py-2.5 text-xs text-gray-500">{{ r.created_at|date:"j M H:i" }}</td>
-                    <td class="px-4 py-2.5 text-right"><a href="{% url 'staff:pending_requests' %}#req-{{ r.pk }}" class="text-xs font-semibold text-blue-600 hover:underline">ตรวจของ →</a></td>
-                </tr>
-                {% empty %}
-                <tr><td colspan="5" class="px-4 py-8 text-center text-gray-400">ไม่มีคำขอรอตรวจ</td></tr>
-                {% endfor %}
-            </tbody>
-        </table>
+    <div id="p_dashboard_chart" class="bg-white rounded-2xl border border-gray-200 shadow-sm p-5">
+        <p class="text-sm font-semibold text-gray-700 mb-3">สถานะการยืม</p>
+        <div class="space-y-2">
+            {% for c in chart %}
+            <div class="flex items-center gap-2 text-xs" data-bar="{{ c.label }}">
+                <span class="w-36 shrink-0 {% if c.danger %}font-bold text-red-600{% else %}text-gray-500{% endif %}">{{ c.label }}</span>
+                <div class="flex-1 bg-gray-100 rounded-full h-4 overflow-hidden"><div class="h-4 {{ c.bar }} rounded-full" style="width: {{ c.percent }}%"></div></div>
+                <span class="w-6 text-right font-mono {% if c.danger and c.count %}font-bold text-red-600{% endif %}">{{ c.count }}</span>
+            </div>
+            {% endfor %}
+        </div>
     </div>
 </div>
 {% endblock %}

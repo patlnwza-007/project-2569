@@ -61,17 +61,23 @@ class AccessTests(Fixture):
 class DashboardTests(Fixture):
     """UC-16"""
 
-    def test_cards(self):
+    def test_cards_and_chart(self):
         self.request_for(self.st, (self.paper, 1))
         req = self.request_for(self.st, (self.hdmi, 1))
         services.approve_request(self.staff, req, [bi.pk for bi in req.items.all()])
         BorrowItem.objects.filter(borrow_request=req).update(due_date=timezone.localdate() - timedelta(days=1))
         r = self.client.get(reverse("staff:dashboard"))
         counts = {c["label"]: c["count"] for c in r.context["cards"]}
-        self.assertEqual(counts["รอตรวจของหน้าเคาน์เตอร์"], 1)
-        self.assertEqual(counts["กำลังยืมอยู่"], 1)
-        self.assertEqual(counts["เกินกำหนดคืน"], 1)
-        self.assertEqual(len(r.context["latest"]), 1)
+        self.assertEqual(counts, {"คำขอรออนุมัติ": 1, "กำลังยืมอยู่ (รอส่งคืน)": 1, "เกินกำหนดคืน": 1, "ใบค้างชำระ": 0})
+        chart = {c["label"]: c["count"] for c in r.context["chart"]}
+        self.assertEqual(chart, {"คำขอรออนุมัติ": 1, "กำลังยืม": 1, "ถูกปฏิเสธ": 0, "ยกเลิกแล้ว": 0, "คืนเกินกำหนด": 1})
+        self.assertContains(r, 'id="p_dashboard_banner"')
+        self.assertContains(r, 'data-bar="คืนเกินกำหนด"')
+        self.assertNotContains(r, "คำขอที่รอตรวจของ")
+
+    def test_no_banner_when_nothing_to_do(self):
+        r = self.client.get(reverse("staff:dashboard"))
+        self.assertNotContains(r, 'id="p_dashboard_banner"')
 
 
 class ApproveTests(Fixture):

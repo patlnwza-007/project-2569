@@ -301,17 +301,10 @@ from .models import DamageReport, Queue, ReturnItem, ReturnRequest  # noqa: E402
 CONDITION_LABEL = dict(ReturnItem.Condition.choices)
 FINISHED = (BorrowRequest.Status.RETURNED, BorrowRequest.Status.ISSUED, BorrowRequest.Status.REJECTED,
             BorrowRequest.Status.CANCELLED, BorrowRequest.Status.EXPIRED)
-def home_summary(student, today):
-    """UC-09 การ์ดสรุปหน้าหลัก: นับเป็น "จำนวนคำขอ" ไม่ใช่จำนวนชิ้น
-
-    - กำลังยืม = คำขอที่กำลังยืมหรือรอตรวจรับคืน
-    - เกินกำหนดคืน = คำขอที่มีของยังไม่คืน เลยกำหนด และยังไม่ได้แจ้งคืน
-    - คิวที่จอง = คิวที่ยังรอ ถึงคิว หรือยืนยันสิทธิ์แล้ว
-    """
-    loans = BorrowRequest.objects.filter(student=student, status__in=ACTIVE_LOAN).prefetch_related(
-        "items__item", "return_requests__items")
+def count_overdue_requests(requests, today):
+    """จำนวนคำขอที่มีของยังไม่คืน เลยกำหนด และยังไม่ได้แจ้งคืน (ของที่แจ้งคืนรอตรวจแล้วไม่นับ)"""
     overdue = 0
-    for req in loans:
+    for req in requests:
         announced = {}  # borrow_item_id → จำนวนที่แจ้งคืนแล้วรอตรวจ
         for rr in req.return_requests.all():
             if rr.status == ReturnRequest.Status.RETURN_PENDING:
@@ -320,9 +313,25 @@ def home_summary(student, today):
         if any(bi.due_date and bi.due_date < today and bi.qty_outstanding - announced.get(bi.pk, 0) > 0
                for bi in req.items.all()):
             overdue += 1
+    return overdue
+
+
+def active_loans(**filters):
+    return BorrowRequest.objects.filter(status__in=ACTIVE_LOAN, **filters).prefetch_related(
+        "items__item", "return_requests__items")
+
+
+def home_summary(student, today):
+    """UC-09 การ์ดสรุปหน้าหลัก: นับเป็น "จำนวนคำขอ" ไม่ใช่จำนวนชิ้น
+
+    - กำลังยืม = คำขอที่กำลังยืมหรือรอตรวจรับคืน
+    - เกินกำหนดคืน = คำขอที่มีของยังไม่คืน เลยกำหนด และยังไม่ได้แจ้งคืน
+    - คิวที่จอง = คิวที่ยังรอ ถึงคิว หรือยืนยันสิทธิ์แล้ว
+    """
+    loans = active_loans(student=student)
     return {
         "borrowing": len(loans),
-        "overdue": overdue,
+        "overdue": count_overdue_requests(loans, today),
         "queues": Queue.objects.filter(student=student, status__in=ACTIVE_QUEUE + (Queue.Status.CONFIRMED,)).count(),
     }
 

@@ -50,25 +50,38 @@ def _overdue_items(today):
 # ---- UC-16 ------------------------------------------------------------------
 @role_required(STAFF)
 def dashboard_view(request):
-    """UC-16 (StaffDashboardView) · การ์ด 6 ใบ + คำขอรอตรวจล่าสุด (ตัดสินใจ M6 ข้อ 9)"""
+    """UC-16 (StaffDashboardView) · แถบรายการรอดำเนินการ + การ์ด 4 ใบ + กราฟสถานะ"""
     borrow.expire_and_advance()
     today = timezone.localdate()
+    pending = BorrowRequest.objects.filter(status=S.PENDING).count()
+    loans = borrow.active_loans()
+    borrowing = len(loans)
+    overdue = borrow.count_overdue_requests(loans, today)
+    unpaid = sum(1 for rr in ReturnRequest.objects.filter(status=ReturnRequest.Status.RETURNED)
+                 .prefetch_related("items") if services.has_unpaid(rr))
     cards = [
-        ("⏳", "รอตรวจของหน้าเคาน์เตอร์", BorrowRequest.objects.filter(status=S.PENDING).count(), "staff:pending_requests", "amber"),
-        ("📦", "กำลังยืมอยู่", BorrowRequest.objects.filter(status=S.BORROWING).count(), "staff:return_list", "blue"),
-        ("↩️", "รอตรวจรับคืน", ReturnRequest.objects.filter(status=ReturnRequest.Status.RETURN_PENDING).count(), "staff:return_list", "purple"),
-        ("🔴", "เกินกำหนดคืน", len(_overdue_items(today)), "staff:return_list", "red"),
-        ("⚠️", "ครุภัณฑ์เสียหาย / แจ้งซ่อม",
-         Equipment.objects.filter(status=Equipment.Status.DAMAGED).count()
-         + DamageReport.objects.filter(status=DamageReport.Status.PENDING).count(), "staff:damaged_equipment", "orange"),
-        ("💡", "คำเสนอแนะรอพิจารณา", Suggestion.objects.filter(status=Suggestion.Status.SUBMITTED).count(), "suggestion:review", "teal"),
+        {"label": "คำขอรออนุมัติ", "count": pending, "url": "staff:pending_requests", "suffix": "", "color": "amber"},
+        {"label": "กำลังยืมอยู่ (รอส่งคืน)", "count": borrowing, "url": "staff:return_list", "suffix": "", "color": "indigo"},
+        {"label": "เกินกำหนดคืน", "count": overdue, "url": "staff:return_list", "suffix": "?tab=overdue", "color": "red"},
+        {"label": "ใบค้างชำระ", "count": unpaid, "url": "staff:return_list", "suffix": "?tab=unpaid", "color": "rose"},
     ]
-    tab_for = {"↩️": "?tab=notified", "🔴": "?tab=overdue", "📦": "?tab=counter"}
-    cards = [{"icon": i, "label": l, "count": c, "url": n if url_ready(n) else "", "suffix": tab_for.get(i, ""),
-              "color": col} for i, l, c, n, col in cards]
-    latest = BorrowRequest.objects.filter(status=S.PENDING).select_related("student__user") \
-        .prefetch_related(Prefetch("items", queryset=ITEMS)).order_by("created_at")[:10]
-    return render(request, "staff/dashboard.html", {"cards": cards, "latest": latest})
+    for c in cards:
+        c["url"] = c["url"] if url_ready(c["url"]) else ""
+    count = lambda *st: BorrowRequest.objects.filter(status__in=st).count()
+    chart = [
+        {"label": "คำขอรออนุมัติ", "count": pending, "bar": "bg-amber-500", "danger": False},
+        {"label": "กำลังยืม", "count": borrowing, "bar": "bg-blue-500", "danger": False},
+        {"label": "ถูกปฏิเสธ", "count": count(S.REJECTED), "bar": "bg-gray-400", "danger": False},
+        {"label": "ยกเลิกแล้ว", "count": count(S.CANCELLED), "bar": "bg-gray-400", "danger": False},
+        {"label": "คืนเกินกำหนด", "count": overdue, "bar": "bg-red-500", "danger": True},
+    ]
+    top = max([1] + [c["count"] for c in chart])
+    for c in chart:
+        c["percent"] = round(c["count"] / top * 100)
+    return render(request, "staff/dashboard.html", {
+        "cards": cards, "chart": chart,
+        "pending": pending, "borrowing": borrowing, "overdue": overdue,
+    })
 
 
 # ---- UC-17 ------------------------------------------------------------------
