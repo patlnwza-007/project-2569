@@ -9,7 +9,7 @@
     <div class="flex items-center justify-between">
         <a href="{{ back_url }}" id="p_item_detail_back_btn"
            class="inline-flex items-center gap-2 text-sm font-semibold text-gray-600 hover:text-blue-600 transition-colors bg-white px-3.5 py-1.5 rounded-xl border border-gray-200 shadow-2xs">
-            ← {% if role == 'staff' %}กลับไปหน้าจัดการคลังสิ่งของ{% else %}กลับไปหน้ารายการสิ่งของ{% endif %}
+            ← {% if role != 'student' %}กลับไปหน้าจัดการคลังสิ่งของ{% else %}กลับไปหน้ารายการสิ่งของ{% endif %}
         </a>
     </div>
 

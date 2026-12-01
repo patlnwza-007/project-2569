@@ -7,7 +7,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from accounts.permissions import role_required
-from accounts.roles import STAFF
+from accounts.roles import ADMIN, STAFF
 from catalog.models import Item
 from catalog.selectors import AVAILABLE, EMPTY, HIDDEN, UNAVAILABLE, annotated_items, search_items
 
@@ -29,7 +29,7 @@ def _apply_errors(form, err):
         form.add_error(field if field in form.fields else None, msgs)
 
 
-@role_required(STAFF)
+@role_required(STAFF, ADMIN)
 def item_overview_view(request):
     """UC-21 (InventoryOverviewView) · วัสดุ = แถวรวมจำนวน · ครุภัณฑ์ = 1 แถวต่อ asset tag"""
     q, item_type, status = request.GET.get("q", ""), request.GET.get("type", ""), request.GET.get("status", "")
@@ -48,7 +48,7 @@ def item_overview_view(request):
     })
 
 
-@role_required(STAFF)
+@role_required(STAFF, ADMIN)
 def item_add_view(request):
     """UC-20 เพิ่มสิ่งของ (ItemAddEditView) · ครุภัณฑ์กรอก asset tag ทีละชิ้น"""
     form = ItemForm(request.POST or None, request.FILES or None, initial={"item_type": Item.ItemType.MATERIAL})
@@ -72,7 +72,7 @@ def item_add_view(request):
     })
 
 
-@role_required(STAFF)
+@role_required(STAFF, ADMIN)
 def item_edit_view(request, pk):
     """UC-20 แก้ไขข้อมูลหลัก · เฉพาะชิ้นนี้ · ไม่แสดง/ไม่แก้ asset tag"""
     item = get_object_or_404(Item.objects.select_related("material", "durablematerial", "equipment"), pk=pk)
@@ -98,7 +98,7 @@ def item_edit_view(request, pk):
                   {"form": form, "item": item, "type": item.item_type})
 
 
-@role_required(STAFF)
+@role_required(STAFF, ADMIN)
 def equipment_status_view(request, pk):
     """UC-23 รูปแบบ 1 (EquipmentStatusUpdateView) · เฉพาะครุภัณฑ์ / วัสดุคงทน ชิ้นที่เลือก"""
     item = get_object_or_404(Item.objects.select_related("equipment", "durablematerial"), pk=pk)
@@ -120,7 +120,7 @@ def equipment_status_view(request, pk):
 
 
 @require_POST
-@role_required(STAFF)
+@role_required(STAFF, ADMIN)
 def bulk_status_view(request):
     """UC-23 รูปแบบ 2 · ข้ามชิ้นที่ถูกยืมแล้วแจ้งรายชื่อ (ตัดสินใจ M7 ข้อ 7)"""
     form = BulkStatusForm(request.POST)
@@ -141,7 +141,7 @@ def bulk_status_view(request):
     return redirect(OVERVIEW)
 
 
-@role_required(STAFF)
+@role_required(STAFF, ADMIN)
 def consumable_delete_view(request, pk):
     """UC-22 (ConsumableDeleteView) · ลบเฉพาะวัสดุสิ้นเปลืองที่ไม่เคยถูกเบิก"""
     item = get_object_or_404(Item.objects.select_related("material"), pk=pk)
@@ -162,7 +162,7 @@ def consumable_delete_view(request, pk):
 
 
 @require_POST
-@role_required(STAFF)
+@role_required(STAFF, ADMIN)
 def bulk_delete_view(request):
     try:
         ids = [int(x) for x in request.POST.get("ids", "").split(",") if x.strip()]
@@ -177,7 +177,7 @@ def bulk_delete_view(request):
 
 
 @require_POST
-@role_required(STAFF)
+@role_required(STAFF, ADMIN)
 def toggle_active_view(request, pk):
     """ปิด / เปิดการใช้งานวัสดุสิ้นเปลือง (ตัดสินใจ M7 ข้อ 2)"""
     item = get_object_or_404(Item, pk=pk)

@@ -91,6 +91,7 @@ MENU = {
     ],
     ADMIN: [
         NavItem("user-list", "จัดการบัญชีและสิทธิ์ผู้ใช้", "👥", "admin_panel:user_list"),
+        NavItem("item-overview", "จัดการคลังสิ่งของ", "📦", "staff_inventory:item_overview"),
         NavItem("staff-requests", "คำขอสิทธิ์เจ้าหน้าที่", "📨", "admin_panel:staff_requests", _staff_requests),
         NavItem("admin-history", "ประวัติการยืม-คืนทั้งระบบ", "📜", "staff:all_history"),
     ],

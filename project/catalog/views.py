@@ -5,7 +5,7 @@ from django.shortcuts import get_object_or_404, render
 
 from accounts.navigation import NAV_BY_KEY, _cart_qty, item_url, url_ready
 from accounts.permissions import role_required
-from accounts.roles import STAFF, STUDENT, get_role, get_ubu_user
+from accounts.roles import ADMIN, STAFF, STUDENT, get_role, get_ubu_user
 from borrow.models import BorrowItem, BorrowRequest
 from borrow.services import cart_qty_map, own_item_ids
 from evaluation.models import Review
@@ -67,7 +67,7 @@ def item_list_view(request):
     })
 
 
-@role_required(STUDENT, STAFF)
+@role_required(STUDENT, STAFF, ADMIN)
 def item_detail_view(request, pk):
     """UC-03 รายละเอียด + UC-37 แท็บรีวิว (ItemDetailView / UnitReviewListView) · ?tab=reviews&stars=N"""
     role = get_role(request.user)

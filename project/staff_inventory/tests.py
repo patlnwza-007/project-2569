@@ -7,7 +7,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from PIL import Image
 
-from accounts.tests_shell import make_staff, make_student
+from accounts.tests_shell import make_admin, make_staff, make_student
 from borrow.models import BorrowItem, BorrowRequest
 from catalog.models import Equipment, Item
 from catalog.services import create_item
@@ -41,6 +41,35 @@ class Fixture(TestCase):
         student = make_student(f"b{BorrowItem.objects.count()}@ubu.ac.th", complete=False).ubu_user.student
         req = BorrowRequest.objects.create(student=student, status=BorrowRequest.Status.ISSUED)
         BorrowItem.objects.create(borrow_request=req, item=item, qty=qty)
+
+
+class AdminAccessTests(Fixture):
+    """ผู้ดูแลระบบจัดการคลังสิ่งของได้เหมือนเจ้าหน้าที่ (UC-20 ถึง UC-24)"""
+
+    def setUp(self):
+        super().setUp()
+        self.admin = make_admin()
+        self.client.force_login(self.admin)
+
+    def test_admin_sees_menu_and_pages(self):
+        r = self.client.get(OVERVIEW)
+        self.assertEqual(r.status_code, 200)
+        menu = {m["key"]: m for m in r.context["nav_menu"]}
+        self.assertTrue(menu["item-overview"]["ready"] and menu["item-overview"]["active"])
+        self.assertEqual(self.client.get(ADD).status_code, 200)
+        self.assertEqual(self.client.get(url("item_edit", self.paper)).status_code, 200)
+        detail = self.client.get(reverse("catalog:item_detail", args=[self.p1.pk]))
+        self.assertEqual(detail.status_code, 200)
+        self.assertEqual(detail.context["back_url"], OVERVIEW)
+        self.assertContains(detail, "กลับไปหน้าจัดการคลังสิ่งของ")
+
+    def test_admin_can_add_and_delete(self):
+        base = {"name": "ของใหม่", "unit": "ชิ้น", "location": "ตู้ A", "purchase_price": "100",
+                "item_type": "MATERIAL", "qty_total": "5"}
+        self.client.post(ADD, base)
+        new = Item.objects.get(name="ของใหม่")
+        self.client.post(url("consumable_delete", new))
+        self.assertFalse(Item.objects.filter(pk=new.pk).exists())
 
 
 class AccessTests(Fixture):
