@@ -85,7 +85,6 @@ class BorrowRequest(models.Model):
         Staff, on_delete=models.SET_NULL, null=True, blank=True,
         related_name="approved_requests", verbose_name="ผู้อนุมัติ",
     )
-    use_date = models.DateField("วันที่เริ่มใช้งาน", null=True, blank=True)
     is_special = models.BooleanField("ขอยืมกรณีพิเศษ", default=False)
     custom_due_date = models.DateField("วันที่คืนกรณีพิเศษ", null=True, blank=True)
     status = models.CharField("สถานะ", max_length=20, choices=Status.choices, default=Status.PENDING)

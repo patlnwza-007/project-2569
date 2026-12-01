@@ -118,7 +118,8 @@ class SubmitTests(Fixture):
         r = self.client.post(NEW, {})
         self.assertRedirects(r, HOME)
         req = BorrowRequest.objects.get()
-        self.assertEqual((req.status, req.use_date, req.is_special), ("PENDING", timezone.localdate(), False))
+        self.assertEqual((req.status, req.is_special), ("PENDING", False))
+        self.assertFalse(hasattr(req, "use_date"))  # ERD ตัด use_date ออกแล้ว
         self.assertEqual(req.items.count(), 3)
         paper, hdmi, proj = self.reload(self.paper, self.hdmi, self.proj)
         self.assertEqual((paper.material.qty_available, hdmi.durablematerial.qty_available), (6, 1))

@@ -252,7 +252,7 @@ def submit_request(student, is_special=False, custom_due_date=None, photos=None)
         raise SnipedError("มีรายการถูกยืม/เบิกตัดหน้า: " + ", ".join(sniped))
 
     req = BorrowRequest(
-        student=student, use_date=timezone.localdate(), is_special=bool(is_special),
+        student=student, is_special=bool(is_special),
         custom_due_date=custom_due_date if is_special else None, status=BorrowRequest.Status.PENDING,
     )
     req.full_clean()
