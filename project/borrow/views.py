@@ -141,6 +141,7 @@ def request_create_view(request):
 @role_required(STUDENT)
 def request_list_view(request):
     """UC-09 (StudentDashboardView) · คำขอที่ยังไม่จบ + ที่จบภายใน 7 วัน"""
+    services.expire_and_advance()  # นับคิวที่หมดเวลาออกก่อนแสดงการ์ดสรุป
     student = _student(request)
     since = timezone.now() - timedelta(days=RECENT_DAYS)
     items_qs = BorrowItem.objects.select_related("item", "item__equipment", "item__material", "item__durablematerial")
@@ -170,6 +171,7 @@ def request_list_view(request):
     queues = Queue.objects.filter(student=student, status__in=[Queue.Status.WAITING, Queue.Status.NOTIFIED]) \
         .select_related("item", "item__equipment")
     return render(request, "borrow/request_list.html", {
+        "summary": services.home_summary(student, today),
         "cards": cards, "queues": queues, "has_any": BorrowRequest.objects.filter(student=student).exists(),
         "return_ready": url_ready("borrow:return_notify", 0), "queue_list_ready": url_ready("borrow:queue_list"),
         "history_ready": url_ready("borrow:history"),

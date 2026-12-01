@@ -27,6 +27,31 @@
     </div>
     {% endif %}
 
+    <!-- UC-09: การ์ดสรุป (นับเป็นจำนวนคำขอ) -->
+    <div id="p_request_summary" class="grid grid-cols-3 gap-3 mb-6">
+        <div class="bg-indigo-50 border border-indigo-200 rounded-2xl p-3.5" data-summary="borrowing">
+            <div class="flex items-center justify-between mb-1">
+                <span class="text-xl">🔄</span>
+                <span class="text-2xl font-extrabold text-indigo-700 font-mono leading-none">{{ summary.borrowing }}</span>
+            </div>
+            <p class="text-xs font-semibold text-gray-600 leading-tight">กำลังยืม</p>
+        </div>
+        <div class="bg-red-50 border border-red-200 rounded-2xl p-3.5" data-summary="overdue">
+            <div class="flex items-center justify-between mb-1">
+                <span class="text-xl">🚨</span>
+                <span class="text-2xl font-extrabold text-red-700 font-mono leading-none">{{ summary.overdue }}</span>
+            </div>
+            <p class="text-xs font-semibold text-gray-600 leading-tight">เกินกำหนดคืน</p>
+        </div>
+        <a href="{% url 'borrow:queue_list' %}" class="block bg-purple-50 border border-purple-200 rounded-2xl p-3.5 hover:shadow-md transition-all" data-summary="queues">
+            <div class="flex items-center justify-between mb-1">
+                <span class="text-xl">⏳</span>
+                <span class="text-2xl font-extrabold text-purple-700 font-mono leading-none">{{ summary.queues }}</span>
+            </div>
+            <p class="text-xs font-semibold text-gray-600 leading-tight">คิวที่จอง</p>
+        </a>
+    </div>
+
     <div class="space-y-4">
         {% for card in cards %}
         {% with r=card.req %}

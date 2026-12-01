@@ -217,6 +217,41 @@ class DashboardTests(Fixture):
         self.assertTrue(menu["cart"]["ready"])
         self.assertRedirects(self.client.get("/"), HOME)
 
+    def _loan(self, item, days_from_today, qty=1, status=BorrowRequest.Status.BORROWING):
+        req = BorrowRequest.objects.create(student=self.student, status=status)
+        bi = BorrowItem.objects.create(borrow_request=req, item=item, qty=qty,
+                                       due_date=timezone.localdate() + timedelta(days=days_from_today))
+        return req, bi
+
+    def test_summary_cards_count_requests(self):
+        """การ์ดสรุป: กำลังยืม / เกินกำหนดคืน / คิวที่จอง นับเป็นจำนวนคำขอ"""
+        from .models import Queue
+        self._loan(self.hdmi, -3, qty=2)              # เกินกำหนด
+        self._loan(self.hdmi, -1)                     # เกินกำหนดอีกใบ
+        self._loan(self.proj, 5)                      # ยังไม่ถึงกำหนด
+        BorrowRequest.objects.create(student=self.student, status=BorrowRequest.Status.RETURNED)
+        Queue.objects.create(item=self.proj, student=self.student, status=Queue.Status.WAITING)
+        r = self.client.get(HOME)
+        self.assertEqual(r.context["summary"], {"borrowing": 3, "overdue": 2, "queues": 1})
+        for key, n in [("borrowing", 3), ("overdue", 2), ("queues", 1)]:
+            self.assertContains(r, f'data-summary="{key}"')
+
+    def test_overdue_excludes_items_already_announced(self):
+        """ของที่แจ้งคืนแล้วรอตรวจ ไม่นับว่าเกินกำหนด (เหมือน mockup)"""
+        from .models import ReturnItem, ReturnRequest
+        req, bi = self._loan(self.hdmi, -2, qty=2, status=BorrowRequest.Status.RETURN_PENDING)
+        rr = ReturnRequest.objects.create(borrow_request=req, status=ReturnRequest.Status.RETURN_PENDING)
+        ReturnItem.objects.create(return_request=rr, borrow_item=bi, qty_returned=2)
+        self.assertEqual(services.home_summary(self.student, timezone.localdate()),
+                         {"borrowing": 1, "overdue": 0, "queues": 0})
+
+    def test_summary_is_per_student(self):
+        _, other = self.other_student()
+        req = BorrowRequest.objects.create(student=other, status=BorrowRequest.Status.BORROWING)
+        BorrowItem.objects.create(borrow_request=req, item=self.hdmi, qty=1,
+                                  due_date=timezone.localdate() - timedelta(days=1))
+        self.assertEqual(self.client.get(HOME).context["summary"], {"borrowing": 0, "overdue": 0, "queues": 0})
+
     def test_old_finished_requests_move_out(self):
         """ตัดสินใจ M3 ข้อ 9: จบเกิน 7 วัน ไม่แสดงในหน้าหลัก"""
         old = BorrowRequest.objects.create(student=self.student, status=BorrowRequest.Status.RETURNED)
