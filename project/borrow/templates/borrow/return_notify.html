@@ -64,7 +64,8 @@
                             <input type="file" name="photo_{{ bi.pk }}" accept="image/*" capture="environment" class="block w-full text-xs mt-1">
                         </label>
                         <div x-show="cond !== 'NORMAL'" x-cloak>
-                            <input name="desc_{{ bi.pk }}" maxlength="300" placeholder="อธิบายอาการชำรุด / สาเหตุที่สูญหาย" class="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-xs">
+                            <input name="desc_{{ bi.pk }}" maxlength="300" :required="cond === 'DAMAGED'"
+                                   :placeholder="cond === 'DAMAGED' ? 'ระบุอาการชำรุด (บังคับ)' : 'ระบุสาเหตุที่สูญหาย (ไม่บังคับ)'" class="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-xs">
                             <p x-show="cond === 'LOST'" class="text-[11px] text-red-600 mt-1">อาจต้องชดใช้ตามราคาจัดซื้อ{% if item.purchase_price %} (ประมาณ ฿{{ item.purchase_price|floatformat:2|intcomma }}){% endif %} · เจ้าหน้าที่จะแจ้งยอดตอนตรวจรับ</p>
                         </div>
                     </div>

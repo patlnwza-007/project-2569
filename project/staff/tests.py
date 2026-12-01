@@ -131,14 +131,14 @@ class DeclaredVsInspectedTests(Fixture):
         req = self.request_for(self.st, (self.proj, 1))
         services.approve_request(self.staff, req, [bi.pk for bi in req.items.all()])
         bi = req.items.get()
-        borrow.notify_return(self.st, req, [(bi.pk, 1, "NORMAL", "สภาพดี", png())])
+        borrow.notify_return(self.st, req, [(bi.pk, 1, "NORMAL", "", png())])
         ri = ReturnItem.objects.get()
-        self.assertEqual((ri.declared_condition, ri.condition_status, ri.note), ("NORMAL", None, "สภาพดี"))
+        self.assertEqual((ri.declared_condition, ri.condition_status, ri.note), ("NORMAL", None, ""))
         services.confirm_return(self.staff, req, [(bi.pk, 1, "DAMAGED", "", "เลนส์แตก")])
         again = ReturnItem.objects.get()
         self.assertEqual(again.pk, ri.pk)  # แถวเดิม ไม่ลบแล้วสร้างใหม่
         self.assertEqual((again.declared_condition, again.condition_status, again.note, again.inspect_note),
-                         ("NORMAL", "DAMAGED", "สภาพดี", "เลนส์แตก"))
+                         ("NORMAL", "DAMAGED", "", "เลนส์แตก"))
         page = self.client.get(reverse("staff:history_detail", args=[req.pk]))
         self.assertContains(page, "ผู้ยืมแจ้ง: ปกติ")
         self.assertContains(page, "(ไม่ตรงกับที่แจ้ง)")
@@ -285,7 +285,8 @@ class ReturnFixture(Fixture):
         if borrow.pending_return(self.req):
             return
         with override_settings(MEDIA_ROOT="/tmp/yuemdee-test-media-6a"):
-            borrow.notify_return(self.st, self.req, [(bi.pk, qty, cond, "", png()) for bi, qty, cond, *_ in rows])
+            borrow.notify_return(self.st, self.req, [(bi.pk, qty, cond, "อาการชำรุดทดสอบ" if cond == "DAMAGED" else "", png())
+                                                      for bi, qty, cond, *_ in rows])
 
     def confirm(self, rows, announce=True, **extra):
         if announce:

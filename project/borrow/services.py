@@ -367,7 +367,7 @@ def notify_return(student, borrow_request, selections, note=""):
 
     selections = [(borrow_item_id, qty, condition, description, item_photo)]
     รูปรายชิ้น (RETURN_ITEM.photo) ไม่บังคับ · ไม่มีรูปรวมทั้งรอบ (ตาม ERD และ mockup)
-    ชำรุดต้องมีคำอธิบายอาการ ทำในรอบถัดไป (UC-08)
+    ชำรุดต้องระบุอาการ (บังคับ) · สูญหายระบุสาเหตุได้ (ไม่บังคับ) · ปกติไม่มีหมายเหตุ (UC-08)
     ตัดสินใจ M3 ข้อ 7: แจ้งรอบใหม่ได้เมื่อรอบก่อนตรวจรับแล้วเท่านั้น · อาการ/สาเหตุรายชิ้นเก็บที่ RETURN_ITEM.note
     """
     req = BorrowRequest.objects.select_for_update().get(pk=borrow_request.pk)
@@ -392,8 +392,13 @@ def notify_return(student, borrow_request, selections, note=""):
             raise ValidationError({"selection": f"\"{bi.item}\" คืนได้ 1–{left} {bi.item.unit}"})
         if condition not in CONDITION_LABEL:
             raise ValidationError({"selection": "กรุณาเลือกสภาพของสิ่งของที่คืน"})
+        desc = (desc or "").strip()
+        if condition == ReturnItem.Condition.DAMAGED and not desc:
+            raise ValidationError({"desc": f"กรุณาระบุอาการชำรุดของ \"{bi.item}\""})
+        if condition == ReturnItem.Condition.NORMAL:
+            desc = ""  # สภาพปกติไม่มีหมายเหตุ
         ReturnItem.objects.create(return_request=rr, borrow_item=bi, qty_returned=qty, declared_condition=condition,
-                                  note=(desc or "").strip(), photo=item_photo or "")
+                                  note=desc, photo=item_photo or "")
         if bi.item.is_equipment:
             Equipment.objects.filter(pk=bi.item_id).update(status=Equipment.Status.RETURN_PENDING)
     rr.note = (note or "").strip()  # หมายเหตุรวมของรอบ · หมายเหตุรายชิ้นอยู่ที่ RETURN_ITEM.note

@@ -84,6 +84,23 @@ class ReturnTests(Fixture):
                                     f"cond_{self.proj_bi.pk}": "NORMAL", f"photo_{self.proj_bi.pk}": png()})
         self.assertEqual(Equipment.objects.get(pk=self.proj.pk).status, Equipment.Status.RETURN_PENDING)
 
+    def test_damaged_requires_a_description(self):
+        """ชำรุดต้องระบุอาการ (บังคับ) · สูญหายไม่บังคับ · ปกติไม่เก็บหมายเหตุ"""
+        data = {f"pick_{self.hdmi_bi.pk}": "1", f"qty_{self.hdmi_bi.pk}": "1", f"cond_{self.hdmi_bi.pk}": "DAMAGED"}
+        for blank in ("", "   "):
+            r = self.client.post(self.url, data | {f"desc_{self.hdmi_bi.pk}": blank})
+            self.assertContains(r, "กรุณาระบุอาการชำรุดของ")
+            self.assertFalse(ReturnRequest.objects.exists())
+            self.req.refresh_from_db()
+            self.assertEqual(self.req.status, "BORROWING")
+        r = self.client.post(self.url, data | {f"desc_{self.hdmi_bi.pk}": "หัวงอ"})
+        self.assertRedirects(r, reverse("borrow:request_list"))
+
+    def test_normal_condition_drops_any_note(self):
+        self.client.post(self.url, {f"pick_{self.proj_bi.pk}": "1", f"qty_{self.proj_bi.pk}": "1",
+                                    f"cond_{self.proj_bi.pk}": "NORMAL", f"desc_{self.proj_bi.pk}": "ข้อความเก่าที่ค้างในช่อง"})
+        self.assertEqual(ReturnRequest.objects.get().items.get().note, "")
+
     def test_photo_is_optional_but_pick_is_required(self):
         """รูปรายชิ้นไม่บังคับ (ทุกสภาพ) · ต้องเลือกอย่างน้อย 1 รายการ"""
         r = self.client.post(self.url, {})
