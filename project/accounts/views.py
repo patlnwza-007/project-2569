@@ -14,7 +14,7 @@ from .navigation import NAV_BY_KEY, NAV_ROLES, home_url
 from .permissions import role_required
 
 from .roles import ADMIN, SESSION_KEY, STAFF, STUDENT, available_roles, get_role, get_ubu_user
-from .services import can_request_staff, submit_staff_request
+from .services import can_request_staff, pending_staff_request, submit_staff_request
 
 
 class CustomLoginView(LoginView):
@@ -78,6 +78,16 @@ def coming_soon_view(request, key):
     if get_role(request.user) not in NAV_ROLES[key]:
         raise PermissionDenied("บทบาทของคุณไม่มีสิทธิ์เข้าถึงหน้านี้")
     return render(request, 'coming_soon.html', {'page_item': item})
+
+
+@login_required
+def staff_pending_view(request):
+    """UC-39: หน้ารอยืนยันสิทธิ์ — ผู้ที่ขอสิทธิ์เจ้าหน้าที่ยังไม่ได้ใช้งานหน้าอื่นจนกว่าแอดมินพิจารณา"""
+    ubu = get_ubu_user(request.user)
+    req = pending_staff_request(ubu.student) if ubu and ubu.is_student else None
+    if not req:
+        return redirect('home')
+    return render(request, 'accounts/staff_pending.html', {'ubu_user': ubu, 'staff_request': req})
 
 
 @login_required

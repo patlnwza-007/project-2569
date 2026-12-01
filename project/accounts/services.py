@@ -38,6 +38,11 @@ def can_request_staff(student):
     return not student.staff_requests.filter(status=StaffRequest.Status.PENDING).exists()
 
 
+def pending_staff_request(student):
+    """คำขอสิทธิ์เจ้าหน้าที่ที่รอพิจารณา (UC-39) · ผู้ที่มีคำขอนี้เข้าได้เฉพาะหน้ารอยืนยันสิทธิ์"""
+    return student.staff_requests.filter(status=StaffRequest.Status.PENDING).first()
+
+
 @transaction.atomic
 def submit_staff_request(student, reason):
     reason = (reason or "").strip()

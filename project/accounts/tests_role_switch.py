@@ -94,3 +94,39 @@ class LogoutRedirectTests(TestCase):
         self.client.force_login(make_student())
         r = self.client.post(reverse("accounts:logout"))
         self.assertRedirects(r, reverse("accounts:login"), fetch_redirect_response=False)
+
+
+class StaffPendingGateTests(TestCase):
+    """UC-39: ผู้ที่ขอสิทธิ์เจ้าหน้าที่ เข้าได้เฉพาะหน้ารอยืนยันสิทธิ์จนกว่าแอดมินพิจารณา"""
+
+    def setUp(self):
+        from .tests_shell import make_student
+        self.auth = make_student()
+        self.client.force_login(self.auth)
+        self.student = self.auth.ubu_user.student
+
+    def _request(self):
+        from .models import StaffRequest
+        return StaffRequest.objects.create(user=self.student, reason="อาจารย์ EN6")
+
+    def test_no_request_no_gate(self):
+        self.assertEqual(self.client.get(reverse("accounts:profile")).status_code, 200)
+        self.assertRedirects(self.client.get(reverse("accounts:staff_pending")), reverse("home"),
+                             fetch_redirect_response=False)
+
+    def test_pending_redirects_every_page_to_waiting_page(self):
+        self._request()
+        waiting = reverse("accounts:staff_pending")
+        for name in ("accounts:profile", "borrow:request_list", "catalog:item_list", "borrow:cart"):
+            self.assertRedirects(self.client.get(reverse(name)), waiting, fetch_redirect_response=False)
+        r = self.client.get(waiting)
+        self.assertContains(r, "รอแอดมินพิจารณา")
+        self.assertContains(r, "อาจารย์ EN6")
+        r = self.client.post(reverse("accounts:logout"))  # ออกจากระบบได้
+        self.assertEqual(r.status_code, 302)
+
+    def test_released_after_decision(self):
+        req = self._request()
+        req.status = "REJECTED"
+        req.save()
+        self.assertEqual(self.client.get(reverse("accounts:profile")).status_code, 200)

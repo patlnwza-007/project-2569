@@ -107,8 +107,10 @@ class AdminDecideTests(TestCase):
         self.assertFalse(Staff.objects.filter(user_id=self.req.user_id).exists())
 
     def test_only_admin(self):
-        for auth in [self.auth, make_staff()]:
-            self.client.force_login(auth)
-            self.assertEqual(self.client.get(LIST).status_code, 403)
-            self.assertEqual(self.client.post(self.url, {"action": "approve"}).status_code, 403)
+        self.client.force_login(self.auth)  # ผู้ขอสิทธิ์ถูกกันไว้ที่หน้ารอยืนยันสิทธิ์ (UC-39) อนุมัติเองไม่ได้
+        self.assertRedirects(self.client.get(LIST), reverse("accounts:staff_pending"), fetch_redirect_response=False)
+        self.assertEqual(self.client.post(self.url, {"action": "approve"}).status_code, 302)
+        self.client.force_login(make_staff())
+        self.assertEqual(self.client.get(LIST).status_code, 403)
+        self.assertEqual(self.client.post(self.url, {"action": "approve"}).status_code, 403)
         self.assertFalse(Staff.objects.filter(user_id=self.req.user_id).exists())

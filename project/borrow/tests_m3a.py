@@ -256,12 +256,6 @@ class DashboardTests(Fixture):
                                   due_date=timezone.localdate() - timedelta(days=1))
         self.assertEqual(self.client.get(HOME).context["summary"], {"borrowing": 0, "overdue": 0, "queues": 0})
 
-    def test_staff_request_pending_banner(self):
-        from accounts.models import StaffRequest
-        self.assertNotContains(self.client.get(HOME), "p_request_staff_pending")
-        StaffRequest.objects.create(user=self.student, reason="")
-        self.assertContains(self.client.get(HOME), "รอแอดมินพิจารณา")
-
     def test_old_finished_requests_move_out(self):
         """mockup: หน้าหลักแสดงเฉพาะคำขอที่ยังดำเนินการ รายการที่จบแล้วดูที่ประวัติการยืม"""
         old = BorrowRequest.objects.create(student=self.student, status=BorrowRequest.Status.RETURNED)
