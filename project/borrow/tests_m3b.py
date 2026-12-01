@@ -71,10 +71,12 @@ class ReturnTests(Fixture):
         rr = ReturnRequest.objects.get()
         self.assertFalse(rr.return_photo)          # รูปรวมไม่บังคับ
         self.assertTrue(rr.items.get().photo)      # รูปรายชิ้น
-        self.assertIn("หัวงอ", rr.note)
-        self.assertIn("มาคืนช่วงบ่าย", rr.note)
+        self.assertEqual(rr.note, "มาคืนช่วงบ่าย")  # หมายเหตุรวมของรอบ
         ri = rr.items.get()
-        self.assertEqual((ri.qty_returned, ri.condition_status), (2, "DAMAGED"))
+        # ผู้ยืมแจ้งสภาพและหมายเหตุรายชิ้น · ผลตรวจจริงของเจ้าหน้าที่ยังว่างจนกว่าจะตรวจรับ
+        self.assertEqual((ri.qty_returned, ri.declared_condition, ri.note), (2, "DAMAGED", "หัวงอ"))
+        self.assertIsNone(ri.condition_status)
+        self.assertEqual(ri.inspect_note, "")
         self.assertEqual(Equipment.objects.get(pk=self.proj.pk).status, Equipment.Status.BORROWED)  # ไม่ได้คืนชิ้นนี้
 
     def test_equipment_goes_return_pending(self):

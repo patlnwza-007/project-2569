@@ -104,17 +104,16 @@ class FineDateTests(Fixture):
         item = ReturnItem.objects.get(borrow_item=bi)
         self.assertEqual(item.fine, Decimal("40.00"))  # 4 วัน × 10 บาท
 
-    def test_item_not_in_the_announcement_counts_to_inspection_date(self):
-        """ชิ้นที่ผู้ยืมไม่ได้ใส่ในใบแจ้งคืน แต่นำมาจริง คิดถึงวันที่ตรวจรับ"""
+    def test_item_not_in_the_announcement_cannot_be_received(self):
+        """ชิ้นที่ผู้ยืมไม่ได้ใส่ในใบแจ้งคืน ต้องให้แจ้งรอบใหม่ (รับในใบนี้ไม่ได้) · ไม่มีอะไรถูกบันทึก"""
         req = self.request_for(self.st, (self.hdmi, 1), (self.proj, 1))
         services.approve_request(self.staff, req, [bi.pk for bi in req.items.all()])
         hdmi_bi, proj_bi = req.items.get(item=self.hdmi), req.items.get(item=self.proj)
-        BorrowItem.objects.filter(borrow_request=req).update(due_date=timezone.localdate() - timedelta(days=10))
-        rr = borrow.notify_return(self.st, req, [(hdmi_bi.pk, 1, "NORMAL", "", png())])
-        ReturnRequest.objects.filter(pk=rr.pk).update(created_at=timezone.now() - timedelta(days=6))
-        services.confirm_return(self.staff, req, [(hdmi_bi.pk, 1, "NORMAL", "", ""), (proj_bi.pk, 1, "NORMAL", "", "")])
-        self.assertEqual(ReturnItem.objects.get(borrow_item=hdmi_bi).fine, Decimal("40.00"))   # แจ้งเมื่อเลย 4 วัน × 10
-        self.assertEqual(ReturnItem.objects.get(borrow_item=proj_bi).fine, Decimal("500.00"))  # ตรวจวันนี้ เลย 10 วัน × 50
+        borrow.notify_return(self.st, req, [(hdmi_bi.pk, 1, "NORMAL", "", png())])
+        with self.assertRaisesMessage(ValidationError, "ต้องให้ผู้ยืมแจ้งคืนรอบใหม่"):
+            services.confirm_return(self.staff, req, [(hdmi_bi.pk, 1, "NORMAL", "", ""), (proj_bi.pk, 1, "NORMAL", "", "")])
+        req.refresh_from_db()
+        self.assertEqual((req.status, ReturnItem.objects.filter(condition_status__isnull=False).count()), (S.RETURN_PENDING, 0))
 
     def test_return_list_preview_uses_announce_date(self):
         req, bi = self._loan()
@@ -123,6 +122,27 @@ class FineDateTests(Fixture):
         r = self.client.get(reverse("staff:return_list"))
         row = r.context["cards"][0]["rows"][0]
         self.assertEqual((row["late_days"], row["fine_preview"]), (4, Decimal("40.00")))
+
+
+class DeclaredVsInspectedTests(Fixture):
+    """ERD: declared_condition (ผู้ยืมแจ้ง) แยกจาก condition_status (เจ้าหน้าที่ตรวจจริง) ไม่เขียนทับกัน"""
+
+    def test_inspection_keeps_what_the_borrower_declared(self):
+        req = self.request_for(self.st, (self.proj, 1))
+        services.approve_request(self.staff, req, [bi.pk for bi in req.items.all()])
+        bi = req.items.get()
+        borrow.notify_return(self.st, req, [(bi.pk, 1, "NORMAL", "สภาพดี", png())])
+        ri = ReturnItem.objects.get()
+        self.assertEqual((ri.declared_condition, ri.condition_status, ri.note), ("NORMAL", None, "สภาพดี"))
+        services.confirm_return(self.staff, req, [(bi.pk, 1, "DAMAGED", "", "เลนส์แตก")])
+        again = ReturnItem.objects.get()
+        self.assertEqual(again.pk, ri.pk)  # แถวเดิม ไม่ลบแล้วสร้างใหม่
+        self.assertEqual((again.declared_condition, again.condition_status, again.note, again.inspect_note),
+                         ("NORMAL", "DAMAGED", "สภาพดี", "เลนส์แตก"))
+        page = self.client.get(reverse("staff:history_detail", args=[req.pk]))
+        self.assertContains(page, "ผู้ยืมแจ้ง: ปกติ")
+        self.assertContains(page, "(ไม่ตรงกับที่แจ้ง)")
+        self.assertContains(page, "เลนส์แตก")
 
 
 class ApproveTests(Fixture):

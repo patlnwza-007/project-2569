@@ -142,6 +142,7 @@ def return_list_view(request):
     cards = []
     for r in reqs:
         lines, pending = services.outstanding_lines(r)
+        lines = [line for line in lines if line[2]]  # แสดง/รับเฉพาะชิ้นที่ผู้ยืมแจ้งไว้ในใบ
         if not lines:
             continue
         overdue = any(bi.due_date and bi.due_date < today for bi, _, _ in lines)

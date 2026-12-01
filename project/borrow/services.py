@@ -367,7 +367,7 @@ def notify_return(student, borrow_request, selections, photo=None, note=""):
 
     selections = [(borrow_item_id, qty, condition, description, item_photo)]
     รูปรายชิ้น (RETURN_ITEM.photo) บังคับทุกชิ้น ยกเว้นสูญหาย · photo = รูปรวมทั้งรอบ ไม่บังคับ (ผู้ใช้เลือก 2026-11-16)
-    ตัดสินใจ M3 ข้อ 7: แจ้งรอบใหม่ได้เมื่อรอบก่อนตรวจรับแล้วเท่านั้น · ข้อ 8: อาการ/สาเหตุ รวมเก็บใน note
+    ตัดสินใจ M3 ข้อ 7: แจ้งรอบใหม่ได้เมื่อรอบก่อนตรวจรับแล้วเท่านั้น · อาการ/สาเหตุรายชิ้นเก็บที่ RETURN_ITEM.note
     """
     req = BorrowRequest.objects.select_for_update().get(pk=borrow_request.pk)
     if req.student_id != student.pk:
@@ -380,7 +380,6 @@ def notify_return(student, borrow_request, selections, photo=None, note=""):
         raise ValidationError({"selection": "กรุณาเลือกสิ่งของที่จะคืนอย่างน้อย 1 รายการ"})
 
     outstanding = {bi.pk: (bi, qty) for bi, qty in returnable_lines(req)}
-    notes = []
     rr = ReturnRequest.objects.create(borrow_request=req, status=ReturnRequest.Status.RETURN_PENDING,
                                       return_photo=photo or "")
     for bi_id, qty, condition, desc, *rest in selections:
@@ -395,17 +394,11 @@ def notify_return(student, borrow_request, selections, photo=None, note=""):
             raise ValidationError({"selection": "กรุณาเลือกสภาพของสิ่งของที่คืน"})
         if condition != ReturnItem.Condition.LOST and not item_photo:
             raise ValidationError({"photo": f"กรุณาแนบรูปสภาพของ \"{bi.item}\" ณ วันคืน"})
-        ReturnItem.objects.create(return_request=rr, borrow_item=bi, qty_returned=qty, condition_status=condition,
-                                  photo=item_photo or "")
+        ReturnItem.objects.create(return_request=rr, borrow_item=bi, qty_returned=qty, declared_condition=condition,
+                                  note=(desc or "").strip(), photo=item_photo or "")
         if bi.item.is_equipment:
             Equipment.objects.filter(pk=bi.item_id).update(status=Equipment.Status.RETURN_PENDING)
-        desc = (desc or "").strip()
-        if condition != ReturnItem.Condition.NORMAL:
-            tag = bi.item.equipment.asset_tag if bi.item.is_equipment else bi.item.name
-            notes.append(f"{tag} ({CONDITION_LABEL[condition]}): {desc or '-'}")
-    if (note or "").strip():
-        notes.append(note.strip())
-    rr.note = "\n".join(notes)
+    rr.note = (note or "").strip()  # หมายเหตุรวมของรอบ · หมายเหตุรายชิ้นอยู่ที่ RETURN_ITEM.note
     rr.save(update_fields=["note"])
     req.status = BorrowRequest.Status.RETURN_PENDING
     req.save(update_fields=["status"])

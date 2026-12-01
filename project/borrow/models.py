@@ -233,7 +233,15 @@ class ReturnItem(models.Model):
         BorrowItem, on_delete=models.CASCADE, related_name="return_items", verbose_name="รายการยืมเดิม",
     )
     qty_returned = models.PositiveIntegerField("จำนวนที่คืนในรอบนี้", default=1, validators=[MinValueValidator(1)])
-    condition_status = models.CharField("สภาพ", max_length=10, choices=Condition.choices, default=Condition.NORMAL)
+    declared_condition = models.CharField(
+        "สภาพที่ผู้ยืมแจ้ง", max_length=10, choices=Condition.choices, default=Condition.NORMAL,
+    )
+    condition_status = models.CharField(
+        "สภาพที่เจ้าหน้าที่ตรวจจริง", max_length=10, choices=Condition.choices, null=True, blank=True,
+        help_text="ว่างจนกว่าเจ้าหน้าที่จะตรวจรับ",
+    )
+    note = models.TextField("หมายเหตุสภาพจากผู้ยืม", blank=True)
+    inspect_note = models.TextField("หมายเหตุจากเจ้าหน้าที่ตอนตรวจรับ", blank=True)
     photo = models.ImageField("รูปสภาพชิ้นนี้ ณ วันคืน", upload_to="borrow/return/items/", blank=True)
     fine = models.DecimalField("ค่าปรับเกินกำหนด", default=Decimal("0.00"), **MONEY)
     lost_compensation = models.DecimalField("ค่าชดใช้กรณีสูญหาย", default=Decimal("0.00"), **MONEY)
@@ -244,7 +252,7 @@ class ReturnItem(models.Model):
         verbose_name_plural = "รายการคืน (RETURN_ITEM)"
 
     def __str__(self):
-        return f"{self.borrow_item.item} × {self.qty_returned} ({self.get_condition_status_display()})"
+        return f"{self.borrow_item.item} × {self.qty_returned} ({self.get_condition_status_display() or self.get_declared_condition_display()})"
 
     def clean(self):
         if not self.borrow_item_id:

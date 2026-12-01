@@ -50,7 +50,7 @@
             <div class="divide-y divide-gray-100">
                 {% for row in card.rows %}
                 {% with bi=row.bi item=row.bi.item d=row.declared %}
-                <div class="px-5 py-3 text-sm" x-data="{ on: {% if d %}true{% else %}false{% endif %}, cond: '{% if d %}{{ d.condition_status }}{% else %}NORMAL{% endif %}' }">
+                <div class="px-5 py-3 text-sm" x-data="{ on: {% if d %}true{% else %}false{% endif %}, cond: '{% if d %}{{ d.declared_condition }}{% else %}NORMAL{% endif %}' }">
                     <label class="flex items-start gap-3 cursor-pointer">
                         <input type="checkbox" name="receive" value="{{ bi.pk }}" data-receive x-model="on" {% if d %}checked{% endif %} class="mt-0.5 rounded border-gray-300 text-blue-600 w-5 h-5">
                         <div class="flex-1 min-w-0">
@@ -58,7 +58,7 @@
                             {% if item.is_equipment %}<span class="ml-1 font-mono text-[11px] font-bold text-blue-900 bg-blue-100 px-1.5 py-0.5 rounded">🏷️ {{ item.equipment.asset_tag }}</span>{% endif %}
                             <span class="text-gray-500"> · ค้าง {{ row.left }} {{ item.unit }}</span>
                             <span class="block text-xs {% if row.late_days %}text-red-600 font-semibold{% else %}text-gray-400{% endif %}">กำหนดคืน {{ bi.due_date|date:"j M Y"|default:"-" }}{% if row.late_days %} · เกิน {{ row.late_days }} วัน · ค่าปรับประมาณ ฿{{ row.fine_preview|floatformat:2|intcomma }}{% endif %}</span>
-                            {% if d %}<span class="block text-xs text-purple-700">นักศึกษาแจ้ง: {{ d.get_condition_status_display }} ×{{ d.qty_returned }}{% if d.photo %} · <a href="{{ d.photo.url }}" target="_blank" class="underline" @click.stop data-return-photo>📷 รูปตอนคืน</a>{% endif %}</span>{% endif %}
+                            {% if d %}<span class="block text-xs text-purple-700">นักศึกษาแจ้ง: {{ d.get_declared_condition_display }} ×{{ d.qty_returned }}{% if d.note %} · หมายเหตุ: {{ d.note }}{% endif %}{% if d.photo %} · <a href="{{ d.photo.url }}" target="_blank" class="underline" @click.stop data-return-photo>📷 รูปตอนคืน</a>{% endif %}</span>{% endif %}
                         </div>
                         {% if bi.initial_photo %}<a href="{{ bi.initial_photo.url }}" target="_blank" class="text-xs text-blue-600 hover:underline shrink-0" @click.stop>📷 รูปตอนยืม</a>{% endif %}
                     </label>
@@ -68,7 +68,7 @@
                         {% else %}<input type="hidden" name="qty_{{ bi.pk }}" value="{{ row.left }}">{% endif %}
                         {% for value, label in conditions %}
                         <label class="text-xs border rounded-xl px-3 py-1.5 cursor-pointer" :class="cond === '{{ value }}' ? 'border-blue-500 bg-blue-50 font-semibold' : 'border-gray-200'">
-                            <input type="radio" name="cond_{{ bi.pk }}" value="{{ value }}" x-model="cond" class="sr-only" {% if d and d.condition_status == value or not d and value == 'NORMAL' %}checked{% endif %}>
+                            <input type="radio" name="cond_{{ bi.pk }}" value="{{ value }}" x-model="cond" class="sr-only" {% if d and d.declared_condition == value or not d and value == 'NORMAL' %}checked{% endif %}>
                             {% if value == 'NORMAL' %}✅ ปกติ{% elif value == 'DAMAGED' %}⚠️ ชำรุด{% else %}🔴 สูญหาย{% endif %}
                         </label>
                         {% endfor %}

@@ -117,8 +117,8 @@ def confirm_return(staff, borrow_request, rows, custom_fine=None, fine_reason=""
     """UC-18: ยืนยันรับคืน
 
     rows = [(borrow_item_id, qty, condition, lost_compensation, note)]
-    รับคืนได้เฉพาะคำขอที่ผู้ยืมแจ้งคืนในระบบแล้ว (UC-18) · ค่าปรับคิดถึงวันที่ผู้ยืมแจ้งคืน
-    (ชิ้นที่ไม่ได้อยู่ในใบแจ้งคิดถึงวันที่ตรวจรับ)
+    รับคืนได้เฉพาะคำขอที่ผู้ยืมแจ้งคืนในระบบแล้ว และเฉพาะชิ้นที่อยู่ในใบแจ้ง (UC-18) ·
+    เจ้าหน้าที่เติมผลตรวจลงแถวเดิม (declared_condition ของผู้ยืมไม่ถูกเขียนทับ) · ค่าปรับคิดถึงวันที่ผู้ยืมแจ้งคืน
     """
     today = today or timezone.localdate()
     req = BorrowRequest.objects.select_for_update().get(pk=borrow_request.pk)
@@ -133,17 +133,18 @@ def confirm_return(staff, borrow_request, rows, custom_fine=None, fine_reason=""
         raise ValidationError("ผู้ยืมยังไม่ได้แจ้งคืนในระบบ กรุณาให้ผู้ยืมแจ้งคืนก่อนจึงจะรับคืนได้")
 
     rr = pending
-    declared_photos = dict(rr.items.values_list("borrow_item_id", "photo"))  # เก็บรูปรายชิ้นที่ นศ. แนบไว้
-    declared_ids = set(declared_photos)
+    declared = {ri.borrow_item_id: ri for ri in rr.items.all()}  # รายการที่ผู้ยืมแจ้งไว้ (อัปเดตแถวเดิม ไม่ลบแล้วสร้างใหม่)
+    declared_ids = set(declared)
     notified_on = announce_date(rr)
-    rr.items.all().delete()
 
-    received, notify_items, equipment_notes = set(), [], []
+    received, notify_items = set(), []
     for bi_id, qty, condition, lost_comp, note in rows:
         bi_id = int(bi_id)
         if bi_id not in outstanding:
             raise ValidationError("มีรายการที่รับคืนไม่ได้ (คืนครบแล้ว หรือไม่ใช่ของในคำขอนี้)")
         bi, left = outstanding[bi_id]
+        if bi_id not in declared:
+            raise ValidationError(f"\"{bi.item}\" ผู้ยืมยังไม่ได้แจ้งคืนในใบนี้ ต้องให้ผู้ยืมแจ้งคืนรอบใหม่ก่อน")
         qty = int(qty)
         if qty < 1 or qty > left:
             raise ValidationError(f"\"{bi.item}\" รับคืนได้ 1–{left} {bi.item.unit}")
@@ -155,15 +156,16 @@ def confirm_return(staff, borrow_request, rows, custom_fine=None, fine_reason=""
             comp = _money(lost_comp, "lost_compensation")
             if comp is None:  # ค่าเริ่มต้นจากราคาจัดซื้อ (UC-18 ข้อ 3)
                 comp = (item.purchase_price * qty).quantize(Decimal("0.01"))
-        late_fine = Decimal("0.00") if condition == C.LOST else borrow.compute_fine(
-            bi, notified_on if bi_id in declared_ids else today, qty)
-        ReturnItem.objects.create(
-            return_request=rr, borrow_item=bi, qty_returned=qty, condition_status=condition,
-            fine=late_fine,  # ของสูญหายคิดแต่ค่าชดใช้ ไม่คิดค่าปรับล่าช้า
-            lost_compensation=comp, photo=declared_photos.get(bi_id) or "",
-        )
-        received.add(bi_id)
         note = (note or "").strip()
+        ri = declared[bi_id]
+        ri.qty_returned = qty
+        ri.condition_status = condition
+        ri.inspect_note = note
+        # ของสูญหายคิดแต่ค่าชดใช้ ไม่คิดค่าปรับล่าช้า · ค่าปรับนับถึงวันที่ผู้ยืมแจ้งคืน
+        ri.fine = Decimal("0.00") if condition == C.LOST else borrow.compute_fine(bi, notified_on, qty)
+        ri.lost_compensation = comp
+        ri.save()
+        received.add(bi_id)
         if item.is_equipment:
             new = {C.NORMAL: Equipment.Status.AVAILABLE, C.DAMAGED: Equipment.Status.DAMAGED,
                    C.LOST: Equipment.Status.LOST}[condition]
@@ -182,8 +184,6 @@ def confirm_return(staff, borrow_request, rows, custom_fine=None, fine_reason=""
             else:  # ชำรุด (ตัดสินใจ M6 ข้อ 4) / สูญหาย → ตัดออกจากจำนวนทั้งหมด
                 d.qty_total = max(d.qty_available, d.qty_total - qty)
             d.save(update_fields=["qty_available", "qty_total"])
-        if note and condition != C.NORMAL:
-            equipment_notes.append(f"[เจ้าหน้าที่] {item}: {note}")
 
     # ชิ้นที่นักศึกษาแจ้งคืนแต่ไม่ได้นำมาจริง → กลับเป็นกำลังยืม
     for bi_id in declared_ids - received:
@@ -191,6 +191,7 @@ def confirm_return(staff, borrow_request, rows, custom_fine=None, fine_reason=""
         if bi and bi.item.is_equipment:
             Equipment.objects.filter(pk=bi.item_id, status=Equipment.Status.RETURN_PENDING) \
                 .update(status=Equipment.Status.BORROWED)
+        declared[bi_id].delete()  # แจ้งแล้วแต่ไม่ได้นำมาจริง → ตัดออกจากใบนี้
 
     rr.status = ReturnRequest.Status.RETURNED
     rr.inspected_by = staff
@@ -198,8 +199,6 @@ def confirm_return(staff, borrow_request, rows, custom_fine=None, fine_reason=""
     rr.custom_fine = custom_fine
     rr.fine_reason = (fine_reason or "").strip()
     rr.paid = bool(paid)
-    if equipment_notes:
-        rr.note = "\n".join(filter(None, [rr.note, *equipment_notes]))
     rr.save()
 
     left_after = sum(left for _, left in borrow.returnable_lines(req))
