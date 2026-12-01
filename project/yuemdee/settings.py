@@ -204,3 +204,6 @@ MAILERS = {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
 }
+
+# ฟังก์ชันจองคิว (UC-10): False = ซ่อนจากหน้าจอและปิด URL ชั่วคราว (โค้ดและข้อมูลคิวยังอยู่ เปลี่ยนเป็น True เพื่อเปิดกลับ)
+QUEUE_ENABLED = False

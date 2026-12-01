@@ -169,6 +169,7 @@ class ReturnTests(Fixture):
         self.assertContains(r, "แจ้งคืนไม่ได้")
 
 
+@override_settings(QUEUE_ENABLED=True)
 class QueueTests(Fixture):
     """UC-10"""
 
@@ -340,7 +341,7 @@ def tearDownModule():
     shutil.rmtree(MEDIA, ignore_errors=True)
 
 
-@override_settings(MEDIA_ROOT=MEDIA)
+@override_settings(MEDIA_ROOT=MEDIA, QUEUE_ENABLED=True)
 class OwnItemQueueTests(Fixture):
     """ห้ามจองคิวสิ่งของที่ตัวเองยืม/ขอยืมอยู่ (ผู้ใช้เลือก ก)"""
 
@@ -376,3 +377,23 @@ class OwnItemQueueTests(Fixture):
         services.notify_return(self.student, self.req, [(bi.pk, 3, "NORMAL", "", png())])
         inspect(self.req.return_requests.get())
         self.assertNotIn(self.hdmi.pk, services.own_item_ids(self.student))
+
+
+class QueueDisabledTests(Fixture):
+    """ปิดฟังก์ชันคิวชั่วคราว (QUEUE_ENABLED = False ค่าเริ่มต้น): ซ่อนจากหน้าจอและปิด URL"""
+
+    def test_hidden_everywhere_and_urls_redirect(self):
+        home = reverse("borrow:request_list")
+        r = self.client.get(home)
+        self.assertNotContains(r, 'data-summary="queues"')
+        self.assertNotContains(r, "คิวของฉัน")
+        self.assertEqual(self.client.get(reverse("borrow:queue_list")).status_code, 302)
+        r = self.client.post(reverse("borrow:queue_join", args=[self.proj.pk]))
+        self.assertRedirects(r, home, fetch_redirect_response=False)
+        self.assertFalse(Queue.objects.exists())
+
+    def test_unavailable_item_shows_plain_unavailable_button(self):
+        Equipment.objects.filter(pk=self.proj.pk).update(status=Equipment.Status.BORROWED)
+        r = self.client.get(reverse("catalog:item_list"))
+        self.assertContains(r, "data-unavailable")
+        self.assertNotContains(r, "จองคิว")

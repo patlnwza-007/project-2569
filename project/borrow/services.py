@@ -69,7 +69,10 @@ def raw_available_qty(item):
 def holding_queues_q(now=None):
     """คิวทั้งหมดที่กำลังกันของไว้ (ตัดสินใจ M6 ข้อ 6): NOTIFIED ภายใน 1 วัน หรือ CONFIRMED ภายใน 1 วันหลังยืนยัน
     และผู้ถือคิวยังไม่ได้ส่งคำขอยืมของชิ้นนั้น"""
+    from django.conf import settings
     from django.db.models import Exists, OuterRef, Q
+    if not settings.QUEUE_ENABLED:
+        return Queue.objects.none()  # ปิดฟังก์ชันคิว: ไม่กันของไว้ให้ผู้รอคิว
     now = now or timezone.now()
     since = now - QUEUE_CONFIRM_WINDOW
     borrowed = BorrowItem.objects.filter(

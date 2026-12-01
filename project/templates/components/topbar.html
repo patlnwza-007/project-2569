@@ -18,7 +18,7 @@
         <span id="topbar-role" class="hidden sm:inline bg-yellow-400 text-blue-900 text-xs font-bold px-2 py-1 rounded-full">{{ role_label }}</span>
         <span id="topbar-name" class="hidden sm:inline">{{ display_name }}</span>
         {% if switch_roles %}
-        <!-- UC-33 Role Switching: แสดงเฉพาะผู้ใช้ที่มีทั้งบทบาทนักศึกษาและเจ้าหน้าที่ -->
+        <!-- UC-33 Role Switching: แสดงเฉพาะผู้ใช้ที่มีทั้งบทบาทผู้ยืมและเจ้าหน้าที่ -->
         <div class="relative" x-data="{ open: false }" @click.outside="open = false">
             <button type="button" id="role-switch-btn" @click="open = !open"
                     class="bg-blue-600 hover:bg-blue-800 rounded-lg px-2.5 py-1 text-xs font-semibold flex items-center gap-1">

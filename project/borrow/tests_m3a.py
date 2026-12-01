@@ -2,7 +2,7 @@
 from datetime import timedelta
 from decimal import Decimal
 
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -226,6 +226,7 @@ class DashboardTests(Fixture):
                                        due_date=timezone.localdate() + timedelta(days=days_from_today))
         return req, bi
 
+    @override_settings(QUEUE_ENABLED=True)
     def test_summary_cards_count_requests(self):
         """การ์ดสรุป: กำลังยืม / เกินกำหนดคืน / คิวที่จอง นับเป็นจำนวนคำขอ"""
         from .models import Queue

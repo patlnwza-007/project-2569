@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from typing import Callable, Optional
 
 from django.db.models import Sum
+from django.conf import settings
 from django.urls import NoReverseMatch, reverse
 
 from .roles import ADMIN, STAFF, STUDENT
@@ -133,6 +134,8 @@ def home_url(role):
 def build_menu(role, ubu_user, current_path):
     entries = []
     for item in MENU.get(role, []):
+        if item.key == "queue-list" and not settings.QUEUE_ENABLED:
+            continue  # ปิดฟังก์ชันคิวชั่วคราว (settings.QUEUE_ENABLED)
         url, ready = item_url(item)
         badge = item.badge(ubu_user) if item.badge else 0
         entries.append({

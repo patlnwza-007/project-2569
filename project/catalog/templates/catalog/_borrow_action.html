@@ -16,9 +16,7 @@
             </button>
         </form>
         {% else %}
-        <button disabled title="เปิดใช้เร็ว ๆ นี้" class="w-full bg-amber-200 text-amber-800/60 text-xs font-bold rounded-xl px-3 py-2.5 cursor-not-allowed flex items-center justify-center gap-1.5">
-            <span>⏳</span> จองคิว · เปิดใช้เร็ว ๆ นี้
-        </button>
+        <button disabled data-unavailable class="w-full bg-gray-100 text-gray-400 text-xs font-semibold rounded-xl px-3 py-2.5 cursor-not-allowed">ไม่ว่าง</button>
         {% endif %}
     {% else %}
         <button disabled class="w-full bg-gray-100 text-gray-400 text-xs font-semibold rounded-xl px-3 py-2.5 cursor-not-allowed">วัสดุหมดคลัง (ไม่ต้องคืน)</button>

@@ -1,3 +1,4 @@
+from django.conf import settings
 """M2 · catalog — UC-01, UC-02, UC-03, UC-37"""
 from django.core.paginator import Paginator
 from django.db.models import Count
@@ -29,7 +30,7 @@ SORT_LABELS = {
 
 def _borrow_actions_ready(request=None):
     """ปุ่มตะกร้า/คิวกดได้เมื่อ M3 สร้าง URL แล้ว (ตัดสินใจ M2 ข้อ 4) + จำนวนในตะกร้าต่อสิ่งของ"""
-    ctx = {"cart_ready": url_ready("borrow:cart_add", 0), "queue_ready": url_ready("borrow:queue_join", 0)}
+    ctx = {"cart_ready": url_ready("borrow:cart_add", 0), "queue_ready": settings.QUEUE_ENABLED and url_ready("borrow:queue_join", 0)}
     ubu = get_ubu_user(request.user) if request else None
     if ubu and ubu.is_student and get_role(request.user) == STUDENT:
         ctx["cart_map"] = cart_qty_map(ubu.student)

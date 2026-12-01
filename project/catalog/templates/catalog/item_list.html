@@ -63,7 +63,7 @@
     <div id="p_item_list_counter">แสดง <span class="font-bold text-gray-800 font-mono">{{ page.paginator.count }}</span> จาก {{ total }} รายการ</div>
     <div class="hidden sm:flex items-center gap-3">
         <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>พร้อมให้ยืม</span>
-        <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-red-500"></span>ถูกยืมหมด (จองคิวได้)</span>
+        <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-red-500"></span>ถูกยืมหมด{% if queue_enabled %} (จองคิวได้){% endif %}</span>
         <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-gray-400"></span>ชำรุด/งดให้ยืม</span>
     </div>
 </div>

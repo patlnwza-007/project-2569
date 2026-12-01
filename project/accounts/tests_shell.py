@@ -61,7 +61,7 @@ class MenuTests(TestCase):
     def test_student_sees_student_menu_only(self):
         self.client.force_login(make_student())
         r = self.client.get(reverse("coming_soon", args=["profile"]))
-        self.assertEqual(self._menu_keys(r), [m.key for m in MENU[STUDENT]])
+        self.assertEqual(self._menu_keys(r), [m.key for m in MENU[STUDENT] if m.key != "queue-list"])  # ปิดคิวชั่วคราว
         self.assertContains(r, "นักศึกษา ทดสอบ")
         self.assertContains(r, 'id="topbar-role"')
         self.assertNotContains(r, "คำขอรออนุมัติ")

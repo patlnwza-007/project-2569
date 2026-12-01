@@ -2,6 +2,7 @@
 from datetime import timedelta
 from decimal import Decimal
 
+from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.db.models import Prefetch, Q
@@ -23,6 +24,18 @@ from .models import BorrowItem, BorrowRequest, CartItem, Queue, ReturnItem, Retu
 
 ACTIVE = (BorrowRequest.Status.PENDING, BorrowRequest.Status.BORROWING, BorrowRequest.Status.RETURN_PENDING)
 RECENT_DAYS = 7  # ตัดสินใจ M3 ข้อ 9
+
+
+def queue_enabled_only(view):
+    """ปิดฟังก์ชันคิวชั่วคราว: ถ้า settings.QUEUE_ENABLED เป็น False ส่งกลับหน้าหลัก"""
+    from functools import wraps
+
+    @wraps(view)
+    def wrapper(request, *args, **kwargs):
+        if not settings.QUEUE_ENABLED:
+            return redirect("borrow:request_list")
+        return view(request, *args, **kwargs)
+    return wrapper
 
 
 def _student(request):
@@ -74,7 +87,7 @@ def cart_view(request):
     return render(request, "borrow/cart.html", {
         "lines": lines, "sniped_count": len(sniped), "total_qty": sum(line.qty for line, _, _ in lines),
         "mixed": Item.ItemType.MATERIAL in types and len(types) > 1,
-        "queue_ready": url_ready("borrow:queue_join", 0),
+        "queue_ready": settings.QUEUE_ENABLED and url_ready("borrow:queue_join", 0),
     })
 
 
@@ -201,8 +214,9 @@ def _steps(status):
 def _home_alerts(student, cards, today):
     """แบนเนอร์แจ้งเตือน: ถึงคิว / เกินกำหนด / ใกล้ถึงกำหนดคืน (ชิ้นที่ยังไม่แจ้งคืน)"""
     alerts, overdue = [], False
-    for q in Queue.objects.filter(student=student, status__in=[Queue.Status.NOTIFIED, Queue.Status.CONFIRMED]) \
-            .select_related("item"):
+    queues = Queue.objects.filter(student=student, status__in=[Queue.Status.NOTIFIED, Queue.Status.CONFIRMED]) \
+        .select_related("item") if settings.QUEUE_ENABLED else []
+    for q in queues:
         text = "ยืนยันสิทธิ์แล้ว ยังไม่ได้ส่งคำขอ" if q.status == Queue.Status.CONFIRMED else "ถึงคิวคุณแล้ว"
         alerts.append({"kind": "queue", "html": f"{q.item.name} {text}"})
     for c in cards:
@@ -353,6 +367,7 @@ def return_item_cancel_view(request, pk):
 
 @require_POST
 @role_required(STUDENT)
+@queue_enabled_only
 def queue_join_view(request, item_id):
     """UC-10 (QueueJoinView) · จากหน้ารายการ/รายละเอียด หรือ "จองคิวแทน" ในตะกร้า"""
     student = _student(request)
@@ -372,6 +387,7 @@ def queue_join_view(request, item_id):
 
 
 @role_required(STUDENT)
+@queue_enabled_only
 def queue_list_view(request):
     """UC-10 (QueueListView) · คิวที่หมดเวลาจะ EXPIRED และเลื่อนคิวถัดไปทุกครั้งที่เปิดหน้า"""
     services.expire_and_advance()
@@ -391,6 +407,7 @@ def queue_list_view(request):
 
 @require_POST
 @role_required(STUDENT)
+@queue_enabled_only
 def queue_action_view(request, pk, action):
     if action not in ("confirm", "leave"):
         raise Http404

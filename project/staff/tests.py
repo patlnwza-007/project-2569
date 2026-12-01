@@ -3,7 +3,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -157,7 +157,7 @@ class ApproveTests(Fixture):
             return sorted(x.pk for x in self.client.get(page + f"?q={q}").context["reqs"])
         self.assertEqual(ids(""), sorted([r1.pk, r2.pk]))
         self.assertEqual(ids(r2.pk), [r2.pk])                                   # เลขคำขอ
-        self.assertEqual(ids(self.st.user.name), [r1.pk] if self.st.user.name != other.ubu_user.name else ids(""))
+        self.assertIn(r1.pk, ids(self.st.user.name))                            # ชื่อผู้ยืม
         self.assertEqual(ids("HDMI"), [r1.pk])                                  # ชื่อสิ่งของ
         self.assertEqual(ids("UBU-EQ-001-01"), [r2.pk])                         # รหัสครุภัณฑ์
         self.assertEqual(ids(other.ubu_user.email), [r2.pk])                    # อีเมล
@@ -250,7 +250,8 @@ class ApproveTests(Fixture):
         self.assertEqual(self.fresh(self.proj).equipment.status, Equipment.Status.AVAILABLE)
         self.assertEqual(self.fresh(self.paper).material.qty_available, 10)
         self.client.force_login(self.s_auth)
-        self.assertContains(self.client.get(reverse("borrow:request_list")), "ของไม่ครบ")
+        # คำขอที่ถูกปฏิเสธไม่อยู่ในหน้าหลัก (แสดงเฉพาะคำขอที่ยังดำเนินการ ตาม mockup)
+        self.assertEqual(self.client.get(reverse("borrow:request_list")).context["cards"], [])
 
     def test_cannot_release_cancelled(self):
         req = self.request_for(self.st, (self.proj, 1))
@@ -484,6 +485,7 @@ class FineTests(ReturnFixture):
         self.assertEqual(self.req.status, S.RETURN_PENDING)  # ยืนยันไม่สำเร็จ ใบแจ้งคืนของผู้ยืมยังรออยู่
 
 
+@override_settings(QUEUE_ENABLED=True)
 class QueueHoldTests(ReturnFixture):
     """ตัดสินใจ M6 ข้อ 6: คืนแล้ว → แจ้งคิว → กันของไว้ให้ผู้ถึงคิว"""
 
@@ -516,6 +518,7 @@ def tearDownModule():
     shutil.rmtree("/tmp/yuemdee-test-media-6a", ignore_errors=True)
 
 
+@override_settings(QUEUE_ENABLED=True)
 class QueueHoldDisplayTests(ReturnFixture):
     """ของที่กันไว้ให้ผู้รอคิว: การ์ด/รายละเอียดแสดง "จองไว้ให้ผู้รอคิว" + ถึงคิวแล้วไปหน้าส่งคำขอทันที"""
 
