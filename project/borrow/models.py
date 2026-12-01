@@ -171,7 +171,6 @@ class ReturnRequest(models.Model):
         related_name="inspected_returns", verbose_name="ผู้ตรวจรับคืน",
     )
     status = models.CharField("สถานะ", max_length=20, choices=Status.choices, default=Status.RETURN_PENDING)
-    return_photo = models.ImageField("รูปรวมทั้งรอบคืน (ไม่บังคับ)", upload_to="borrow/return/", blank=True)
     custom_fine = models.DecimalField("ยอดค่าปรับที่เรียกเก็บจริง", null=True, blank=True, **MONEY)
     paid = models.BooleanField("ชำระเงินแล้ว (ทั้งใบ: ค่าปรับ + ค่าชดใช้)", default=False)
     fine_reason = models.TextField("เหตุผลการปรับ/ลดหย่อน", blank=True)

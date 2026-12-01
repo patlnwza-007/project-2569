@@ -69,8 +69,8 @@ class ReturnTests(Fixture):
         self.req.refresh_from_db()
         self.assertEqual(self.req.status, "RETURN_PENDING")
         rr = ReturnRequest.objects.get()
-        self.assertFalse(rr.return_photo)          # รูปรวมไม่บังคับ
-        self.assertTrue(rr.items.get().photo)      # รูปรายชิ้น
+        self.assertTrue(rr.items.get().photo)      # รูปรายชิ้น (แนบได้)
+        self.assertFalse(hasattr(rr, "return_photo"))  # ERD ไม่มีรูปรวมทั้งรอบ
         self.assertEqual(rr.note, "มาคืนช่วงบ่าย")  # หมายเหตุรวมของรอบ
         ri = rr.items.get()
         # ผู้ยืมแจ้งสภาพและหมายเหตุรายชิ้น · ผลตรวจจริงของเจ้าหน้าที่ยังว่างจนกว่าจะตรวจรับ
@@ -84,17 +84,21 @@ class ReturnTests(Fixture):
                                     f"cond_{self.proj_bi.pk}": "NORMAL", f"photo_{self.proj_bi.pk}": png()})
         self.assertEqual(Equipment.objects.get(pk=self.proj.pk).status, Equipment.Status.RETURN_PENDING)
 
-    def test_item_photo_required_except_lost_and_pick_required(self):
-        """รูปรายชิ้นบังคับ (ยกเว้นสูญหาย) · รูปรวมไม่บังคับ"""
-        r = self.client.post(self.url, {f"pick_{self.proj_bi.pk}": "1", f"cond_{self.proj_bi.pk}": "NORMAL",
-                                        "return_photo": png()})
-        self.assertContains(r, "กรุณาแนบรูปสภาพของ")
+    def test_photo_is_optional_but_pick_is_required(self):
+        """รูปรายชิ้นไม่บังคับ (ทุกสภาพ) · ต้องเลือกอย่างน้อย 1 รายการ"""
         r = self.client.post(self.url, {})
         self.assertContains(r, "เลือกสิ่งของที่จะคืนอย่างน้อย 1 รายการ")
         self.assertFalse(ReturnRequest.objects.exists())
         r = self.client.post(self.url, {f"pick_{self.proj_bi.pk}": "1", f"qty_{self.proj_bi.pk}": "1",
+                                        f"cond_{self.proj_bi.pk}": "NORMAL"})  # ไม่แนบรูป
+        self.assertRedirects(r, reverse("borrow:request_list"))
+        item = ReturnRequest.objects.get().items.get()
+        self.assertFalse(item.photo)
+
+    def test_lost_without_photo(self):
+        r = self.client.post(self.url, {f"pick_{self.proj_bi.pk}": "1", f"qty_{self.proj_bi.pk}": "1",
                                         f"cond_{self.proj_bi.pk}": "LOST", f"desc_{self.proj_bi.pk}": "ลืมไว้บนรถ"})
-        self.assertRedirects(r, reverse("borrow:request_list"))  # สูญหาย → ไม่ต้องมีรูป
+        self.assertRedirects(r, reverse("borrow:request_list"))
 
     def test_over_qty_rejected(self):
         r = self.client.post(self.url, {f"pick_{self.hdmi_bi.pk}": "1", f"qty_{self.hdmi_bi.pk}": "9",

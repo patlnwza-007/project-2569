@@ -229,8 +229,7 @@ def return_notify_view(request, pk):
                                    request.POST.get(f"cond_{bi.pk}", ""), request.POST.get(f"desc_{bi.pk}", ""),
                                    request.FILES.get(f"photo_{bi.pk}")))
         try:
-            services.notify_return(student, req, selections, request.FILES.get("return_photo"),
-                                   request.POST.get("note", ""))
+            services.notify_return(student, req, selections, request.POST.get("note", ""))
         except (ValidationError, ValueError) as err:
             if isinstance(err, ValidationError) and hasattr(err, "error_dict"):
                 errors = {k: v[0] for k, v in err.message_dict.items()}

@@ -362,11 +362,12 @@ def pending_return(borrow_request):
 
 
 @transaction.atomic
-def notify_return(student, borrow_request, selections, photo=None, note=""):
+def notify_return(student, borrow_request, selections, note=""):
     """UC-08: แจ้งคืนบางส่วน/ทั้งหมด → RETURN_PENDING
 
     selections = [(borrow_item_id, qty, condition, description, item_photo)]
-    รูปรายชิ้น (RETURN_ITEM.photo) บังคับทุกชิ้น ยกเว้นสูญหาย · photo = รูปรวมทั้งรอบ ไม่บังคับ (ผู้ใช้เลือก 2026-11-16)
+    รูปรายชิ้น (RETURN_ITEM.photo) ไม่บังคับ · ไม่มีรูปรวมทั้งรอบ (ตาม ERD และ mockup)
+    ชำรุดต้องมีคำอธิบายอาการ ทำในรอบถัดไป (UC-08)
     ตัดสินใจ M3 ข้อ 7: แจ้งรอบใหม่ได้เมื่อรอบก่อนตรวจรับแล้วเท่านั้น · อาการ/สาเหตุรายชิ้นเก็บที่ RETURN_ITEM.note
     """
     req = BorrowRequest.objects.select_for_update().get(pk=borrow_request.pk)
@@ -380,8 +381,7 @@ def notify_return(student, borrow_request, selections, photo=None, note=""):
         raise ValidationError({"selection": "กรุณาเลือกสิ่งของที่จะคืนอย่างน้อย 1 รายการ"})
 
     outstanding = {bi.pk: (bi, qty) for bi, qty in returnable_lines(req)}
-    rr = ReturnRequest.objects.create(borrow_request=req, status=ReturnRequest.Status.RETURN_PENDING,
-                                      return_photo=photo or "")
+    rr = ReturnRequest.objects.create(borrow_request=req, status=ReturnRequest.Status.RETURN_PENDING)
     for bi_id, qty, condition, desc, *rest in selections:
         item_photo = rest[0] if rest else None
         if bi_id not in outstanding:
@@ -392,8 +392,6 @@ def notify_return(student, borrow_request, selections, photo=None, note=""):
             raise ValidationError({"selection": f"\"{bi.item}\" คืนได้ 1–{left} {bi.item.unit}"})
         if condition not in CONDITION_LABEL:
             raise ValidationError({"selection": "กรุณาเลือกสภาพของสิ่งของที่คืน"})
-        if condition != ReturnItem.Condition.LOST and not item_photo:
-            raise ValidationError({"photo": f"กรุณาแนบรูปสภาพของ \"{bi.item}\" ณ วันคืน"})
         ReturnItem.objects.create(return_request=rr, borrow_item=bi, qty_returned=qty, declared_condition=condition,
                                   note=(desc or "").strip(), photo=item_photo or "")
         if bi.item.is_equipment:

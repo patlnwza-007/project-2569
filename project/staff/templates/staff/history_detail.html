@@ -57,7 +57,6 @@
         <p class="mt-2 text-xs">ยอดค่าปรับที่เก็บ: <b>฿{{ rr.total_fine|floatformat:2|intcomma }}</b>{% if rr.custom_fine is not None %} (แก้โดยเจ้าหน้าที่{% if rr.fine_reason %}: {{ rr.fine_reason }}{% endif %}){% endif %} · {% if rr.paid %}ชำระแล้ว{% elif rr.total_charges %}ค้างชำระ {{ rr.total_charges|floatformat:2|intcomma }} บาท{% else %}ไม่มียอดต้องชำระ{% endif %}</p>
         {% endif %}
         {% if rr.note %}<p class="mt-1 text-xs text-gray-500 whitespace-pre-line">📝 {{ rr.note }}</p>{% endif %}
-        {% if rr.return_photo %}<a href="{{ rr.return_photo.url }}" target="_blank" class="inline-block mt-1 text-xs text-blue-600 hover:underline">📷 รูปรวมทั้งชุด</a>{% endif %}
     </div>
     {% endfor %}
 </div>

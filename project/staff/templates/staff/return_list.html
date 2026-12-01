@@ -39,7 +39,6 @@
             {% if card.pending %}
             <div class="px-5 py-2.5 bg-purple-50 border-b border-purple-100 text-xs text-purple-900 flex flex-wrap gap-3 items-center">
                 <span>↩️ นักศึกษาแจ้งคืนเมื่อ {{ card.pending.created_at|date:"j M H:i" }}</span>
-                {% if card.pending.return_photo %}<a href="{{ card.pending.return_photo.url }}" target="_blank" class="underline">📷 รูปรวมทั้งชุด</a>{% endif %}
                 {% if card.pending.note %}<span class="whitespace-pre-line">📝 {{ card.pending.note }}</span>{% endif %}
             </div>
             {% endif %}
