@@ -154,9 +154,12 @@ def confirm_return(staff, borrow_request, rows, custom_fine=None, fine_reason=""
             comp = _money(lost_comp, "lost_compensation")
             if comp is None:  # ค่าเริ่มต้นจากราคาจัดซื้อ (UC-18 ข้อ 3)
                 comp = (item.purchase_price * qty).quantize(Decimal("0.01"))
+        late_fine = Decimal("0.00") if condition == C.LOST else borrow.compute_fine(
+            bi, notified_on if bi_id in declared_ids else today, qty)
         ReturnItem.objects.create(
             return_request=rr, borrow_item=bi, qty_returned=qty, condition_status=condition,
-            fine=borrow.compute_fine(bi, notified_on if bi_id in declared_ids else today, qty), lost_compensation=comp, photo=declared_photos.get(bi_id) or "",
+            fine=late_fine,  # ของสูญหายคิดแต่ค่าชดใช้ ไม่คิดค่าปรับล่าช้า
+            lost_compensation=comp, photo=declared_photos.get(bi_id) or "",
         )
         received.add(bi_id)
         note = (note or "").strip()

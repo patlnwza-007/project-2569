@@ -384,8 +384,8 @@ class FineTests(ReturnFixture):
         r = self.client.get(page)
         self.assertEqual([x["rr"].pk for x in r.context["rounds"]], [rr.pk])
         self.assertEqual((r.context["counts"], r.context["rounds"][0]["due"]),
-                         ({"unpaid": 1, "paid": 0}, Decimal("150.00")))  # ปรับ 2×50 + 2×10 + ชดใช้ 30
-        self.assertContains(r, "รับชำระ 150.00 บาท")
+                         ({"unpaid": 1, "paid": 0}, Decimal("130.00")))  # ปรับ 2×50 (HDMI สูญหายไม่คิดปรับ) + ชดใช้ 30
+        self.assertContains(r, "รับชำระ 130.00 บาท")
         menu = {m["key"]: m for m in r.context["nav_menu"]}
         self.assertEqual((menu["fines"]["ready"], menu["fines"]["badge"]), (True, 1))
 
@@ -395,7 +395,7 @@ class FineTests(ReturnFixture):
         self.assertFalse(ReturnItem.objects.filter(return_request=rr, lost_compensation__gt=0, lost_paid=False).exists())
         self.assertEqual(self.client.get(page).context["rounds"], [])
         paid = self.client.get(page + "?tab=paid")
-        self.assertEqual((len(paid.context["rounds"]), paid.context["rounds"][0]["total"]), (1, Decimal("150.00")))
+        self.assertEqual((len(paid.context["rounds"]), paid.context["rounds"][0]["total"]), (1, Decimal("130.00")))
 
     def test_fines_page_skips_rounds_without_charges_and_filters(self):
         self.confirm([(self.proj_bi, 1, "NORMAL")])
@@ -405,6 +405,15 @@ class FineTests(ReturnFixture):
     def test_fines_page_staff_only(self):
         self.client.force_login(self.s_auth)
         self.assertEqual(self.client.get(reverse("staff:fines")).status_code, 403)
+
+    def test_lost_item_has_no_late_fine_only_compensation(self):
+        """ของสูญหายคิดแต่ค่าชดใช้ ไม่คิดค่าปรับล่าช้า (ERD: fine = 0.00)"""
+        self.make_late(5)
+        self.confirm([(self.proj_bi, 1, "LOST", "15000"), (self.hdmi_bi, 1, "NORMAL")])
+        lost = ReturnItem.objects.get(borrow_item=self.proj_bi)
+        normal = ReturnItem.objects.get(borrow_item=self.hdmi_bi)
+        self.assertEqual((lost.fine, lost.lost_compensation), (Decimal("0.00"), Decimal("15000.00")))
+        self.assertEqual(normal.fine, Decimal("50.00"))  # 5 วัน × 10 บาท
 
     def test_negative_fine_rejected(self):
         r = self.confirm([(self.proj_bi, 1, "NORMAL")], custom_fine="-5")
