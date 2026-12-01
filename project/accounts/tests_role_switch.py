@@ -78,3 +78,19 @@ class RoleSwitchTests(TestCase):
         r = self.client.get("/", follow=True)
         self.assertEqual(r.context["role"], STUDENT)
         self.assertNotContains(r, 'id="role-switch-btn"')
+
+
+class LogoutRedirectTests(TestCase):
+    """ออกจากระบบ: แอดมินกลับหน้าเข้าสู่ระบบแอดมิน · ผู้ใช้อื่นกลับหน้า Google"""
+
+    def test_admin_returns_to_admin_login(self):
+        from .tests_shell import make_admin
+        self.client.force_login(make_admin())
+        r = self.client.post(reverse("accounts:logout"))
+        self.assertRedirects(r, reverse("accounts:login") + "?tab=admin", fetch_redirect_response=False)
+
+    def test_student_returns_to_google_login(self):
+        from .tests_shell import make_student
+        self.client.force_login(make_student())
+        r = self.client.post(reverse("accounts:logout"))
+        self.assertRedirects(r, reverse("accounts:login"), fetch_redirect_response=False)

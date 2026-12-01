@@ -13,7 +13,7 @@ from .forms import AdminLoginForm, FirstTimeSetupForm, ProfileForm
 from .navigation import NAV_BY_KEY, NAV_ROLES, home_url
 from .permissions import role_required
 
-from .roles import SESSION_KEY, STAFF, STUDENT, available_roles, get_role, get_ubu_user
+from .roles import ADMIN, SESSION_KEY, STAFF, STUDENT, available_roles, get_role, get_ubu_user
 from .services import can_request_staff, submit_staff_request
 
 
@@ -53,7 +53,10 @@ def switch_role_view(request):
 
 
 def logout_view(request):
+    was_admin = request.user.is_authenticated and get_role(request.user) == ADMIN
     logout(request)
+    if was_admin:  # แอดมินออกจากระบบแล้วกลับหน้าเข้าสู่ระบบของแอดมิน ไม่ใช่หน้า Google รวม
+        return redirect(f"{reverse('accounts:login')}?tab=admin")
     return redirect('accounts:login')
 
 
