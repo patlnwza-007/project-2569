@@ -103,9 +103,10 @@ def request_approve_view(request, pk):
     due = request.POST.get("custom_due_date") or None
     try:
         due = date.fromisoformat(due) if due else None
-        req, removed = services.approve_request(_staff(request), req, request.POST.getlist("keep"), due)
+        qtys = {int(k[4:]): int(v) for k, v in request.POST.items() if k.startswith("qty_") and v.strip()}
+        req, removed = services.approve_request(_staff(request), req, request.POST.getlist("keep"), due, qtys)
     except (ValidationError, ValueError) as err:
-        messages.error(request, f"คำขอ #{pk}: " + (_err(err) if isinstance(err, ValidationError) else "วันที่ไม่ถูกต้อง"))
+        messages.error(request, f"คำขอ #{pk}: " + (_err(err) if isinstance(err, ValidationError) else "วันที่หรือจำนวนไม่ถูกต้อง"))
     else:
         extra = f" · ตัดออก {len(removed)} รายการ (คืนเข้าคลังแล้ว)" if removed else ""
         messages.success(request, f"ปล่อยของคำขอ #{pk} แล้ว — {req.get_status_display()}{extra}")

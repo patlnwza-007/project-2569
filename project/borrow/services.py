@@ -189,6 +189,14 @@ def release_stock(borrow_request):
         "item", "item__equipment", "item__material", "item__durablematerial"))
 
 
+def release_stock_qty(item, qty):
+    """คืนของที่จองไว้บางส่วน (เจ้าหน้าที่ลดจำนวนวัสดุตอนปล่อยของ — UC-17)"""
+    model = Material if item.is_material else DurableMaterial
+    detail = model.objects.select_for_update().get(pk=item.pk)
+    detail.qty_available = min(detail.qty_total, detail.qty_available + qty)
+    detail.save(update_fields=["qty_available"])
+
+
 def release_stock_items(borrow_items):
     """คืนของที่จองไว้ของรายการที่ระบุ (ใช้ตอนเจ้าหน้าที่ติ๊กออกตอนปล่อยของ — ตัดสินใจ M6 ข้อ 2)"""
     for bi in borrow_items:

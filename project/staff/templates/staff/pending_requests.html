@@ -42,7 +42,14 @@
                         <div class="flex-1 min-w-0">
                             <span class="font-semibold text-gray-900">{{ item.name }}</span>
                             {% if item.is_equipment %}<span class="ml-1 font-mono text-[11px] font-bold text-blue-900 bg-blue-100 px-1.5 py-0.5 rounded">🏷️ {{ item.equipment.asset_tag }}</span>{% endif %}
+                            {% if item.is_equipment %}
                             <span class="text-gray-500"> · {{ bi.qty }} {{ item.unit }} · {{ item.get_item_type_display }}</span>
+                            {% else %}
+                            <span class="text-gray-500"> · ปล่อย
+                                <input type="number" name="qty_{{ bi.pk }}" value="{{ bi.qty }}" min="1" max="{{ bi.qty }}" @click.stop
+                                       class="w-16 border border-gray-300 rounded-md px-1.5 py-0.5 text-sm font-mono bg-white" data-qty>
+                                / ขอ {{ bi.qty }} {{ item.unit }} · {{ item.get_item_type_display }}</span>
+                            {% endif %}
                             <span class="block text-xs text-gray-400">📍 {{ item.location|default:"-" }}{% if not item.is_material %} · ยืมได้ {{ item.detail.max_borrow_days }} วัน{% endif %}</span>
                         </div>
                         {% if bi.initial_photo %}<a href="{{ bi.initial_photo.url }}" target="_blank" class="text-xs text-blue-600 hover:underline shrink-0" @click.stop>📷 รูปสภาพ</a>{% endif %}
@@ -61,7 +68,7 @@
 
                 <div class="px-5 py-3 bg-gray-50 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2 rounded-b-2xl">
                     <p class="text-xs text-gray-500" x-show="kept === 0">ไม่ได้เลือกชิ้นใดเลย ถ้าไม่ปล่อยของให้กด "ปฏิเสธคำขอ"</p>
-                    <p class="text-xs text-gray-500" x-show="kept > 0">ปล่อย <b x-text="kept"></b> รายการ · ชิ้นที่ติ๊กออกจะถูกตัดออกและคืนเข้าคลัง</p>
+                    <p class="text-xs text-gray-500" x-show="kept > 0">ปล่อย <b x-text="kept"></b> รายการ · ชิ้นที่ติ๊กออกหรือจำนวนที่ลดจะคืนเข้าคลัง</p>
                     <div class="flex gap-2">
                         <button type="button" @click="rejecting = !rejecting" class="bg-white border border-red-300 text-red-600 hover:bg-red-50 text-sm font-semibold rounded-xl px-4 py-2">✕ ปฏิเสธคำขอ</button>
                         <button type="submit" :disabled="kept === 0" class="bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white text-sm font-semibold rounded-xl px-4 py-2" data-approve>✓ ตรวจของครบแล้ว — ปล่อยของ</button>

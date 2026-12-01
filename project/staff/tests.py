@@ -2,6 +2,7 @@
 from datetime import timedelta
 from decimal import Decimal
 
+from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -84,6 +85,39 @@ class DashboardTests(Fixture):
 
 class ApproveTests(Fixture):
     """UC-17"""
+
+    def test_reduce_quantity_returns_difference_to_stock(self):
+        req = self.request_for(self.st, (self.hdmi, 3))
+        stock_before = self.fresh(self.hdmi).detail.qty_available
+        bi = req.items.get()
+        services.approve_request(self.staff, req, [bi.pk], qtys={bi.pk: 2})
+        bi.refresh_from_db()
+        self.assertEqual(bi.qty, 2)
+        self.assertEqual(self.fresh(self.hdmi).detail.qty_available, stock_before + 1)
+
+    def test_reduce_rejects_out_of_range(self):
+        req = self.request_for(self.st, (self.hdmi, 3))
+        bi = req.items.get()
+        for bad in (0, 4):
+            with self.assertRaises(ValidationError):
+                services.approve_request(self.staff, req, [bi.pk], qtys={bi.pk: bad})
+        req.refresh_from_db()
+        self.assertEqual((req.status, req.items.get().qty), ("PENDING", 3))
+
+    def test_equipment_quantity_is_not_editable(self):
+        req = self.request_for(self.st, (self.proj, 1))
+        bi = req.items.get()
+        services.approve_request(self.staff, req, [bi.pk], qtys={bi.pk: 5})
+        bi.refresh_from_db()
+        self.assertEqual(bi.qty, 1)
+
+    def test_reduce_through_the_page(self):
+        req = self.request_for(self.st, (self.paper, 4))
+        bi = req.items.get()
+        r = self.client.post(reverse("staff:request_approve", args=[req.pk]), {"keep": bi.pk, f"qty_{bi.pk}": "1"})
+        self.assertRedirects(r, reverse("staff:pending_requests"))
+        bi.refresh_from_db()
+        self.assertEqual(bi.qty, 1)
 
     def test_release_all_sets_borrowing_due_dates_and_approver(self):
         req = self.request_for(self.st, (self.proj, 1), (self.hdmi, 2), (self.paper, 3))

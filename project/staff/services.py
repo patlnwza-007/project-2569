@@ -31,8 +31,11 @@ def _money(value, field):
 
 # ---- UC-17 ปล่อยของ / ปฏิเสธ --------------------------------------------------
 @transaction.atomic
-def approve_request(staff, borrow_request, keep_ids, custom_due_date=None):
-    """UC-17: ปล่อยของเฉพาะชิ้นที่ติ๊ก · ชิ้นที่ติ๊กออก → ลบ + คืนของที่จองไว้ (ตัดสินใจ M6 ข้อ 2)"""
+def approve_request(staff, borrow_request, keep_ids, custom_due_date=None, qtys=None):
+    """UC-17: ปล่อยของเฉพาะชิ้นที่ติ๊ก · ชิ้นที่ติ๊กออก → ลบ + คืนของที่จองไว้ (ตัดสินใจ M6 ข้อ 2)
+
+    qtys = {borrow_item_id: จำนวนที่ปล่อยจริง} ลดได้เฉพาะวัสดุ (ต่ำสุด 1) ส่วนต่างคืนเข้าคลัง ไม่เก็บจำนวนที่ขอเดิม
+    """
     req = BorrowRequest.objects.select_for_update().get(pk=borrow_request.pk)
     if req.status != S.PENDING:
         raise ValidationError(f"ปล่อยของไม่ได้ เพราะคำขอนี้อยู่ในสถานะ \"{req.get_status_display()}\" แล้ว")
@@ -45,6 +48,20 @@ def approve_request(staff, borrow_request, keep_ids, custom_due_date=None):
     if removed:
         borrow.release_stock_items(removed)
         BorrowItem.objects.filter(pk__in=[bi.pk for bi in removed]).delete()
+    qtys = qtys or {}
+    reductions = []
+    for bi in kept:
+        want = qtys.get(bi.pk)
+        if want is None or bi.item.is_equipment:
+            continue
+        if not 1 <= want <= bi.qty:
+            raise ValidationError(f"จำนวนที่ปล่อยของ \"{bi.item.name}\" ต้องอยู่ระหว่าง 1 ถึง {bi.qty}")
+        if want < bi.qty:
+            reductions.append((bi, want))
+    for bi, want in reductions:
+        borrow.release_stock_qty(bi.item, bi.qty - want)
+        bi.qty = want
+        bi.save(update_fields=["qty"])
     if req.is_special:
         if custom_due_date:
             if custom_due_date <= timezone.localdate():
