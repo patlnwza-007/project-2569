@@ -104,10 +104,17 @@ class FineDateTests(Fixture):
         item = ReturnItem.objects.get(borrow_item=bi)
         self.assertEqual(item.fine, Decimal("40.00"))  # 4 วัน × 10 บาท
 
-    def test_not_announced_counts_to_inspection_date(self):
-        req, bi = self._loan()
-        services.confirm_return(self.staff, req, [(bi.pk, 1, "NORMAL", "", "")])
-        self.assertEqual(ReturnItem.objects.get(borrow_item=bi).fine, Decimal("100.00"))  # 10 วัน × 10 บาท
+    def test_item_not_in_the_announcement_counts_to_inspection_date(self):
+        """ชิ้นที่ผู้ยืมไม่ได้ใส่ในใบแจ้งคืน แต่นำมาจริง คิดถึงวันที่ตรวจรับ"""
+        req = self.request_for(self.st, (self.hdmi, 1), (self.proj, 1))
+        services.approve_request(self.staff, req, [bi.pk for bi in req.items.all()])
+        hdmi_bi, proj_bi = req.items.get(item=self.hdmi), req.items.get(item=self.proj)
+        BorrowItem.objects.filter(borrow_request=req).update(due_date=timezone.localdate() - timedelta(days=10))
+        rr = borrow.notify_return(self.st, req, [(hdmi_bi.pk, 1, "NORMAL", "", png())])
+        ReturnRequest.objects.filter(pk=rr.pk).update(created_at=timezone.now() - timedelta(days=6))
+        services.confirm_return(self.staff, req, [(hdmi_bi.pk, 1, "NORMAL", "", ""), (proj_bi.pk, 1, "NORMAL", "", "")])
+        self.assertEqual(ReturnItem.objects.get(borrow_item=hdmi_bi).fine, Decimal("40.00"))   # แจ้งเมื่อเลย 4 วัน × 10
+        self.assertEqual(ReturnItem.objects.get(borrow_item=proj_bi).fine, Decimal("500.00"))  # ตรวจวันนี้ เลย 10 วัน × 50
 
     def test_return_list_preview_uses_announce_date(self):
         req, bi = self._loan()
@@ -237,7 +244,17 @@ class ReturnFixture(Fixture):
         self.hdmi_bi = self.req.items.get(item=self.hdmi)
         self.url = reverse("staff:return_confirm", args=[self.req.pk])
 
-    def confirm(self, rows, **extra):
+    def announce(self, rows):
+        """ผู้ยืมต้องแจ้งคืนในระบบก่อน เจ้าหน้าที่จึงรับคืนได้ (UC-18) · แจ้งทุกชิ้นที่จะรับ"""
+        from django.test import override_settings
+        if borrow.pending_return(self.req):
+            return
+        with override_settings(MEDIA_ROOT="/tmp/yuemdee-test-media-6a"):
+            borrow.notify_return(self.st, self.req, [(bi.pk, qty, cond, "", png()) for bi, qty, cond, *_ in rows])
+
+    def confirm(self, rows, announce=True, **extra):
+        if announce:
+            self.announce(rows)
         data = {"receive": [str(r[0].pk) for r in rows], **extra}
         for bi, qty, cond, *rest in rows:
             data[f"qty_{bi.pk}"] = qty
@@ -250,21 +267,24 @@ class ReturnFixture(Fixture):
 class ReturnTests(ReturnFixture):
     """UC-18"""
 
-    def test_walk_in_return_all_normal(self):
-        """ตัดสินใจ M6 ข้อ 3: นักศึกษาไม่ได้แจ้งคืน → เจ้าหน้าที่รับคืนเองได้"""
-        r = self.client.get(reverse("staff:return_list") + f"?q={self.req.pk}")  # ค้นหาแล้วจึงเห็นคำขอที่ยังไม่แจ้งคืน
-        self.assertEqual([c["req"].pk for c in r.context["cards"]], [self.req.pk])
-        self.assertContains(r, "data-not-notified")
-        self.assertContains(r, "data-open-counter")      # การ์ดหุบไว้ ต้องกดเปิดก่อน
-        self.assertContains(r, "🏃 รับคืนที่เคาน์เตอร์</button>")
-        r = self.client.get(reverse("staff:return_list"))  # ไม่ค้นหา = เห็นเฉพาะที่แจ้งคืนแล้ว → ยังไม่มี
+    def test_return_requires_announcement(self):
+        """ตัดรับคืนที่เคาน์เตอร์: ผู้ยืมยังไม่แจ้งคืน → ไม่โผล่ในหน้ารับคืน และรับคืนไม่ได้"""
+        r = self.client.get(reverse("staff:return_list") + f"?q={self.req.pk}")
+        self.assertEqual(r.context["cards"], [])
+        r = self.confirm([(self.proj_bi, 1, "NORMAL")], announce=False)
+        self.assertContains(r, "ผู้ยืมยังไม่ได้แจ้งคืนในระบบ")
+        self.req.refresh_from_db()
+        self.assertEqual((self.req.status, ReturnRequest.objects.count()), (S.BORROWING, 0))
+
+    def test_return_all_normal_after_announcement(self):
+        r = self.client.get(reverse("staff:return_list"))
         self.assertEqual(r.context["cards"], [])
         r = self.confirm([(self.proj_bi, 1, "NORMAL"), (self.hdmi_bi, 3, "NORMAL")])
         self.assertContains(r, "คืนครบแล้ว")
         self.req.refresh_from_db()
         self.assertEqual(self.req.status, S.RETURNED)
         rr = ReturnRequest.objects.get()
-        self.assertEqual((rr.status, rr.inspected_by, rr.note), ("RETURNED", self.staff, services.WALK_IN_NOTE))
+        self.assertEqual((rr.status, rr.inspected_by, rr.is_walk_in), ("RETURNED", self.staff, False))
         self.assertEqual(self.fresh(self.proj).equipment.status, Equipment.Status.AVAILABLE)
         self.assertEqual(self.fresh(self.hdmi).durablematerial.qty_available, 10)
 
@@ -281,8 +301,8 @@ class ReturnTests(ReturnFixture):
         self.req.refresh_from_db()
         self.assertEqual(self.req.status, S.BORROWING)
         r = self.client.get(reverse("staff:return_list") + f"?q={self.req.pk}")
-        card = r.context["cards"][0]
-        self.assertEqual((card["req"].pk, card["partial"]), (self.req.pk, True))
+        self.assertEqual(r.context["cards"], [])  # ที่ค้างอีก 2 ชิ้นยังไม่ได้แจ้งคืน จึงไม่ขึ้นหน้ารับคืน
+        self.assertEqual(self.req.items.get(item=self.hdmi).qty_returned, 2)
 
     def test_student_notified_round_prechecked_and_unticked_goes_back(self):
         from borrow.tests_m3b import png
@@ -306,6 +326,7 @@ class ReturnTests(ReturnFixture):
 
     def test_damaged_and_lost_effects(self):
         """UC-18 ข้อ 3 + ตัดสินใจ M6 ข้อ 4, 5"""
+        self.announce([(self.proj_bi, 1, "DAMAGED"), (self.hdmi_bi, 3, "LOST")])
         self.client.post(self.url, {"receive": [self.proj_bi.pk, self.hdmi_bi.pk],
                                     f"qty_{self.proj_bi.pk}": 1, f"cond_{self.proj_bi.pk}": "DAMAGED",
                                     f"note_{self.proj_bi.pk}": "เลนส์แตก",
@@ -340,9 +361,11 @@ class FineTests(ReturnFixture):
 
     def test_auto_fine_per_item(self):
         self.make_late(4)
+        rows = [(self.proj_bi, 1, "NORMAL"), (self.hdmi_bi, 2, "NORMAL")]
+        self.announce(rows)
         r = self.client.get(reverse("staff:return_list") + f"?q={self.req.pk}")
         self.assertEqual((len(r.context["cards"]), r.context["cards"][0]["overdue"]), (1, True))
-        self.confirm([(self.proj_bi, 1, "NORMAL"), (self.hdmi_bi, 2, "NORMAL")])
+        self.confirm(rows)
         rr = ReturnRequest.objects.get()
         self.assertEqual(rr.total_fine, Decimal("280.00"))  # 4×50×1 + 4×10×2
 
@@ -419,7 +442,7 @@ class FineTests(ReturnFixture):
         r = self.confirm([(self.proj_bi, 1, "NORMAL")], custom_fine="-5")
         self.assertContains(r, "ต้องไม่ติดลบ")
         self.req.refresh_from_db()
-        self.assertEqual(self.req.status, S.BORROWING)
+        self.assertEqual(self.req.status, S.RETURN_PENDING)  # ยืนยันไม่สำเร็จ ใบแจ้งคืนของผู้ยืมยังรออยู่
 
 
 class QueueHoldTests(ReturnFixture):
@@ -514,8 +537,10 @@ class QueueHoldDisplayTests(ReturnFixture):
 class ReturnSourceBadgeTests(ReturnFixture):
     """ป้ายวิธีคืนในประวัติ: รับคืนที่เคาน์เตอร์ vs แจ้งคืนผ่านระบบ"""
 
-    def test_walk_in_badge_in_history(self):
+    def test_old_walk_in_rounds_still_show_badge(self):
+        """ใบรับคืนที่เคาน์เตอร์ที่บันทึกไว้ก่อนตัดความสามารถนี้ ยังแสดงป้ายในประวัติ"""
         self.confirm([(self.proj_bi, 1, "NORMAL")])
+        ReturnRequest.objects.update(note=services.WALK_IN_NOTE)
         rr = ReturnRequest.objects.get()
         self.assertTrue(rr.is_walk_in)
         r = self.client.get(reverse("staff:history_detail", args=[self.req.pk]))

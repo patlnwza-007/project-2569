@@ -117,8 +117,8 @@ def confirm_return(staff, borrow_request, rows, custom_fine=None, fine_reason=""
     """UC-18: ยืนยันรับคืน
 
     rows = [(borrow_item_id, qty, condition, lost_compensation, note)]
-    ค่าปรับคิดถึงวันที่ผู้ยืมแจ้งคืน (ชิ้นที่ไม่ได้แจ้งไว้คิดถึงวันที่ตรวจรับ)
-    ไม่มีการแจ้งคืนจากนักศึกษา → สร้าง RETURN_REQUEST ให้ (ตัดสินใจ M6 ข้อ 3)
+    รับคืนได้เฉพาะคำขอที่ผู้ยืมแจ้งคืนในระบบแล้ว (UC-18) · ค่าปรับคิดถึงวันที่ผู้ยืมแจ้งคืน
+    (ชิ้นที่ไม่ได้อยู่ในใบแจ้งคิดถึงวันที่ตรวจรับ)
     """
     today = today or timezone.localdate()
     req = BorrowRequest.objects.select_for_update().get(pk=borrow_request.pk)
@@ -129,12 +129,13 @@ def confirm_return(staff, borrow_request, rows, custom_fine=None, fine_reason=""
     custom_fine = _money(custom_fine, "custom_fine")
     lines, pending = outstanding_lines(req)
     outstanding = {bi.pk: (bi, left) for bi, left, _ in lines}
+    if not pending:
+        raise ValidationError("ผู้ยืมยังไม่ได้แจ้งคืนในระบบ กรุณาให้ผู้ยืมแจ้งคืนก่อนจึงจะรับคืนได้")
 
-    rr = pending or ReturnRequest.objects.create(borrow_request=req, status=ReturnRequest.Status.RETURN_PENDING,
-                                                 note=WALK_IN_NOTE)
+    rr = pending
     declared_photos = dict(rr.items.values_list("borrow_item_id", "photo"))  # เก็บรูปรายชิ้นที่ นศ. แนบไว้
     declared_ids = set(declared_photos)
-    notified_on = announce_date(rr) if pending else today
+    notified_on = announce_date(rr)
     rr.items.all().delete()
 
     received, notify_items, equipment_notes = set(), [], []

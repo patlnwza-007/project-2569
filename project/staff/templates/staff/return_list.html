@@ -20,9 +20,9 @@
     <div class="space-y-4">
         {% for card in cards %}
         {% with r=card.req %}
-        <form method="post" action="{% url 'staff:return_confirm' r.pk %}" data-request="{{ r.pk }}" data-source="{% if card.pending %}notified{% else %}counter{% endif %}"
-              class="bg-white rounded-2xl shadow-sm border-2 {% if card.pending %}border-purple-300{% else %}border-gray-300 border-dashed{% endif %}"
-              x-data="{ open: {% if card.pending %}true{% else %}false{% endif %}, all(on) { $el.querySelectorAll('[data-receive]').forEach(c => { c.checked = on; c.dispatchEvent(new Event('change')) }) } }">
+        <form method="post" action="{% url 'staff:return_confirm' r.pk %}" data-request="{{ r.pk }}" data-source="notified"
+              class="bg-white rounded-2xl shadow-sm border-2 border-purple-300"
+              x-data="{ open: true, all(on) { $el.querySelectorAll('[data-receive]').forEach(c => { c.checked = on; c.dispatchEvent(new Event('change')) }) } }">
             {% csrf_token %}
             <input type="hidden" name="next" value="{{ request.get_full_path }}">
             <div class="px-5 py-3 border-b border-gray-100 flex flex-wrap items-center justify-between gap-2">
@@ -31,18 +31,11 @@
                     {% request_badge r.status %}
                     {% if card.overdue %}<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-red-50 text-red-700 border border-red-200">🔴 เกินกำหนด</span>{% endif %}
                     {% if card.partial %}<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">คืนแล้ว {{ card.returned }}/{{ card.total }} ชิ้น</span>{% endif %}
-                    {% if card.pending %}<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 border border-purple-300">📥 นักศึกษาแจ้งคืนแล้ว {{ card.pending.created_at|date:"j M H:i" }}</span>
-                    {% else %}<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-orange-50 text-orange-800 border border-orange-300" data-not-notified>⚠️ นักศึกษายังไม่ได้แจ้งคืน · ไม่มีรูปจากนักศึกษา</span>{% endif %}
+                    <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 border border-purple-300">📥 นักศึกษาแจ้งคืนแล้ว {{ card.pending.created_at|date:"j M H:i" }}</span>
                 </div>
                 <span class="text-sm">👤 <b>{{ r.student.user.name }}</b> <span class="text-gray-400 text-xs">{{ r.student.student_id }} · {{ r.student.user.phone }}</span></span>
             </div>
-            {% if not card.pending %}
-            <div x-show="!open" class="px-5 py-3 flex flex-wrap items-center justify-between gap-2 text-sm">
-                <span class="text-gray-600">{% for row in card.rows %}{{ row.bi.item.name }}{% if row.bi.item.is_equipment %} ({{ row.bi.item.equipment.asset_tag }}){% endif %} ×{{ row.left }}{% if not forloop.last %} · {% endif %}{% endfor %}</span>
-                <button type="button" @click="open = true" class="bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold rounded-xl px-4 py-2" data-open-counter>🏃 เปิดเพื่อรับคืน</button>
-            </div>
-            {% endif %}
-            <div x-show="open" {% if not card.pending %}x-cloak{% endif %}>
+            <div x-show="open">
             {% if card.pending %}
             <div class="px-5 py-2.5 bg-purple-50 border-b border-purple-100 text-xs text-purple-900 flex flex-wrap gap-3 items-center">
                 <span>↩️ นักศึกษาแจ้งคืนเมื่อ {{ card.pending.created_at|date:"j M H:i" }}</span>

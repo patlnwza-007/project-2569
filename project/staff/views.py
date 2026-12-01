@@ -127,18 +127,16 @@ def request_reject_view(request, pk):
 # ---- UC-18 + UC-36 ----------------------------------------------------------
 @role_required(STAFF)
 def return_list_view(request):
-    """UC-18 (ReturnConfirmView) · แสดงคำขอที่ผู้ยืมแจ้งคืนแล้ว (ไม่มีแท็บ ตาม mockup)
+    """UC-18 (ReturnConfirmView) · แสดงเฉพาะคำขอที่ผู้ยืมแจ้งคืนแล้ว (ไม่มีแท็บ ไม่มีรับคืนที่เคาน์เตอร์ ตาม mockup)
 
     ค่าปรับค้างชำระอยู่ที่หน้า "ค่าปรับและค่าชดใช้" (UC-36)
-    ค้นหาแล้วจะเห็นคำขอที่ยังไม่ได้แจ้งคืนด้วย เพื่อรับคืนที่เคาน์เตอร์ (รอการตัดสินใจว่าจะตัดความสามารถนี้ไหม)
     """
     borrow.expire_and_advance()
     q = request.GET.get("q", "").strip()
     today = timezone.localdate()
     ctx = {"q": q, "today": today}
 
-    statuses = [S.BORROWING, S.RETURN_PENDING] if q else [S.RETURN_PENDING]
-    reqs = BorrowRequest.objects.filter(status__in=statuses) \
+    reqs = BorrowRequest.objects.filter(status=S.RETURN_PENDING) \
         .select_related("student__user").prefetch_related(Prefetch("items", queryset=ITEMS)).order_by("created_at")
     if q:
         reqs = reqs.filter(_search(q)).distinct()
