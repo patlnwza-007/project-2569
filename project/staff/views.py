@@ -163,6 +163,7 @@ def return_list_view(request):
 
 def _search(q, prefix=""):
     cond = Q(**{f"{prefix}student__user__name__icontains": q}) | Q(**{f"{prefix}student__student_id__icontains": q}) \
+        | Q(**{f"{prefix}student__user__email__icontains": q}) | Q(**{f"{prefix}items__item__name__icontains": q}) \
         | Q(**{f"{prefix}items__item__equipment__asset_tag__icontains": q})
     if q.isdigit():
         cond |= Q(**{f"{prefix}pk": int(q)} if prefix else {"pk": int(q)})

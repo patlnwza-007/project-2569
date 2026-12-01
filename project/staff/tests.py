@@ -148,6 +148,21 @@ class DeclaredVsInspectedTests(Fixture):
 class ApproveTests(Fixture):
     """UC-17"""
 
+    def test_pending_search_by_request_name_email_item_and_tag(self):
+        r1 = self.request_for(self.st, (self.hdmi, 1))
+        other = student(7)[0]
+        r2 = self.request_for(other.ubu_user.student, (self.proj, 1))
+        page = reverse("staff:pending_requests")
+        def ids(q):
+            return sorted(x.pk for x in self.client.get(page + f"?q={q}").context["reqs"])
+        self.assertEqual(ids(""), sorted([r1.pk, r2.pk]))
+        self.assertEqual(ids(r2.pk), [r2.pk])                                   # เลขคำขอ
+        self.assertEqual(ids(self.st.user.name), [r1.pk] if self.st.user.name != other.ubu_user.name else ids(""))
+        self.assertEqual(ids("HDMI"), [r1.pk])                                  # ชื่อสิ่งของ
+        self.assertEqual(ids("UBU-EQ-001-01"), [r2.pk])                         # รหัสครุภัณฑ์
+        self.assertEqual(ids(other.ubu_user.email), [r2.pk])                    # อีเมล
+        self.assertContains(self.client.get(page + "?q=zzz"), "ไม่พบคำขอที่ค้นหา")
+
     def test_reduce_quantity_returns_difference_to_stock(self):
         req = self.request_for(self.st, (self.hdmi, 3))
         stock_before = self.fresh(self.hdmi).detail.qty_available
