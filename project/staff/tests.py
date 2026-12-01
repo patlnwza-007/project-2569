@@ -252,13 +252,13 @@ class ReturnTests(ReturnFixture):
 
     def test_walk_in_return_all_normal(self):
         """ตัดสินใจ M6 ข้อ 3: นักศึกษาไม่ได้แจ้งคืน → เจ้าหน้าที่รับคืนเองได้"""
-        r = self.client.get(reverse("staff:return_list") + "?tab=counter")
+        r = self.client.get(reverse("staff:return_list") + f"?q={self.req.pk}")  # ค้นหาแล้วจึงเห็นคำขอที่ยังไม่แจ้งคืน
         self.assertEqual([c["req"].pk for c in r.context["cards"]], [self.req.pk])
         self.assertContains(r, "data-not-notified")
         self.assertContains(r, "data-open-counter")      # การ์ดหุบไว้ ต้องกดเปิดก่อน
         self.assertContains(r, "🏃 รับคืนที่เคาน์เตอร์</button>")
-        r = self.client.get(reverse("staff:return_list"))  # แท็บแรก = แจ้งคืนแล้ว → ยังไม่มี
-        self.assertEqual((r.context["tab"], r.context["cards"]), ("notified", []))
+        r = self.client.get(reverse("staff:return_list"))  # ไม่ค้นหา = เห็นเฉพาะที่แจ้งคืนแล้ว → ยังไม่มี
+        self.assertEqual(r.context["cards"], [])
         r = self.confirm([(self.proj_bi, 1, "NORMAL"), (self.hdmi_bi, 3, "NORMAL")])
         self.assertContains(r, "คืนครบแล้ว")
         self.req.refresh_from_db()
@@ -268,13 +268,21 @@ class ReturnTests(ReturnFixture):
         self.assertEqual(self.fresh(self.proj).equipment.status, Equipment.Status.AVAILABLE)
         self.assertEqual(self.fresh(self.hdmi).durablematerial.qty_available, 10)
 
+    def test_return_page_has_no_tabs(self):
+        """ตาม mockup: ไม่มีแท็บ · ค่าปรับค้างชำระอยู่ที่หน้า "ค่าปรับและค่าชดใช้" """
+        r = self.client.get(reverse("staff:return_list") + "?tab=unpaid")
+        self.assertNotContains(r, "data-tab")
+        self.assertNotContains(r, "ค้างชำระ")
+        self.assertFalse(any(k in r.context for k in ("tab", "tabs", "unpaid")))
+
     def test_partial_return_keeps_borrowing(self):
         r = self.confirm([(self.hdmi_bi, 2, "NORMAL")])
         self.assertContains(r, "ยังค้างส่งอีก 2 ชิ้น")
         self.req.refresh_from_db()
         self.assertEqual(self.req.status, S.BORROWING)
-        r = self.client.get(reverse("staff:return_list") + "?tab=partial")
-        self.assertEqual([c["req"].pk for c in r.context["cards"]], [self.req.pk])
+        r = self.client.get(reverse("staff:return_list") + f"?q={self.req.pk}")
+        card = r.context["cards"][0]
+        self.assertEqual((card["req"].pk, card["partial"]), (self.req.pk, True))
 
     def test_student_notified_round_prechecked_and_unticked_goes_back(self):
         from borrow.tests_m3b import png
@@ -283,11 +291,9 @@ class ReturnTests(ReturnFixture):
             borrow.notify_return(self.st, self.req, [(self.proj_bi.pk, 1, "NORMAL", "", png()),
                                                      (self.hdmi_bi.pk, 1, "NORMAL", "", png())])
         r = self.client.get(reverse("staff:return_list"))
-        self.assertEqual(r.context["tab"], "notified")
         self.assertContains(r, 'data-source="notified"')
         self.assertNotContains(r, "data-open-counter")
-        r2 = self.client.get(reverse("staff:return_list") + "?tab=counter")
-        self.assertEqual(r2.context["cards"], [])           # แจ้งแล้ว → ไม่ปนในแท็บเคาน์เตอร์
+        self.assertNotContains(r, 'data-source="counter"')  # แจ้งแล้ว → ไม่ใช่การ์ดรับคืนที่เคาน์เตอร์
         rows = {row["bi"].pk: row for row in r.context["cards"][0]["rows"]}
         self.assertIsNotNone(rows[self.proj_bi.pk]["declared"])
         self.assertContains(r, "data-return-photo", count=2)  # เจ้าหน้าที่เห็นรูปรายชิ้นที่ นศ. แนบ
@@ -334,8 +340,8 @@ class FineTests(ReturnFixture):
 
     def test_auto_fine_per_item(self):
         self.make_late(4)
-        r = self.client.get(reverse("staff:return_list") + "?tab=overdue")
-        self.assertEqual(len(r.context["cards"]), 1)
+        r = self.client.get(reverse("staff:return_list") + f"?q={self.req.pk}")
+        self.assertEqual((len(r.context["cards"]), r.context["cards"][0]["overdue"]), (1, True))
         self.confirm([(self.proj_bi, 1, "NORMAL"), (self.hdmi_bi, 2, "NORMAL")])
         rr = ReturnRequest.objects.get()
         self.assertEqual(rr.total_fine, Decimal("280.00"))  # 4×50×1 + 4×10×2
@@ -345,8 +351,8 @@ class FineTests(ReturnFixture):
         self.confirm([(self.proj_bi, 1, "NORMAL")], custom_fine="50", fine_reason="ลดให้ครึ่งหนึ่ง")
         rr = ReturnRequest.objects.get()
         self.assertEqual((rr.total_fine, rr.fine_reason, rr.fine_paid), (Decimal("50.00"), "ลดให้ครึ่งหนึ่ง", False))
-        r = self.client.get(reverse("staff:return_list") + "?tab=unpaid")
-        self.assertEqual([x.pk for x in r.context["unpaid"]], [rr.pk])
+        r = self.client.get(reverse("staff:fines"))
+        self.assertEqual([x["rr"].pk for x in r.context["rounds"]], [rr.pk])
         self.client.force_login(self.s_auth)
         self.assertContains(self.client.get(reverse("borrow:request_list")), "data-unpaid")
         self.client.force_login(self.staff_auth)
@@ -357,8 +363,8 @@ class FineTests(ReturnFixture):
         rr.refresh_from_db()
         self.assertEqual(rr.total_fine, Decimal("100.00"))  # กลับไปใช้ยอดอัตโนมัติ 2×50
         self.client.post(reverse("staff:edit_fine", args=[rr.pk]), {"action": "fine_paid", "paid": "1"})
-        r = self.client.get(reverse("staff:return_list") + "?tab=unpaid")
-        self.assertEqual(r.context["unpaid"], [])
+        r = self.client.get(reverse("staff:fines"))
+        self.assertEqual(r.context["rounds"], [])
 
     def test_lost_compensation_edit_and_paid(self):
         self.confirm([(self.proj_bi, 1, "LOST", "15000")])

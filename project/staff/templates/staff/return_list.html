@@ -8,71 +8,15 @@
 <div class="max-w-5xl mx-auto">
     <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
         <div>
-            <h1 class="text-2xl font-bold text-gray-900">↩️ ตรวจรับคืนสิ่งของ</h1>
-            <p class="text-sm text-gray-500 mt-0.5">📥 แจ้งคืนแล้ว = นักศึกษากดแจ้งคืนในระบบพร้อมรูป · 🏃 รับคืนที่เคาน์เตอร์ = นักศึกษาถือของมาโดยยังไม่ได้แจ้ง</p>
+            <h1 class="text-2xl font-bold text-gray-900">ตรวจรับคืนสิ่งของ</h1>
+            <p class="text-sm text-gray-500 mt-0.5">ตรวจสอบรายการและสภาพสิ่งของที่ผู้ยืมแจ้งคืนในระบบ</p>
         </div>
         <form method="get" class="flex gap-2">
-            <input type="hidden" name="tab" value="{{ tab }}">
             <input name="q" value="{{ q }}" placeholder="เลขคำขอ / ชื่อ / รหัส นศ. / รหัสครุภัณฑ์" class="border border-gray-300 rounded-xl px-3 py-2 text-sm w-64">
             <button class="bg-gray-800 text-white text-sm font-semibold rounded-xl px-4">ค้นหา</button>
         </form>
     </div>
 
-    <div class="flex gap-2 mb-4 overflow-x-auto">
-        {% for key, label in tabs %}
-        <a href="?tab={{ key }}{% if q %}&q={{ q|urlencode }}{% endif %}" class="shrink-0 text-sm font-semibold px-4 py-1.5 rounded-full border {% if tab == key %}bg-blue-600 border-blue-600 text-white{% else %}bg-white border-gray-200 text-gray-700 hover:bg-gray-50{% endif %}" data-tab="{{ key }}">{{ label }}{% if key == 'notified' %} ({{ counts.notified }}){% elif key == 'counter' %} ({{ counts.counter }}){% endif %}</a>
-        {% endfor %}
-    </div>
-
-    {% if tab == 'unpaid' %}
-    <!-- แท็บค้างชำระ (ตัดสินใจ M6 ข้อ 8) -->
-    <div class="space-y-3">
-        {% for rr in unpaid %}
-        <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-4 text-sm" data-return="{{ rr.pk }}">
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-                <span class="font-bold">รอบคืน #{{ rr.pk }} · คำขอ #{{ rr.borrow_request_id }} · {{ rr.borrow_request.student.user.name }}</span>
-                <span class="text-xs text-gray-400">รับคืน {{ rr.returned_at|date:"j M Y H:i" }}{% if rr.inspected_by %} โดย {{ rr.inspected_by.user.name }}{% endif %}</span>
-            </div>
-            {% if rr.total_fine %}
-            <div class="flex flex-wrap items-end gap-2 py-2 border-t border-gray-100">
-                <form method="post" action="{% url 'staff:edit_fine' rr.pk %}" class="flex flex-wrap items-end gap-2">
-                    {% csrf_token %}<input type="hidden" name="action" value="fine"><input type="hidden" name="next" value="{{ request.get_full_path }}">
-                    <label class="text-xs">ค่าปรับที่เก็บจริง (฿)<input name="custom_fine" value="{% if rr.custom_fine is not None %}{{ rr.custom_fine }}{% endif %}" placeholder="{{ rr.total_fine }}" class="block border border-gray-300 rounded-lg px-2 py-1 w-28"></label>
-                    <label class="text-xs">เหตุผล<input name="fine_reason" value="{{ rr.fine_reason }}" class="block border border-gray-300 rounded-lg px-2 py-1 w-48"></label>
-                    <button class="text-xs bg-gray-800 text-white rounded-lg px-3 py-1.5">✏️ บันทึกยอด</button>
-                </form>
-                <form method="post" action="{% url 'staff:edit_fine' rr.pk %}">
-                    {% csrf_token %}<input type="hidden" name="action" value="fine_paid"><input type="hidden" name="paid" value="1"><input type="hidden" name="next" value="{{ request.get_full_path }}">
-                    <button class="text-xs bg-emerald-600 text-white rounded-lg px-3 py-1.5">💵 รับชำระค่าปรับ ฿{{ rr.total_fine|floatformat:2|intcomma }}</button>
-                </form>
-            </div>
-            {% endif %}
-            {% for ri in rr.items.all %}{% if ri.lost_compensation and not ri.lost_paid %}
-            <div class="flex flex-wrap items-end gap-2 py-2 border-t border-gray-100">
-                <span class="text-xs text-red-700">🔴 สูญหาย: {{ ri.borrow_item.item }} ×{{ ri.qty_returned }}</span>
-                <form method="post" action="{% url 'staff:edit_fine' rr.pk %}" class="flex items-end gap-2">
-                    {% csrf_token %}<input type="hidden" name="action" value="lost"><input type="hidden" name="item" value="{{ ri.pk }}"><input type="hidden" name="next" value="{{ request.get_full_path }}">
-                    <input name="lost_compensation" value="{{ ri.lost_compensation }}" class="border border-gray-300 rounded-lg px-2 py-1 w-28 text-xs">
-                    <button class="text-xs bg-gray-800 text-white rounded-lg px-3 py-1.5">บันทึกยอดชดใช้</button>
-                </form>
-                <form method="post" action="{% url 'staff:edit_fine' rr.pk %}">
-                    {% csrf_token %}<input type="hidden" name="action" value="lost"><input type="hidden" name="item" value="{{ ri.pk }}"><input type="hidden" name="paid" value="1"><input type="hidden" name="next" value="{{ request.get_full_path }}">
-                    <button class="text-xs bg-emerald-600 text-white rounded-lg px-3 py-1.5">💵 รับชำระค่าชดใช้</button>
-                </form>
-            </div>
-            {% endif %}{% endfor %}
-        </div>
-        {% empty %}
-        <div id="p_unpaid_empty" class="bg-white rounded-2xl border border-dashed border-gray-300 p-10 text-center text-gray-500">ไม่มีรายการค้างชำระ</div>
-        {% endfor %}
-    </div>
-
-    {% else %}
-    {% if tab == 'counter' %}
-    <div class="mb-4 bg-orange-50 border border-orange-200 text-orange-900 rounded-2xl p-3.5 text-sm" id="p_counter_hint">
-        🏃 คำขอในแท็บนี้ <b>นักศึกษายังไม่ได้แจ้งคืนในระบบ</b> · ค้นหาชื่อ / รหัสนักศึกษา / รหัสครุภัณฑ์ด้านบน แล้วกด "เปิดเพื่อรับคืน" ที่คำขอของคนที่ถือของมาจริง
-    </div>
-    {% endif %}
     <div class="space-y-4">
         {% for card in cards %}
         {% with r=card.req %}
@@ -159,9 +103,8 @@
         </form>
         {% endwith %}
         {% empty %}
-        <div id="p_return_empty" class="bg-white rounded-2xl border border-dashed border-gray-300 p-10 text-center text-gray-500">{% if q %}ไม่พบรายการที่ค้นหา{% else %}{% if tab == 'notified' %}ยังไม่มีนักศึกษาแจ้งคืนเข้ามา{% else %}ไม่มีรายการในแท็บนี้{% endif %}{% endif %}</div>
+        <div id="p_return_empty" class="bg-white rounded-2xl border border-dashed border-gray-300 p-10 text-center text-gray-500">{% if q %}ไม่พบรายการที่ค้นหา{% else %}ยังไม่มีผู้ยืมแจ้งคืนเข้ามา{% endif %}</div>
         {% endfor %}
     </div>
-    {% endif %}
 </div>
 {% endblock %}

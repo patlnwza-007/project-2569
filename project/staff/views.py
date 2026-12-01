@@ -22,8 +22,6 @@ from . import services
 
 S = BorrowRequest.Status
 ITEMS = BorrowItem.objects.select_related("item", "item__equipment", "item__material", "item__durablematerial")
-TABS = [("notified", "📥 แจ้งคืนแล้ว"), ("counter", "🏃 รับคืนที่เคาน์เตอร์"), ("overdue", "🔴 เกินกำหนด"),
-        ("partial", "คืนบางส่วน"), ("unpaid", "💸 ค้างชำระ")]
 
 
 def _staff(request):
@@ -62,8 +60,8 @@ def dashboard_view(request):
     cards = [
         {"label": "คำขอรออนุมัติ", "count": pending, "url": "staff:pending_requests", "suffix": "", "color": "amber"},
         {"label": "กำลังยืมอยู่ (รอส่งคืน)", "count": borrowing, "url": "staff:return_list", "suffix": "", "color": "indigo"},
-        {"label": "เกินกำหนดคืน", "count": overdue, "url": "staff:return_list", "suffix": "?tab=overdue", "color": "red"},
-        {"label": "ใบค้างชำระ", "count": unpaid, "url": "staff:return_list", "suffix": "?tab=unpaid", "color": "rose"},
+        {"label": "เกินกำหนดคืน", "count": overdue, "url": "staff:return_list", "suffix": "", "color": "red"},
+        {"label": "ใบค้างชำระ", "count": unpaid, "url": "staff:fines", "suffix": "", "color": "rose"},
     ]
     for c in cards:
         c["url"] = c["url"] if url_ready(c["url"]) else ""
@@ -129,38 +127,21 @@ def request_reject_view(request, pk):
 # ---- UC-18 + UC-36 ----------------------------------------------------------
 @role_required(STAFF)
 def return_list_view(request):
-    """UC-18 (ReturnConfirmView) + UC-36
-    แยกที่มาให้ชัด (ผู้ใช้เลือก 2026-11-16): แจ้งคืนแล้ว / รับคืนที่เคาน์เตอร์ (ยังไม่แจ้ง) / เกินกำหนด / คืนบางส่วน / ค้างชำระ"""
+    """UC-18 (ReturnConfirmView) · แสดงคำขอที่ผู้ยืมแจ้งคืนแล้ว (ไม่มีแท็บ ตาม mockup)
+
+    ค่าปรับค้างชำระอยู่ที่หน้า "ค่าปรับและค่าชดใช้" (UC-36)
+    ค้นหาแล้วจะเห็นคำขอที่ยังไม่ได้แจ้งคืนด้วย เพื่อรับคืนที่เคาน์เตอร์ (รอการตัดสินใจว่าจะตัดความสามารถนี้ไหม)
+    """
     borrow.expire_and_advance()
-    tab = request.GET.get("tab", "notified")
-    if tab not in dict(TABS):
-        tab = "notified"
     q = request.GET.get("q", "").strip()
     today = timezone.localdate()
-    counts = {
-        "notified": BorrowRequest.objects.filter(status=S.RETURN_PENDING).count(),
-        "counter": BorrowRequest.objects.filter(status=S.BORROWING).count(),
-    }
-    ctx = {"tab": tab, "tabs": TABS, "q": q, "today": today, "counts": counts}
+    ctx = {"q": q, "today": today}
 
-    if tab == "unpaid":  # ตัดสินใจ M6 ข้อ 8
-        rrs = ReturnRequest.objects.filter(status=ReturnRequest.Status.RETURNED) \
-            .select_related("borrow_request__student__user", "inspected_by__user") \
-            .prefetch_related(Prefetch("items", queryset=ReturnItem.objects.select_related("borrow_item__item__equipment"))) \
-            .order_by("-returned_at")
-        if q:
-            rrs = rrs.filter(_search(q, "borrow_request__"))
-        ctx["unpaid"] = [rr for rr in rrs if services.has_unpaid(rr)]
-        return render(request, "staff/return_list.html", ctx)
-
-    reqs = BorrowRequest.objects.filter(status__in=[S.BORROWING, S.RETURN_PENDING]) \
+    statuses = [S.BORROWING, S.RETURN_PENDING] if q else [S.RETURN_PENDING]
+    reqs = BorrowRequest.objects.filter(status__in=statuses) \
         .select_related("student__user").prefetch_related(Prefetch("items", queryset=ITEMS)).order_by("created_at")
     if q:
         reqs = reqs.filter(_search(q)).distinct()
-    if tab == "notified":
-        reqs = reqs.filter(status=S.RETURN_PENDING)
-    elif tab == "counter":  # ยังไม่ได้แจ้งคืนในระบบ
-        reqs = reqs.filter(status=S.BORROWING)
     cards = []
     for r in reqs:
         lines, pending = services.outstanding_lines(r)
@@ -168,8 +149,6 @@ def return_list_view(request):
             continue
         overdue = any(bi.due_date and bi.due_date < today for bi, _, _ in lines)
         partial = any(bi.qty_returned for bi in r.items.all())
-        if (tab == "overdue" and not overdue) or (tab == "partial" and not partial):
-            continue
         rows = []
         for bi, left, d in lines:
             until = services.announce_date(pending) if d else today  # แจ้งคืนแล้วคิดถึงวันที่แจ้ง
