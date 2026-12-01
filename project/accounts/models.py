@@ -146,3 +146,41 @@ class Staff(models.Model):
 
     def __str__(self):
         return str(self.user)
+
+
+class StaffRequest(models.Model):
+    """ERD: STAFF_REQUEST — ผู้ยืมขอสิทธิ์เจ้าหน้าที่ (UC-39) แอดมินพิจารณา (UC-40)"""
+
+    class Status(models.TextChoices):
+        PENDING = "PENDING", "รอพิจารณา"
+        APPROVED = "APPROVED", "อนุมัติแล้ว"
+        REJECTED = "REJECTED", "ปฏิเสธแล้ว"
+
+    # ERD: user_id → BORROWER.user_id (ในโค้ดคือ Student)
+    user = models.ForeignKey(
+        Student, on_delete=models.PROTECT, db_column="user_id",
+        related_name="staff_requests", verbose_name="ผู้ขอ",
+    )
+    reason = models.TextField("สังกัด / หน้าที่รับผิดชอบ", blank=True)
+    status = models.CharField("สถานะ", max_length=10, choices=Status.choices, default=Status.PENDING)
+    created_at = models.DateTimeField("วันที่ขอ", auto_now_add=True)
+    decided_by = models.ForeignKey(
+        Admin, on_delete=models.PROTECT, null=True, blank=True, db_column="decided_by",
+        related_name="decided_staff_requests", verbose_name="แอดมินผู้พิจารณา",
+    )
+    decided_at = models.DateTimeField("วันที่พิจารณา", null=True, blank=True)
+    reject_reason = models.TextField("เหตุผลที่ปฏิเสธ", blank=True)
+
+    class Meta:
+        db_table = "staff_request"
+        verbose_name = "คำขอสิทธิ์เจ้าหน้าที่ (STAFF_REQUEST)"
+        verbose_name_plural = "คำขอสิทธิ์เจ้าหน้าที่ (STAFF_REQUEST)"
+        ordering = ["-created_at", "-pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user"], condition=Q(status="PENDING"), name="staff_request_one_pending_per_user",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.user.user} · {self.get_status_display()}"

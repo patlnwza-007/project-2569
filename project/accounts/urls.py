@@ -1,7 +1,7 @@
 from django.urls import path
 
 from .views import (
-    CustomLoginView, blocked_view, first_time_setup_view, logout_view, profile_view, switch_role_view,
+    CustomLoginView, blocked_view, first_time_setup_view, logout_view, profile_view, staff_request_view, switch_role_view,
 )
 
 app_name = 'accounts'
@@ -14,4 +14,5 @@ urlpatterns = [
     path('blocked/', blocked_view, name='blocked'),
     path('onboarding/', first_time_setup_view, name='onboarding'),           # UC-15 ข้อ 3ก (onboarding_setup)
     path('profile/', profile_view, name='profile'),                          # UC-13
+    path('staff-request/', staff_request_view, name='staff_request'),         # UC-39
 ]

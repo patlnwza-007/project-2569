@@ -1,6 +1,10 @@
-from django.urls import path  # noqa: F401
+from django.urls import path
+
+from . import views
 
 app_name = 'admin_panel'
 
-# หน้าของ M10 · ผู้ดูแลระบบ จะเพิ่มในเฟส 3
-urlpatterns = []
+urlpatterns = [
+    path('staff-requests/', views.staff_requests_view, name='staff_requests'),                      # UC-40
+    path('staff-requests/<int:pk>/decide/', views.staff_request_decide_view, name='staff_request_decide'),
+]

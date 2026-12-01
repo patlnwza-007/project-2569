@@ -74,6 +74,14 @@ class MenuTests(TestCase):
         r = self.client.get(reverse("coming_soon", args=["user-list"]))
         self.assertEqual(self._menu_keys(r), [m.key for m in MENU[ADMIN]])
 
+    def test_staff_menu_is_grouped_like_mockup(self):
+        self.client.force_login(make_staff())
+        r = self.client.get(reverse("coming_soon", args=["staff-dashboard"]))
+        groups = [m["group"] for m in r.context["nav_menu"]]
+        self.assertEqual(list(dict.fromkeys(groups)), ["", "การยืม-คืน", "คลังสิ่งของ", "ผู้ใช้"])
+        self.assertContains(r, 'class="nav-group', count=3)
+        self.assertNotContains(r, "รายการจัดซื้อ")
+
     def test_active_menu_is_marked(self):
         self.client.force_login(make_student())
         r = self.client.get(reverse("borrow:cart"))

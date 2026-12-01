@@ -52,6 +52,11 @@ def _new_suggestions(_):
     return Suggestion.objects.filter(status=Suggestion.Status.SUBMITTED).count()
 
 
+def _staff_requests(_):
+    from accounts.models import StaffRequest
+    return StaffRequest.objects.filter(status=StaffRequest.Status.PENDING).count()
+
+
 @dataclass(frozen=True)
 class NavItem:
     key: str                     # ชื่อหน้าใน mockup (page-<key>.html)
@@ -59,6 +64,7 @@ class NavItem:
     icon: str
     url_name: str                # หน้าจริงที่จะทำในเฟส 3
     badge: Optional[Callable] = None
+    group: str = ""              # หัวข้อกลุ่มใน Side Bar (ว่าง = ไม่อยู่ในกลุ่ม)
 
 
 MENU = {
@@ -74,19 +80,17 @@ MENU = {
     ],
     STAFF: [
         NavItem("staff-dashboard", "แดชบอร์ด", "📊", "staff:dashboard"),
-        NavItem("pending-requests", "คำขอรออนุมัติ", "✅", "staff:pending_requests", _pending_requests),
-        NavItem("return-list", "รับคืนครุภัณฑ์", "↩️", "staff:return_list", _pending_returns),
-        NavItem("damaged-equipment", "ครุภัณฑ์เสียหาย", "⚠️", "staff:damaged_equipment", _damaged),
-        NavItem("all-history", "ประวัติทั้งระบบ", "📜", "staff:all_history"),
-        NavItem("item-overview", "จัดการคลังสิ่งของ", "📦", "staff_inventory:item_overview"),
-        NavItem("student-list", "รายชื่อนักศึกษา", "🎓", "staff_student:student_list"),
-        NavItem("suggestion-review", "คำเสนอแนะสิ่งของ", "💡", "suggestion:review", _new_suggestions),
-        NavItem("purchase-add", "รายการจัดซื้อ", "🧾", "suggestion:purchase_plan"),
-        NavItem("report-export", "ส่งออกรายงาน", "📤", "staff_report:export"),
+        NavItem("pending-requests", "คำขอรออนุมัติ", "✅", "staff:pending_requests", _pending_requests, group="การยืม-คืน"),
+        NavItem("return-list", "รับคืนครุภัณฑ์", "↩️", "staff:return_list", _pending_returns, group="การยืม-คืน"),
+        NavItem("all-history", "ประวัติทั้งระบบ", "📜", "staff:all_history", group="การยืม-คืน"),
+        NavItem("item-overview", "จัดการคลังสิ่งของ", "📦", "staff_inventory:item_overview", group="คลังสิ่งของ"),
+        NavItem("damaged-equipment", "ครุภัณฑ์เสียหาย", "⚠️", "staff:damaged_equipment", _damaged, group="คลังสิ่งของ"),
+        NavItem("suggestion-review", "คำเสนอแนะสิ่งของ", "💡", "suggestion:review", _new_suggestions, group="คลังสิ่งของ"),
+        NavItem("student-list", "รายชื่อผู้ยืม", "🎓", "staff_student:student_list", group="ผู้ใช้"),
     ],
     ADMIN: [
         NavItem("user-list", "จัดการบัญชีและสิทธิ์ผู้ใช้", "👥", "admin_panel:user_list"),
-        NavItem("personnel-export", "ส่งออกรายชื่อผู้ใช้งาน (CSV)", "📤", "admin_panel:personnel_export"),
+        NavItem("staff-requests", "คำขอสิทธิ์เจ้าหน้าที่", "📨", "admin_panel:staff_requests", _staff_requests),
         NavItem("admin-history", "ประวัติการยืม-คืนทั้งระบบ", "📜", "staff:all_history"),
     ],
 }
@@ -123,7 +127,7 @@ def build_menu(role, ubu_user, current_path):
         badge = item.badge(ubu_user) if item.badge else 0
         entries.append({
             "key": item.key, "label": item.label, "icon": item.icon,
-            "url": url, "ready": ready, "active": False, "badge": badge,
+            "url": url, "ready": ready, "active": False, "badge": badge, "group": item.group,
         })
     # เมนูที่ตรงที่สุดเท่านั้นที่ active (เช่น /borrow/cart/ → "ตะกร้า" ไม่ใช่ "หน้าหลัก" /borrow/)
     matches = [e for e in entries if current_path == e["url"]

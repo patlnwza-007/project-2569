@@ -2,18 +2,19 @@ from django.contrib import messages
 from django.contrib.auth import logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse, reverse_lazy
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.http import require_POST
 
 from .forms import AdminLoginForm, FirstTimeSetupForm, ProfileForm
 from .navigation import NAV_BY_KEY, home_url
 from .permissions import role_required
-from django.views.decorators.http import require_POST
 
 from .roles import SESSION_KEY, STUDENT, available_roles, get_role, get_ubu_user
+from .services import can_request_staff, submit_staff_request
 
 
 class CustomLoginView(LoginView):
@@ -127,7 +128,24 @@ def profile_view(request):
         messages.success(request, 'บันทึกข้อมูลส่วนตัวสำเร็จ')
         return redirect(nxt or reverse('accounts:profile'))
 
+    staff_request = student.staff_requests.first()  # ล่าสุด
     return render(request, 'accounts/profile.html', {
+        'staff_request': staff_request, 'can_request_staff': can_request_staff(student),
+        'has_staff_role': ubu.is_staff_member,
         'ubu_user': ubu, 'student': student, 'form': form,
         'edit_mode': edit_mode, 'next': nxt,
     })
+
+
+@require_POST
+@role_required(STUDENT)
+def staff_request_view(request):
+    """UC-39: ขอสิทธิ์เจ้าหน้าที่จากหน้าโปรไฟล์"""
+    try:
+        submit_staff_request(get_ubu_user(request.user).student, request.POST.get('reason'))
+    except ValidationError as e:
+        messages.error(request, e.messages[0])
+    else:
+        messages.success(request, 'ส่งคำขอสิทธิ์เจ้าหน้าที่ให้แอดมินพิจารณาแล้ว')
+    return redirect('accounts:profile')
+

@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{# UC-40 · mockup page-staff-requests.html #}
+
+{% block title %}คำขอสิทธิ์เจ้าหน้าที่ · YuemDee{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto">
+    <h1 class="text-2xl font-bold text-gray-900">คำขอสิทธิ์เจ้าหน้าที่</h1>
+    <p class="text-sm text-gray-500 mt-0.5 mb-4">เมื่ออนุมัติ ผู้ขอจะเป็นทั้งผู้ยืมและเจ้าหน้าที่ สลับบทบาทได้</p>
+
+    <form method="get" class="bg-white rounded-2xl border border-gray-200 shadow-sm p-4 mb-4 flex flex-wrap items-center gap-3">
+        <select name="status" onchange="this.form.submit()" class="border border-gray-300 rounded-xl px-3.5 py-2 text-sm bg-white">
+            {% for value, label in statuses %}
+            <option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+            <option value="ALL" {% if not status %}selected{% endif %}>ทั้งหมด</option>
+        </select>
+        <p class="text-xs text-gray-500">รอพิจารณา {{ pending_count }} คำขอ · ทั้งหมด {{ total_count }} คำขอ</p>
+    </form>
+
+    <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-x-auto">
+        <table class="w-full text-sm text-left">
+            <thead class="bg-gray-50 text-xs font-semibold text-gray-500 border-b border-gray-200">
+                <tr>
+                    <th class="px-4 py-3">ผู้ขอ</th>
+                    <th class="px-4 py-3">สังกัด / หน้าที่รับผิดชอบ</th>
+                    <th class="px-4 py-3">วันที่ขอ</th>
+                    <th class="px-4 py-3">สถานะ</th>
+                    <th class="px-4 py-3 text-right">การจัดการ</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100">
+                {% for r in requests %}
+                <tr data-request="{{ r.pk }}">
+                    <td class="px-4 py-3">
+                        <p class="font-bold text-gray-800">{{ r.user.user.name|default:"-" }}</p>
+                        <p class="text-xs text-gray-400 font-mono">{{ r.user.user.email }}</p>
+                    </td>
+                    <td class="px-4 py-3 text-xs text-gray-700">{{ r.reason|default:"-" }}</td>
+                    <td class="px-4 py-3 text-xs text-gray-600">{{ r.created_at|date:"j M Y H:i" }}</td>
+                    <td class="px-4 py-3 text-xs font-semibold">
+                        {{ r.get_status_display }}
+                        {% if r.status == 'REJECTED' %}<p class="text-[11px] font-normal text-red-500 mt-1">เหตุผล: {{ r.reject_reason|default:"-" }}</p>{% endif %}
+                    </td>
+                    <td class="px-4 py-3 text-right">
+                        {% if r.status == 'PENDING' %}
+                        <form method="post" action="{% url 'admin_panel:staff_request_decide' r.pk %}" class="flex flex-wrap justify-end gap-1.5">
+                            {% csrf_token %}
+                            <input name="reject_reason" maxlength="255" placeholder="เหตุผล (ไม่บังคับ)" class="border border-gray-300 rounded-lg px-2 py-1 text-xs">
+                            <button name="action" value="approve" onclick="return confirm('อนุมัติสิทธิ์เจ้าหน้าที่ให้ผู้ขอรายนี้?')" class="text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-3 py-1.5 rounded-lg">อนุมัติ</button>
+                            <button name="action" value="reject" onclick="return confirm('ปฏิเสธคำขอของผู้ขอรายนี้?')" class="text-xs border border-red-300 text-red-600 hover:bg-red-50 font-semibold px-3 py-1.5 rounded-lg">ปฏิเสธ</button>
+                        </form>
+                        {% else %}
+                        <span class="text-xs text-gray-400">พิจารณาแล้ว</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5" class="p-10 text-center text-gray-500 text-sm">{% if status == 'PENDING' %}ไม่มีคำขอที่รอพิจารณา{% else %}ไม่พบคำขอ{% endif %}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

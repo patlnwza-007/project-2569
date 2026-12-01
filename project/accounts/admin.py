@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Admin, Staff, Student, UbuUser
+from .models import Admin, Staff, StaffRequest, Student, UbuUser
 
 
 class StudentInline(admin.StackedInline):
@@ -50,3 +50,11 @@ class StaffAdmin(admin.ModelAdmin):
 class AdminAccountAdmin(admin.ModelAdmin):
     list_display = ("username", "name", "email", "last_login", "created_at")
     search_fields = ("auth_user__username", "name", "email")
+
+
+@admin.register(StaffRequest)
+class StaffRequestAdmin(admin.ModelAdmin):
+    list_display = ("user", "reason", "status", "created_at", "decided_by", "decided_at")
+    list_filter = ("status",)
+    search_fields = ("user__user__email", "user__user__name", "reason")
+

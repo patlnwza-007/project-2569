@@ -8,7 +8,6 @@
         </button>
         {% endif %}
         <a href="{% url 'home' %}" class="flex items-center gap-2">
-            <span class="text-xl">📦</span>
             <span class="font-bold tracking-tight">YuemDee</span>
             <span class="hidden md:inline text-blue-200 text-xs font-normal">ระบบยืม-คืนพัสดุออนไลน์</span>
         </a>
@@ -31,8 +30,7 @@
                 <form method="post" action="{% url 'accounts:switch_role' %}">
                     {% csrf_token %}
                     <input type="hidden" name="role" value="{{ value }}">
-                    <button type="submit" class="w-full text-left px-3.5 py-2 hover:bg-blue-50 flex items-center gap-2 {% if value == role %}font-bold text-blue-600 bg-blue-50/50{% endif %}">
-                        <span>{% if value == 'student' %}🎓{% else %}👷{% endif %}</span> {{ label }}{% if value == role %} (ใช้อยู่){% endif %}
+                    <button type="submit" class="w-full text-left px-3.5 py-2 hover:bg-blue-50 flex items-center gap-2 {% if value == role %}font-bold text-blue-600 bg-blue-50/50{% endif %}"> {{ label }}{% if value == role %} (ใช้อยู่){% endif %}
                     </button>
                 </form>
                 {% endfor %}
