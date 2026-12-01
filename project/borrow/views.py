@@ -1,5 +1,6 @@
 """M3 · borrow รอบ 3a — UC-05 ตะกร้า, UC-06 ส่งคำขอ, UC-07 ยกเลิก, UC-09 หน้าหลัก, แจ้งย้ายที่ตั้ง"""
 from datetime import timedelta
+from decimal import Decimal
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
@@ -18,7 +19,7 @@ from catalog.models import Item
 
 from . import services
 from .forms import RequestForm
-from .models import BorrowItem, BorrowRequest, CartItem, Queue, ReturnRequest
+from .models import BorrowItem, BorrowRequest, CartItem, Queue, ReturnItem, ReturnRequest
 
 ACTIVE = (BorrowRequest.Status.PENDING, BorrowRequest.Status.BORROWING, BorrowRequest.Status.RETURN_PENDING)
 RECENT_DAYS = 7  # ตัดสินใจ M3 ข้อ 9
@@ -29,7 +30,7 @@ def _student(request):
 
 
 def _unpaid(borrow_request):
-    """UC-36 Alternative: ยังไม่ชำระค่าปรับ/ค่าชดใช้ → แสดง "ค้างชำระ" ให้นักศึกษาเห็น"""
+    """UC-36 Alternative: ยังไม่ชำระค่าปรับ/ค่าชดใช้ → แสดง "ค้างชำระ" ให้ผู้ยืมเห็น"""
     for rr in borrow_request.return_requests.all():
         if rr.status != ReturnRequest.Status.RETURNED:
             continue
@@ -109,6 +110,8 @@ def request_create_view(request):
     if not student.is_profile_complete:  # UC-06 Alternative → UC-13
         messages.warning(request, "กรุณากรอกเบอร์โทรศัพท์ให้ครบก่อนส่งคำขอยืม")
         return redirect(f"{reverse('accounts:profile')}?next={reverse('borrow:request_create')}")
+    if student.user.blocked:  # mockup: ซ่อนฟอร์มและแจ้งว่าถูกระงับสิทธิ์
+        return render(request, "borrow/request_form.html", {"blocked": True, "block_reason": student.user.block_reason})
     lines = services.cart_lines(student)
     if not lines:
         messages.info(request, "ตะกร้าว่าง กรุณาเลือกสิ่งของก่อน")
@@ -138,43 +141,108 @@ def request_create_view(request):
 
 
 # ---- UC-09 หน้าหลัก + UC-07 ยกเลิก + แจ้งย้าย -----------------------------------
+def _home_card(r, today):
+    """การ์ดคำขอบนหน้าหลัก (mockup page-request-list.html · p_request_list_renderCard)"""
+    C = ReturnItem.Condition
+    announced = {}  # borrow_item_id → ReturnItem ที่แจ้งคืนแล้วรอตรวจ
+    done = {}       # borrow_item_id → ReturnItem ที่ตรวจรับแล้ว (ล่าสุด)
+    for rr in r.return_requests.all():
+        for ri in rr.items.all():
+            if rr.status == ReturnRequest.Status.RETURN_PENDING:
+                announced[ri.borrow_item_id] = ri
+            elif rr.status == ReturnRequest.Status.RETURNED:
+                done[ri.borrow_item_id] = ri
+    loaned = r.status in (BorrowRequest.Status.BORROWING, BorrowRequest.Status.RETURN_PENDING)
+    rows, fine = [], Decimal("0.00")
+    waiting_due = []  # กำหนดคืนของชิ้นที่ยังไม่ได้แจ้งคืน
+    for bi in r.items.all():
+        item = bi.item
+        out = bi.qty_outstanding
+        ann, dn = announced.get(bi.pk), done.get(bi.pk)
+        days_left = (bi.due_date - today).days if bi.due_date else None
+        row = {"bi": bi, "item": item, "ann": ann, "done": dn, "days_left": days_left, "kind": "",
+               "returned": item.is_returnable and out == 0 and dn is not None}
+        if ann:
+            row["kind"] = {C.LOST: "ann_lost", C.DAMAGED: "ann_damaged"}.get(ann.declared_condition, "ann_normal")
+        elif row["returned"]:
+            row["kind"] = {C.LOST: "lost", C.DAMAGED: "damaged"}.get(dn.condition_status, "returned")
+        elif loaned and bi.due_date:
+            row["kind"] = "due"
+            waiting_due.append(bi)
+            if days_left < 0:
+                fine += services.compute_fine(bi, today, out)
+        elif r.status == BorrowRequest.Status.PENDING:
+            row["kind"] = "wait_check"
+        row["selectable"] = loaned and item.is_returnable and out > 0 and not ann
+        row["left"] = out
+        row["price"] = item.purchase_price * out if item.purchase_price else Decimal("0")
+        row["can_relocate"] = (loaned and item.is_returnable and out > 0 and not ann)
+        row["show_location"] = item.is_returnable and (loaned or bi.current_location)
+        rows.append(row)
+    returned_n = sum(1 for x in rows if x["returned"])
+    return {
+        "req": r, "rows": rows, "fine": fine, "returned_n": returned_n, "total_n": len(rows),
+        "partial": loaned and 0 < returned_n < len(rows), "left_n": len(rows) - returned_n,
+        "overdue": any(x["kind"] == "due" and x["days_left"] < 0 for x in rows),
+        "near": any(x["kind"] == "due" and 0 <= x["days_left"] <= 2 for x in rows),
+        "pending_return": services.pending_return(r) if r.status == BorrowRequest.Status.RETURN_PENDING else None,
+        "steps": _steps(r.status),
+    }
+
+
+def _steps(status):
+    order = [("PENDING", "รอตรวจของที่เคาน์เตอร์"), ("BORROWING", "กำลังยืม"), ("RETURN_PENDING", "รอตรวจรับคืน"),
+             ("RETURNED", "สำเร็จ")]
+    idx = next((i for i, (k, _) in enumerate(order) if k == status), 0)
+    return [{"label": label, "state": "done" if i < idx else ("now" if i == idx else "todo"),
+             "key": key} for i, (key, label) in enumerate(order)]
+
+
+def _home_alerts(student, cards, today):
+    """แบนเนอร์แจ้งเตือน: ถึงคิว / เกินกำหนด / ใกล้ถึงกำหนดคืน (ชิ้นที่ยังไม่แจ้งคืน)"""
+    alerts, overdue = [], False
+    for q in Queue.objects.filter(student=student, status__in=[Queue.Status.NOTIFIED, Queue.Status.CONFIRMED]) \
+            .select_related("item"):
+        text = "ยืนยันสิทธิ์แล้ว ยังไม่ได้ส่งคำขอ" if q.status == Queue.Status.CONFIRMED else "ถึงคิวคุณแล้ว"
+        alerts.append({"kind": "queue", "html": f"{q.item.name} {text}"})
+    for c in cards:
+        r = c["req"]
+        dues = [x for x in c["rows"] if x["kind"] == "due"]
+        if not dues:
+            continue
+        nxt = min(dues, key=lambda x: x["bi"].due_date)
+        if nxt["days_left"] < 0:
+            overdue = True
+            alerts.append({"kind": "overdue", "req": r.pk, "name": nxt["item"].name, "days": -nxt["days_left"]})
+        elif nxt["days_left"] <= 2:
+            alerts.append({"kind": "near", "req": r.pk, "name": nxt["item"].name, "days": nxt["days_left"],
+                           "due": nxt["bi"].due_date})
+    return alerts, overdue
+
+
+def _home_debt(student):
+    """ยอดค้างชำระ: รอบคืนที่ตรวจรับแล้วแต่ยังไม่ชำระ (แสดงจนกว่าจะชำระ แม้คำขอคืนครบแล้ว)"""
+    rounds = [rr for rr in ReturnRequest.objects.filter(borrow_request__student=student,
+                                                       status=ReturnRequest.Status.RETURNED, paid=False)
+              .select_related("borrow_request").prefetch_related("items__borrow_item__item") if rr.is_unpaid]
+    return {"rounds": rounds, "total": sum((rr.total_charges for rr in rounds), Decimal("0.00"))}
+
+
 @role_required(STUDENT)
 def request_list_view(request):
-    """UC-09 (StudentDashboardView) · คำขอที่ยังไม่จบ + ที่จบภายใน 7 วัน"""
+    """UC-09 (StudentDashboardView) · คำขอที่ยังดำเนินการอยู่ (รายการเก่าดูที่เมนูประวัติการยืม)"""
     services.expire_and_advance()  # นับคิวที่หมดเวลาออกก่อนแสดงการ์ดสรุป
     student = _student(request)
-    since = timezone.now() - timedelta(days=RECENT_DAYS)
     items_qs = BorrowItem.objects.select_related("item", "item__equipment", "item__material", "item__durablematerial")
-    reqs = (BorrowRequest.objects.filter(student=student)
-            .filter(Q(status__in=ACTIVE) | Q(created_at__gte=since))
+    reqs = (BorrowRequest.objects.filter(student=student, status__in=ACTIVE)
             .prefetch_related(Prefetch("items", queryset=items_qs), "return_requests__items")
             .order_by("-created_at"))
     today = timezone.localdate()
-    cards = []
-    for r in reqs:
-        items = list(r.items.all())
-        types = {bi.item.item_type for bi in items}
-        rows = []
-        for bi in items:
-            rows.append({
-                "bi": bi, "days_left": (bi.due_date - today).days if bi.due_date else None,
-                "outstanding": bi.qty_outstanding,
-                "can_relocate": r.status in services.ACTIVE_LOAN and bi.item.is_returnable and bi.qty_outstanding > 0,
-            })
-        cards.append({
-            "req": r, "rows": rows, "single_type": items[0].item.get_item_type_display() if len(types) == 1 and items else "",
-            "fine": r.total_fine, "lost": sum(ri.lost_compensation for rr in r.return_requests.all() for ri in rr.items.all()),
-            "unpaid": _unpaid(r),
-            "can_return": r.status == BorrowRequest.Status.BORROWING and any(row["outstanding"] > 0 for row in rows),
-            "pending_return": services.pending_return(r) if r.status == BorrowRequest.Status.RETURN_PENDING else None,
-        })
-    queues = Queue.objects.filter(student=student, status__in=[Queue.Status.WAITING, Queue.Status.NOTIFIED]) \
-        .select_related("item", "item__equipment")
+    cards = [_home_card(r, today) for r in reqs]
+    alerts, has_overdue = _home_alerts(student, cards, today)
     return render(request, "borrow/request_list.html", {
-        "summary": services.home_summary(student, today),
-        "cards": cards, "queues": queues, "has_any": BorrowRequest.objects.filter(student=student).exists(),
-        "return_ready": url_ready("borrow:return_notify", 0), "queue_list_ready": url_ready("borrow:queue_list"),
-        "history_ready": url_ready("borrow:history"),
+        "student": student, "summary": services.home_summary(student, today), "cards": cards,
+        "alerts": alerts, "has_overdue": has_overdue, "debt": _home_debt(student),
     })
 
 
@@ -213,51 +281,74 @@ def relocate_view(request, pk):
 from .models import DamageReport, ReturnItem, ReturnRequest  # noqa: E402
 
 
+def _return_cards(student, today, highlight=None):
+    """หน้าส่งคืน (mockup page-notify-return.html): ทุกคำขอของผู้ยืมที่กำลังยืม/รอตรวจรับคืน เรียงตามกำหนดคืน"""
+    items_qs = BorrowItem.objects.select_related("item", "item__equipment", "item__material", "item__durablematerial")
+    reqs = BorrowRequest.objects.filter(student=student, status__in=(BorrowRequest.Status.BORROWING,
+                                                                      BorrowRequest.Status.RETURN_PENDING)) \
+        .prefetch_related(Prefetch("items", queryset=items_qs), "return_requests__items")
+    cards = []
+    for r in reqs:
+        c = _home_card(r, today)
+        rows = [x for x in c["rows"] if x["item"].is_returnable]
+        sel = [x for x in rows if x["selectable"]]
+        pend = [x for x in rows if x["ann"]]
+        done = [x for x in rows if x["returned"]]
+        open_rows = [x for x in rows if not x["returned"] and x["bi"].due_date]
+        waiting = [x for x in open_rows if not x["ann"]]
+        nxt = min(waiting or open_rows, key=lambda x: x["bi"].due_date, default=None)
+        overdue_days = max((-x["days_left"] for x in waiting if x["days_left"] < 0), default=0)
+        cards.append({**c, "sel": sel, "pend": pend, "done_rows": done, "left_rows": sel + pend, "next": nxt,
+                      "overdue_days": overdue_days, "dl": nxt["days_left"] if nxt else 0,
+                      "all_announced": bool(open_rows) and not waiting, "highlight": r.pk == highlight})
+    cards.sort(key=lambda c: (c["next"]["bi"].due_date if c["next"] else today))
+    return cards
+
+
 @role_required(STUDENT)
-def return_notify_view(request, pk):
-    """UC-08 (ReturnNotifyView) · ติ๊กเลือกชิ้นที่คืน + สภาพต่อชิ้น + รูปหลักฐาน (บังคับ)"""
+def return_notify_view(request, pk=None):
+    """UC-08 (ReturnNotifyView) · ติ๊กเลือกชิ้นที่คืน + สภาพต่อชิ้น (หน้ารวมทุกคำขอ ตาม mockup)"""
     student = _student(request)
-    req = get_object_or_404(BorrowRequest, pk=pk, student=student)
-    pending = services.pending_return(req)
-    lines = services.returnable_lines(req) if not pending else []
-    errors = {}
-    if request.method == "POST" and not pending:
+    errors, err_req = {}, None
+    if request.method == "POST" and pk:
+        req = get_object_or_404(BorrowRequest, pk=pk, student=student)
         selections = []
-        for bi, left in lines:
+        for bi, left in services.returnable_lines(req):
             if request.POST.get(f"pick_{bi.pk}"):
-                selections.append((bi.pk, request.POST.get(f"qty_{bi.pk}", left),
-                                   request.POST.get(f"cond_{bi.pk}", ""), request.POST.get(f"desc_{bi.pk}", ""),
+                qty = request.POST.get(f"qty_{bi.pk}", left) if bi.item.detail and not bi.item.is_equipment else left
+                selections.append((bi.pk, qty, request.POST.get(f"cond_{bi.pk}", ""), request.POST.get(f"desc_{bi.pk}", ""),
                                    request.FILES.get(f"photo_{bi.pk}")))
         try:
             services.notify_return(student, req, selections)
         except (ValidationError, ValueError) as err:
+            err_req = req.pk
             if isinstance(err, ValidationError) and hasattr(err, "error_dict"):
                 errors = {k: v[0] for k, v in err.message_dict.items()}
             else:
                 errors = {"__all__": err.messages[0] if isinstance(err, ValidationError) else "จำนวนไม่ถูกต้อง"}
         else:
-            messages.success(request, f"แจ้งคืนคำขอ #{req.pk} แล้ว กรุณานำสิ่งของไปแสดงที่เคาน์เตอร์")
-            return redirect("borrow:request_list")
-    elif request.method == "GET" and req.status != BorrowRequest.Status.BORROWING and not pending:
-        messages.error(request, f"แจ้งคืนไม่ได้ เพราะคำขอนี้อยู่ในสถานะ \"{req.get_status_display()}\"")
-        return redirect("borrow:request_list")
+            messages.success(request, f"แจ้งส่งคืน {len(selections)} ชิ้นเรียบร้อย กรุณานำสิ่งของมาแสดงที่เคาน์เตอร์")
+            return redirect("borrow:return_notify", pk=req.pk)
+    cards = _return_cards(student, timezone.localdate(), highlight=pk)
+    overdue = [c for c in cards if c["overdue_days"] > 0]
     return render(request, "borrow/return_notify.html", {
-        "req": req, "lines": lines, "pending": pending, "errors": errors, "post": request.POST,
+        "cards": cards, "overdue": overdue, "errors": errors, "err_req": err_req, "post": request.POST,
         "conditions": ReturnItem.Condition.choices,
     })
 
 
 @require_POST
 @role_required(STUDENT)
-def return_cancel_view(request, pk):
-    rr = get_object_or_404(ReturnRequest, pk=pk, borrow_request__student=_student(request))
+def return_item_cancel_view(request, pk):
+    ri = get_object_or_404(ReturnItem, pk=pk, return_request__borrow_request__student=_student(request))
+    req_pk = ri.return_request.borrow_request_id
     try:
-        services.cancel_return(_student(request), rr)
+        services.cancel_return_item(_student(request), ri)
     except ValidationError as err:
         messages.error(request, _first_error(err))
     else:
-        messages.success(request, "ยกเลิกการแจ้งคืนแล้ว สถานะกลับเป็นกำลังยืม")
-    return redirect("borrow:request_list")
+        messages.success(request, "ยกเลิกการแจ้งส่งคืนชิ้นนี้เรียบร้อยแล้ว")
+    return redirect("borrow:return_notify", pk=req_pk)
 
 
 @require_POST

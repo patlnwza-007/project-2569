@@ -206,7 +206,7 @@ class DashboardTests(Fixture):
     """UC-09 + แจ้งย้ายที่ตั้ง"""
 
     def test_empty(self):
-        self.assertContains(self.client.get(HOME), "ยังไม่มีรายการยืม")
+        self.assertContains(self.client.get(HOME), "ไม่มีรายการที่กำลังดำเนินการ")
 
     def test_cards_status_and_menu(self):
         services.cart_add(self.student, self.proj, 1)
@@ -256,12 +256,12 @@ class DashboardTests(Fixture):
         self.assertEqual(self.client.get(HOME).context["summary"], {"borrowing": 0, "overdue": 0, "queues": 0})
 
     def test_old_finished_requests_move_out(self):
-        """ตัดสินใจ M3 ข้อ 9: จบเกิน 7 วัน ไม่แสดงในหน้าหลัก"""
+        """mockup: หน้าหลักแสดงเฉพาะคำขอที่ยังดำเนินการ รายการที่จบแล้วดูที่ประวัติการยืม"""
         old = BorrowRequest.objects.create(student=self.student, status=BorrowRequest.Status.RETURNED)
         BorrowRequest.objects.filter(pk=old.pk).update(created_at=timezone.now() - timedelta(days=10))
-        recent = BorrowRequest.objects.create(student=self.student, status=BorrowRequest.Status.CANCELLED)
+        BorrowRequest.objects.create(student=self.student, status=BorrowRequest.Status.CANCELLED)
         keys = [c["req"].pk for c in self.client.get(HOME).context["cards"]]
-        self.assertEqual(keys, [recent.pk])
+        self.assertEqual(keys, [])
 
     def test_relocate_only_active_returnable(self):
         services.cart_add(self.student, self.proj, 1)

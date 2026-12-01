@@ -31,7 +31,7 @@ class RoleSwitchTests(TestCase):
         r = self.client.get(reverse("accounts:profile"))
         self.assertEqual(r.status_code, 200)                       # หน้าของนักศึกษาเข้าได้
         self.assertEqual([m["key"] for m in r.context["nav_menu"]], [m.key for m in MENU[STUDENT]])
-        self.assertContains(r, "นักศึกษา (ใช้อยู่)")
+        self.assertContains(r, "ผู้ยืม (ใช้อยู่)")
         self.assertEqual(self.client.get(reverse("catalog:item_list")).status_code, 200)
         self.assertEqual(self.client.get(reverse("coming_soon", args=["pending-requests"])).status_code, 403)
 

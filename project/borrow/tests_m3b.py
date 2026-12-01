@@ -59,13 +59,14 @@ class ReturnTests(Fixture):
 
     def test_page_lists_only_returnable(self):
         r = self.client.get(self.url)
-        self.assertEqual({bi.pk for bi, _ in r.context["lines"]}, {self.proj_bi.pk, self.hdmi_bi.pk})
+        card = next(c for c in r.context["cards"] if c["req"].pk == self.req.pk)
+        self.assertEqual({x["bi"].pk for x in card["sel"]}, {self.proj_bi.pk, self.hdmi_bi.pk})  # วัสดุสิ้นเปลืองไม่ต้องคืน
 
     def test_partial_return_with_conditions(self):
         r = self.client.post(self.url, {
             f"pick_{self.hdmi_bi.pk}": "1", f"qty_{self.hdmi_bi.pk}": "2", f"cond_{self.hdmi_bi.pk}": "DAMAGED",
             f"desc_{self.hdmi_bi.pk}": "หัวงอ", f"photo_{self.hdmi_bi.pk}": png()})
-        self.assertRedirects(r, reverse("borrow:request_list"))
+        self.assertRedirects(r, self.url)
         self.req.refresh_from_db()
         self.assertEqual(self.req.status, "RETURN_PENDING")
         rr = ReturnRequest.objects.get()
@@ -94,7 +95,7 @@ class ReturnTests(Fixture):
             self.req.refresh_from_db()
             self.assertEqual(self.req.status, "BORROWING")
         r = self.client.post(self.url, data | {f"desc_{self.hdmi_bi.pk}": "หัวงอ"})
-        self.assertRedirects(r, reverse("borrow:request_list"))
+        self.assertRedirects(r, self.url)
 
     def test_normal_condition_drops_any_note(self):
         self.client.post(self.url, {f"pick_{self.proj_bi.pk}": "1", f"qty_{self.proj_bi.pk}": "1",
@@ -108,14 +109,14 @@ class ReturnTests(Fixture):
         self.assertFalse(ReturnRequest.objects.exists())
         r = self.client.post(self.url, {f"pick_{self.proj_bi.pk}": "1", f"qty_{self.proj_bi.pk}": "1",
                                         f"cond_{self.proj_bi.pk}": "NORMAL"})  # ไม่แนบรูป
-        self.assertRedirects(r, reverse("borrow:request_list"))
+        self.assertRedirects(r, self.url)
         item = ReturnRequest.objects.get().items.get()
         self.assertFalse(item.photo)
 
     def test_lost_without_photo(self):
         r = self.client.post(self.url, {f"pick_{self.proj_bi.pk}": "1", f"qty_{self.proj_bi.pk}": "1",
                                         f"cond_{self.proj_bi.pk}": "LOST", f"desc_{self.proj_bi.pk}": "ลืมไว้บนรถ"})
-        self.assertRedirects(r, reverse("borrow:request_list"))
+        self.assertRedirects(r, self.url)
 
     def test_over_qty_rejected(self):
         r = self.client.post(self.url, {f"pick_{self.hdmi_bi.pk}": "1", f"qty_{self.hdmi_bi.pk}": "9",
@@ -123,33 +124,48 @@ class ReturnTests(Fixture):
         self.assertContains(r, "คืนได้ 1–3")
         self.assertFalse(ReturnRequest.objects.exists())
 
-    def test_one_round_at_a_time_then_next_round(self):
-        """ตัดสินใจ M3 ข้อ 7"""
+    def test_announce_more_while_pending(self):
+        """mockup: ระหว่างรอตรวจรับ แจ้งเพิ่มชิ้นอื่นได้ · ชิ้นที่แจ้งแล้วเลือกซ้ำไม่ได้ · ใบแจ้งคืนใบเดียวต่อคำขอ"""
         self.client.post(self.url, {f"pick_{self.hdmi_bi.pk}": "1", f"qty_{self.hdmi_bi.pk}": "1",
-                                    f"cond_{self.hdmi_bi.pk}": "NORMAL", f"photo_{self.hdmi_bi.pk}": png()})
+                                    f"cond_{self.hdmi_bi.pk}": "NORMAL"})
         r = self.client.get(self.url)
-        self.assertContains(r, "รอเจ้าหน้าที่ตรวจรับอยู่แล้ว")
+        card = next(c for c in r.context["cards"] if c["req"].pk == self.req.pk)
+        self.assertEqual({x["bi"].pk for x in card["sel"]}, {self.proj_bi.pk})
+        self.assertEqual({x["bi"].pk for x in card["pend"]}, {self.hdmi_bi.pk})
+        self.client.post(self.url, {f"pick_{self.proj_bi.pk}": "1", f"cond_{self.proj_bi.pk}": "NORMAL"})
+        self.assertEqual(ReturnRequest.objects.count(), 1)
+        self.assertEqual(ReturnRequest.objects.get().items.count(), 2)
+        self.client.post(self.url, {f"pick_{self.hdmi_bi.pk}": "1", f"cond_{self.hdmi_bi.pk}": "NORMAL"})
+        self.assertEqual(ReturnRequest.objects.get().items.count(), 2)
+
+    def test_after_inspection_announce_the_rest(self):
+        self.client.post(self.url, {f"pick_{self.hdmi_bi.pk}": "1", f"qty_{self.hdmi_bi.pk}": "1",
+                                    f"cond_{self.hdmi_bi.pk}": "NORMAL"})
         inspect(ReturnRequest.objects.get())
-        r = self.client.get(self.url)
-        left = dict((bi.pk, q) for bi, q in r.context["lines"])
+        card = next(c for c in self.client.get(self.url).context["cards"] if c["req"].pk == self.req.pk)
+        left = {x["bi"].pk: x["left"] for x in card["sel"]}
         self.assertEqual(left[self.hdmi_bi.pk], 2)
 
-    def test_cancel_notification(self):
-        """UC-08 Alternative: ยกเลิกแจ้งคืน → กลับเป็นกำลังยืม"""
+    def test_cancel_notification_per_item(self):
+        """UC-08 Alternative (mockup): ยกเลิกแจ้งคืนรายชิ้น · ไม่เหลือชิ้นที่แจ้ง → กลับเป็นกำลังยืม"""
         self.client.post(self.url, {f"pick_{self.proj_bi.pk}": "1", f"cond_{self.proj_bi.pk}": "NORMAL",
-                                    f"qty_{self.proj_bi.pk}": "1", f"photo_{self.proj_bi.pk}": png()})
+                                    f"pick_{self.hdmi_bi.pk}": "1", f"qty_{self.hdmi_bi.pk}": "1",
+                                    f"cond_{self.hdmi_bi.pk}": "NORMAL"})
         rr = ReturnRequest.objects.get()
-        self.assertContains(self.client.get(reverse("borrow:request_list")), "ยกเลิกการแจ้งคืน")
-        self.client.post(reverse("borrow:return_cancel", args=[rr.pk]))
+        self.assertContains(self.client.get(self.url), "ยกเลิกการแจ้ง")
+        self.client.post(reverse("borrow:return_item_cancel", args=[rr.items.get(borrow_item=self.proj_bi).pk]))
+        self.req.refresh_from_db()
+        self.assertEqual(self.req.status, "RETURN_PENDING")  # ยังเหลือ HDMI ที่แจ้งไว้
+        self.assertEqual(Equipment.objects.get(pk=self.proj.pk).status, Equipment.Status.BORROWED)
+        self.client.post(reverse("borrow:return_item_cancel", args=[rr.items.get().pk]))
         self.req.refresh_from_db()
         self.assertEqual(self.req.status, "BORROWING")
         self.assertFalse(ReturnRequest.objects.exists())
-        self.assertEqual(Equipment.objects.get(pk=self.proj.pk).status, Equipment.Status.BORROWED)
 
     def test_not_borrowing_yet(self):
         services.cart_add(self.student, self.reload(self.paper)[0], 1)
         pending = services.submit_request(self.student)
-        r = self.client.get(reverse("borrow:return_notify", args=[pending.pk]), follow=True)
+        r = self.client.post(reverse("borrow:return_notify", args=[pending.pk]), {})
         self.assertContains(r, "แจ้งคืนไม่ได้")
 
 

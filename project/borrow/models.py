@@ -27,7 +27,7 @@ def _check_returnable(item, label):
 
 
 class Cart(models.Model):
-    """ERD: CART — นักศึกษา 1 คน มีตะกร้า 1 ใบ"""
+    """ERD: CART — ผู้ยืม 1 คน มีตะกร้า 1 ใบ"""
 
     student = models.OneToOneField(
         Student, on_delete=models.CASCADE, db_column="user_id", related_name="cart", verbose_name="เจ้าของตะกร้า",
@@ -287,7 +287,7 @@ class Queue(models.Model):
 
 
 class DamageReport(models.Model):
-    """ERD: DAMAGE_REPORT — นักศึกษาแจ้งอุปกรณ์ชำรุด (UC-38)"""
+    """ERD: DAMAGE_REPORT — ผู้ยืมแจ้งอุปกรณ์ชำรุด (UC-38)"""
 
     class Status(models.TextChoices):
         PENDING = "PENDING", "รอดำเนินการ"

@@ -86,7 +86,7 @@ def holding_queues(item, now=None):
 
 
 def available_qty(item, student=None):
-    """จำนวนที่ยืม/เบิกได้ตอนนี้ของนักศึกษาคนนี้ · ใช้ตรวจ "ตัดหน้า" ทุกครั้ง (Anti-Snipe)
+    """จำนวนที่ยืม/เบิกได้ตอนนี้ของผู้ยืมคนนี้ · ใช้ตรวจ "ตัดหน้า" ทุกครั้ง (Anti-Snipe)
     หักของที่กันไว้ให้ผู้ถึงคิวคนอื่น (คิวละ 1 ชิ้น)"""
     raw = raw_available_qty(item)
     if raw == 0 or not item.is_returnable:
@@ -368,23 +368,24 @@ def notify_return(student, borrow_request, selections):
     selections = [(borrow_item_id, qty, condition, description, item_photo)]
     รูปรายชิ้น (RETURN_ITEM.photo) ไม่บังคับ · ไม่มีรูปรวมทั้งรอบ (ตาม ERD และ mockup)
     ชำรุดต้องระบุอาการ (บังคับ) · สูญหายระบุสาเหตุได้ (ไม่บังคับ) · ปกติไม่มีหมายเหตุ (UC-08)
-    ตัดสินใจ M3 ข้อ 7: แจ้งรอบใหม่ได้เมื่อรอบก่อนตรวจรับแล้วเท่านั้น · อาการ/สาเหตุรายชิ้นเก็บที่ RETURN_ITEM.note
+    ระหว่างรอตรวจรับ ผู้ยืมแจ้งเพิ่มชิ้นอื่นได้ (mockup) · ชิ้นใหม่ถูกเพิ่มเข้าใบแจ้งคืนที่รออยู่ (ใบเดียวต่อคำขอ)
+    อาการ/สาเหตุรายชิ้นเก็บที่ RETURN_ITEM.note
     """
     req = BorrowRequest.objects.select_for_update().get(pk=borrow_request.pk)
     if req.student_id != student.pk:
         raise ValidationError("ไม่พบคำขอนี้")
-    if req.status != BorrowRequest.Status.BORROWING:
+    if req.status not in (BorrowRequest.Status.BORROWING, BorrowRequest.Status.RETURN_PENDING):
         raise ValidationError(f"แจ้งคืนไม่ได้ เพราะคำขอนี้อยู่ในสถานะ \"{req.get_status_display()}\"")
-    if pending_return(req):
-        raise ValidationError("มีการแจ้งคืนที่รอเจ้าหน้าที่ตรวจรับอยู่แล้ว")
     if not selections:
         raise ValidationError({"selection": "กรุณาเลือกสิ่งของที่จะคืนอย่างน้อย 1 รายการ"})
 
     outstanding = {bi.pk: (bi, qty) for bi, qty in returnable_lines(req)}
-    rr = ReturnRequest.objects.create(borrow_request=req, status=ReturnRequest.Status.RETURN_PENDING)
+    rr = pending_return(req) or ReturnRequest.objects.create(
+        borrow_request=req, status=ReturnRequest.Status.RETURN_PENDING)
+    already = set(rr.items.values_list("borrow_item_id", flat=True))
     for bi_id, qty, condition, desc, *rest in selections:
         item_photo = rest[0] if rest else None
-        if bi_id not in outstanding:
+        if bi_id not in outstanding or bi_id in already:
             raise ValidationError("มีรายการที่เลือกคืนไม่ได้")
         bi, left = outstanding[bi_id]
         qty = int(qty)
@@ -407,21 +408,22 @@ def notify_return(student, borrow_request, selections):
 
 
 @transaction.atomic
-def cancel_return(student, return_request):
-    """UC-08 Alternative: ยกเลิกการแจ้งคืน (ยังไม่ตรวจรับ) → กลับเป็นกำลังยืม"""
-    rr = ReturnRequest.objects.select_for_update().select_related("borrow_request").get(pk=return_request.pk)
-    req = rr.borrow_request
+def cancel_return_item(student, return_item):
+    """UC-08 Alternative (mockup): ยกเลิกการแจ้งคืนรายชิ้น · ไม่เหลือชิ้นที่แจ้งแล้ว → คำขอกลับเป็นกำลังยืม"""
+    ri = ReturnItem.objects.select_related("return_request__borrow_request", "borrow_item__item").get(pk=return_item.pk)
+    rr, req = ri.return_request, ri.return_request.borrow_request
     if req.student_id != student.pk:
         raise ValidationError("ไม่พบการแจ้งคืนนี้")
     if rr.status != ReturnRequest.Status.RETURN_PENDING or rr.inspected_by_id:
         raise ValidationError("ยกเลิกไม่ได้ เพราะเจ้าหน้าที่ตรวจรับแล้ว")
-    for ri in rr.items.select_related("borrow_item__item"):
-        if ri.borrow_item.item.is_equipment:
-            Equipment.objects.filter(pk=ri.borrow_item.item_id, status=Equipment.Status.RETURN_PENDING) \
-                .update(status=Equipment.Status.BORROWED)
-    rr.delete()
-    req.status = BorrowRequest.Status.BORROWING
-    req.save(update_fields=["status"])
+    if ri.borrow_item.item.is_equipment:
+        Equipment.objects.filter(pk=ri.borrow_item.item_id, status=Equipment.Status.RETURN_PENDING) \
+            .update(status=Equipment.Status.BORROWED)
+    ri.delete()
+    if not rr.items.exists():
+        rr.delete()
+        req.status = BorrowRequest.Status.BORROWING
+        req.save(update_fields=["status"])
 
 
 # ---- UC-10 คิว ---------------------------------------------------------------
@@ -463,7 +465,7 @@ def estimate_available(queue, position=None):
 
 @transaction.atomic
 def own_item_ids(student):
-    """สิ่งของที่นักศึกษาคนนี้ "ถืออยู่แล้ว" = อยู่ในคำขอรออนุมัติ หรือยืมอยู่และยังคืนไม่ครบ · ห้ามจองคิวซ้อนตัวเอง"""
+    """สิ่งของที่ผู้ยืมคนนี้ "ถืออยู่แล้ว" = อยู่ในคำขอรออนุมัติ หรือยืมอยู่และยังคืนไม่ครบ · ห้ามจองคิวซ้อนตัวเอง"""
     rows = BorrowItem.objects.filter(
         borrow_request__student=student,
         borrow_request__status__in=(BorrowRequest.Status.PENDING,) + ACTIVE_LOAN,

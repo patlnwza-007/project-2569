@@ -12,7 +12,7 @@ from django.urls import NoReverseMatch, reverse
 
 from .roles import ADMIN, STAFF, STUDENT
 
-ROLE_LABEL = {STUDENT: "นักศึกษา", STAFF: "เจ้าหน้าที่", ADMIN: "ผู้ดูแลระบบ"}
+ROLE_LABEL = {STUDENT: "ผู้ยืม", STAFF: "เจ้าหน้าที่", ADMIN: "ผู้ดูแลระบบ"}
 
 
 # ---- ตัวเลขแจ้งเตือน (badge) ตามสูตรใน 00_shell_navigation.md -------------------

@@ -1,152 +1,180 @@
 {% extends "base.html" %}
 {% load borrow_tags humanize %}
-{# UC-09 หน้าหลักนักศึกษา + UC-07 ยกเลิก + แจ้งย้ายที่ตั้ง · mockup page-request-list.html #}
+{# UC-09 หน้าหลักผู้ยืม + UC-07 ยกเลิก + แจ้งย้ายที่ตั้ง · mockup page-request-list.html #}
 
-{% block title %}คำขอยืมของฉัน · YuemDee{% endblock %}
+{% block title %}หน้าหลัก · YuemDee{% endblock %}
 
 {% block content %}
-<div class="max-w-4xl mx-auto">
-    <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+<div class="max-w-5xl mx-auto" x-data="{ loc: null }">
+
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
         <div>
-            <h1 class="text-2xl font-bold text-gray-900">🏠 คำขอยืมของฉัน</h1>
-            <p class="text-sm text-gray-500 mt-0.5">ติดตามสถานะคำขอที่กำลังดำเนินการ และที่จบภายใน 7 วันล่าสุด</p>
+            <h1 class="text-2xl font-bold text-gray-900">สวัสดี, <span class="text-blue-600">{{ student.user.name }}</span></h1>
+            <p class="text-sm text-gray-500 mt-0.5">ติดตามคำขอยืม-คืนทั้งหมดของคุณได้ที่นี่</p>
         </div>
-        <div class="flex gap-2">
-            {% if history_ready %}<a href="{% url 'borrow:history' %}" class="bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 text-sm font-semibold rounded-xl px-4 py-2">📜 ประวัติการยืมทั้งหมด</a>{% endif %}
-            <a href="{% url 'catalog:item_list' %}" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl px-4 py-2">+ ยืมสิ่งของ</a>
-        </div>
+        <a href="{% url 'catalog:item_list' %}" class="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white text-sm font-semibold rounded-xl px-5 py-2.5 shadow-sm shadow-blue-200 transition-all"><span>+</span> ยืมสิ่งของใหม่</a>
     </div>
 
-    {% if queues %}
-    <div id="p_request_queue_summary" class="mb-4 bg-amber-50 border border-amber-200 rounded-2xl p-3.5 text-sm flex flex-wrap items-center justify-between gap-2">
-        <div>
-            <p class="font-semibold text-amber-900">⏳ คุณมีคิวที่จองไว้ {{ queues|length }} รายการ</p>
-            <p class="text-xs text-amber-800 mt-0.5">{% for q in queues %}{{ q.item }}{% if q.status == 'NOTIFIED' %} <b>(ถึงคิวแล้ว! ยืนยันภายใน 1 วัน)</b>{% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}</p>
+    {% if debt.rounds %}
+    <div id="p_request_debt" data-unpaid class="mb-5 bg-red-50 border border-red-300 rounded-2xl p-4 text-xs text-red-900">
+        <p class="font-bold text-sm mb-2">ยอดค้างชำระ {{ debt.total|floatformat:0|intcomma }} บาท · ชำระกับเจ้าหน้าที่</p>
+        {% for rr in debt.rounds %}
+        <div class="bg-white border border-red-100 rounded-xl p-3 mt-2 text-gray-800">
+            <p class="font-semibold mb-1">คำขอ #{{ rr.borrow_request_id }} · ตรวจรับ {{ rr.returned_at|date:"Y-m-d H:i" }}</p>
+            {% for ri in rr.items.all %}{% if ri.fine > 0 %}
+            <div class="flex justify-between gap-3 py-0.5{% if rr.custom_fine is not None %} text-gray-400{% endif %}"><span>ค่าปรับล่าช้า · {% if rr.custom_fine is not None %}<s>{{ ri.borrow_item.item.name }}</s>{% else %}{{ ri.borrow_item.item.name }}{% endif %}</span><span class="font-mono">{{ ri.fine|floatformat:0|intcomma }} บาท</span></div>
+            {% endif %}{% endfor %}
+            {% if rr.custom_fine is not None %}<div class="flex justify-between gap-3 py-0.5"><span>ค่าปรับที่เรียกเก็บจริง</span><span class="font-mono">{{ rr.custom_fine|floatformat:0|intcomma }} บาท</span></div>{% endif %}
+            {% for ri in rr.items.all %}{% if ri.lost_compensation > 0 %}
+            <div class="flex justify-between gap-3 py-0.5"><span>ค่าชดใช้สูญหาย · {{ ri.borrow_item.item.name }} × {{ ri.qty_returned }}</span><span class="font-mono">{{ ri.lost_compensation|floatformat:0|intcomma }} บาท</span></div>
+            {% endif %}{% endfor %}
+            {% if rr.fine_reason %}<p class="text-xs text-amber-700 py-0.5">เหตุผลการปรับยอด: {{ rr.fine_reason }}</p>{% endif %}
         </div>
-        {% if queue_list_ready %}<a href="{% url 'borrow:queue_list' %}" class="text-xs font-bold text-amber-900 underline">ดูคิวของฉัน →</a>{% endif %}
+        {% endfor %}
     </div>
     {% endif %}
 
-    <!-- UC-09: การ์ดสรุป (นับเป็นจำนวนคำขอ) -->
+    {% if alerts %}
+    <div id="p_request_alert" class="border rounded-2xl p-4 mb-5 {% if has_overdue %}bg-red-50 border-red-300 text-red-800{% else %}bg-amber-50 border-amber-300 text-amber-800{% endif %}">
+        <div class="font-bold text-sm mb-2">{% if has_overdue %}มีรายการเร่งด่วน{% else %}แจ้งเตือน{% endif %}</div>
+        <ul class="list-disc list-inside space-y-1 text-xs">
+            {% for a in alerts %}
+            <li>{% if a.kind == 'queue' %}สิ่งของ <strong>{{ a.html }}</strong> — <a href="{% url 'borrow:queue_list' %}" class="underline font-bold text-emerald-900">ไปที่คิวของฉัน →</a>
+                {% elif a.kind == 'overdue' %}คำขอ <strong>#{{ a.req }}</strong> {{ a.name }} เกินกำหนดคืน {{ a.days }} วันแล้ว — กรุณานำส่งของคืนโดยด่วน
+                {% else %}คำขอ <strong>#{{ a.req }}</strong> {{ a.name }} ใกล้ถึงกำหนดคืน — อีก {{ a.days }} วัน ({{ a.due|date:"Y-m-d" }}){% endif %}</li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+
     <div id="p_request_summary" class="grid grid-cols-3 gap-3 mb-6">
         <div class="bg-indigo-50 border border-indigo-200 rounded-2xl p-3.5" data-summary="borrowing">
-            <div class="flex items-center justify-between mb-1">
-                <span class="text-xl">🔄</span>
-                <span class="text-2xl font-extrabold text-indigo-700 font-mono leading-none">{{ summary.borrowing }}</span>
-            </div>
             <p class="text-xs font-semibold text-gray-600 leading-tight">กำลังยืม</p>
+            <p class="text-2xl font-extrabold text-indigo-700 font-mono leading-none mt-1.5">{{ summary.borrowing }}</p>
         </div>
         <div class="bg-red-50 border border-red-200 rounded-2xl p-3.5" data-summary="overdue">
-            <div class="flex items-center justify-between mb-1">
-                <span class="text-xl">🚨</span>
-                <span class="text-2xl font-extrabold text-red-700 font-mono leading-none">{{ summary.overdue }}</span>
-            </div>
             <p class="text-xs font-semibold text-gray-600 leading-tight">เกินกำหนดคืน</p>
+            <p class="text-2xl font-extrabold text-red-700 font-mono leading-none mt-1.5">{{ summary.overdue }}</p>
         </div>
         <a href="{% url 'borrow:queue_list' %}" class="block bg-purple-50 border border-purple-200 rounded-2xl p-3.5 hover:shadow-md transition-all" data-summary="queues">
-            <div class="flex items-center justify-between mb-1">
-                <span class="text-xl">⏳</span>
-                <span class="text-2xl font-extrabold text-purple-700 font-mono leading-none">{{ summary.queues }}</span>
-            </div>
             <p class="text-xs font-semibold text-gray-600 leading-tight">คิวที่จอง</p>
+            <p class="text-2xl font-extrabold text-purple-700 font-mono leading-none mt-1.5">{{ summary.queues }}</p>
         </a>
     </div>
 
-    <div class="space-y-4">
-        {% for card in cards %}
-        {% with r=card.req %}
-        <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden" data-request="{{ r.pk }}">
-            <div class="px-5 py-3 border-b border-gray-100 flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-2 flex-wrap">
-                    <span class="font-bold text-gray-900">คำขอ #{{ r.pk }}</span>
-                    {% request_badge r.status %}
-                    {% if card.single_type %}<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">{{ card.single_type }}</span>{% endif %}
-                    {% if r.is_special %}<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">⚡ ยืมกรณีพิเศษ{% if r.custom_due_date %} ถึง {{ r.custom_due_date|date:"j M Y" }}{% endif %}</span>{% endif %}
+    {% if cards %}
+    <div class="mb-6">
+        <h2 class="text-sm font-bold text-gray-700 mb-3 flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-blue-500 animate-pulse inline-block"></span>รายการที่ต้องดำเนินการ</h2>
+        <div class="space-y-3">
+        {% for c in cards %}{% with r=c.req %}
+        <div class="bg-white rounded-3xl border shadow-sm hover:shadow-md transition-all p-5 {% if r.status == 'PENDING' %}border-amber-300 ring-2 ring-amber-100{% elif r.status == 'RETURN_PENDING' %}border-amber-400 ring-2 ring-amber-100{% elif c.overdue %}border-red-400 ring-2 ring-red-100{% elif c.near %}border-amber-400 ring-2 ring-amber-100{% elif c.partial %}border-amber-300{% else %}border-gray-200{% endif %}" data-request="{{ r.pk }}">
+            <div class="flex items-start justify-between gap-4 mb-3">
+                <div class="flex-1 min-w-0">
+                    <div class="flex flex-wrap items-center gap-2 mb-1">
+                        {% request_badge r.status %}
+                        <span class="text-xs text-gray-400 font-mono font-bold">คำขอ #{{ r.pk }}</span>
+                    </div>
+                    <p class="text-xs text-gray-500">ส่งคำขอ: <strong class="text-gray-700">{{ r.created_at|date:"Y-m-d H:i" }}</strong>{% if r.is_special %} <span class="bg-amber-100 text-amber-800 text-[10px] px-2 py-0.5 rounded-full font-semibold ml-1">ยืมระยะยาวพิเศษ</span>{% endif %}</p>
                 </div>
-                <span class="text-xs text-gray-400">ส่งเมื่อ {{ r.created_at|date:"j M Y H:i" }}</span>
+                <div class="shrink-0 flex flex-wrap justify-end gap-2">
+                    {% if r.status == 'PENDING' %}
+                    <form method="post" action="{% url 'borrow:request_cancel' r.pk %}" onsubmit="return confirm('ยืนยันยกเลิกคำขอยืมนี้หรือไม่?')">{% csrf_token %}
+                        <button type="submit" class="text-xs bg-white border border-gray-300 hover:bg-red-50 hover:text-red-600 text-gray-700 rounded-xl px-3.5 py-2 font-semibold transition-colors cursor-pointer">ยกเลิกคำขอ</button>
+                    </form>
+                    {% elif r.status == 'RETURN_PENDING' %}
+                    <a href="{% url 'borrow:return_notify' r.pk %}" class="text-xs bg-amber-500 hover:bg-amber-600 active:scale-[0.98] text-white font-bold rounded-xl px-4 py-2 shadow-xs transition-all">ดู/แก้ไขรายการส่งคืน</a>
+                    {% elif r.status == 'BORROWING' %}
+                    <a href="{% url 'borrow:return_notify' r.pk %}" class="text-xs bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white font-bold rounded-xl px-4 py-2 shadow-xs hover:shadow transition-all">ส่งคืน</a>
+                    {% endif %}
+                </div>
             </div>
 
-            {% if r.status == 'RETURN_PENDING' %}
-            <div class="px-5 py-2.5 bg-purple-50 border-b border-purple-100 text-sm text-purple-900">↩️ แจ้งคืนแล้ว กรุณานำสิ่งของไปแสดงที่เคาน์เตอร์เพื่อให้เจ้าหน้าที่ตรวจรับคืน</div>
-            {% elif r.status == 'PENDING' %}
-            <div class="px-5 py-2.5 bg-amber-50 border-b border-amber-100 text-sm text-amber-900">📍 กรุณานำสิ่งของที่หยิบไว้ไปแสดงที่เคาน์เตอร์ เจ้าหน้าที่จะตรวจและปล่อยของให้</div>
-            {% elif r.status == 'REJECTED' and r.reject_reason %}
-            <div class="px-5 py-2.5 bg-red-50 border-b border-red-100 text-sm text-red-800"><b>เหตุผลที่ไม่อนุมัติ:</b> {{ r.reject_reason }}</div>
-            {% endif %}
-
-            <div class="divide-y divide-gray-100">
-                {% for row in card.rows %}
-                {% with bi=row.bi item=row.bi.item %}
-                <div class="px-5 py-3 text-sm" x-data="{ move: false }">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <div class="min-w-0">
-                            <span class="font-semibold text-gray-900">{{ item.name }}</span>
-                            {% if item.is_equipment %}<span class="ml-1 font-mono text-[11px] font-bold text-blue-900 bg-blue-100 px-1.5 py-0.5 rounded">🏷️ {{ item.equipment.asset_tag }}</span>{% endif %}
-                            <span class="text-gray-500"> · {{ bi.qty }} {{ item.unit }}</span>
-                            {% if item.is_returnable and bi.qty_returned %}<span class="text-xs text-emerald-700"> · คืนแล้ว {{ bi.qty_returned }}</span>{% endif %}
+            <div class="space-y-1.5 mb-2">
+                {% for x in c.rows %}{% with bi=x.bi item=x.item %}
+                <div class="p-3 rounded-xl bg-gray-50/90 border border-gray-100 hover:bg-gray-100/90 transition-colors space-y-2">
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            {% if item.image %}<img src="{{ item.image.url }}" alt="" class="w-9 h-9 rounded-lg object-cover border border-gray-200 bg-white shrink-0">{% else %}<span class="inline-flex items-center justify-center bg-gray-100 text-gray-500 rounded-lg border border-gray-200 text-sm shrink-0 w-9 h-9"></span>{% endif %}
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    <span class="font-bold text-xs text-gray-900 truncate">{{ item.name }}</span>
+                                    {% if item.is_equipment %}<span class="bg-blue-50 text-blue-800 font-mono text-[10px] px-1.5 rounded border border-blue-200 font-bold">{{ item.equipment.asset_tag }}</span>{% endif %}
+                                    {% if item.is_returnable and not item.is_equipment %}<span class="bg-sky-50 text-sky-800 border border-sky-200 text-[10px] px-1.5 rounded font-bold">วัสดุคงทน (ยืม-คืน)</span>{% elif item.is_material %}<span class="bg-teal-50 text-teal-800 border border-teal-200 text-[10px] px-1.5 rounded font-medium">สิ้นเปลือง</span>{% endif %}
+                                </div>
+                                <p class="text-[11px] text-gray-500 mt-0.5 font-mono">จำนวน: <strong class="text-gray-700">{{ bi.qty }}</strong> {{ item.unit|default:"ชิ้น" }}
+                                    {% if bi.due_date and not x.returned and x.kind != 'due' and x.kind != 'wait_check' %} · <span class="{% if x.days_left < 0 %}text-red-600 font-bold{% else %}text-blue-700{% endif %}">คืนภายใน {{ bi.due_date|date:"Y-m-d" }}{% if x.days_left < 0 %} (เกิน {{ x.days_left|stringformat:"d"|slice:"1:" }} วัน){% endif %}</span>{% endif %}
+                                </p>
+                            </div>
                         </div>
-                        <div class="text-xs text-right">
-                            {% if bi.due_date %}
-                                <span class="{% if row.days_left < 0 %}text-red-600 font-bold{% elif row.days_left <= 2 %}text-amber-700 font-semibold{% else %}text-gray-600{% endif %}">
-                                    กำหนดคืน {{ bi.due_date|date:"j M Y" }}
-                                    {% if row.outstanding %}({% if row.days_left < 0 %}เกิน {{ row.days_left|stringformat:"d"|slice:"1:" }} วัน{% elif row.days_left == 0 %}วันนี้{% else %}อีก {{ row.days_left }} วัน{% endif %}){% endif %}
-                                </span>
-                            {% elif item.is_material %}<span class="text-gray-400">เบิกใช้ ไม่ต้องคืน</span>
-                            {% elif r.status == 'PENDING' %}<span class="text-gray-400">กำหนดคืนนับจากวันปล่อยของ</span>{% endif %}
+                        <div class="shrink-0 flex items-center gap-2">
+                            {% if x.kind == 'lost' %}<span class="bg-red-100 text-red-800 border border-red-200 text-[10px] font-bold px-2 py-0.5 rounded-full">สูญหาย ({{ x.done.lost_compensation|floatformat:0|intcomma }} บ.)</span>
+                            {% elif x.kind == 'damaged' %}<span class="bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-bold px-2 py-0.5 rounded-full">คืนแล้ว (ชำรุด)</span>
+                            {% elif x.kind == 'returned' %}<span class="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-full">คืนแล้ว</span>
+                            {% elif x.kind == 'ann_lost' %}<span class="bg-red-100 text-red-800 border border-red-300 text-[10px] font-bold px-2 py-0.5 rounded-full">แจ้งสูญหาย (รอตรวจ)</span>
+                            {% elif x.kind == 'ann_damaged' %}<span class="bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-bold px-2 py-0.5 rounded-full">แจ้งคืนชำรุด (รอตรวจ)</span>
+                            {% elif x.kind == 'ann_normal' %}<span class="bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-bold px-2 py-0.5 rounded-full">รอตรวจรับคืน</span>
+                            {% elif x.kind == 'due' %}<span class="border text-[10px] font-bold px-2 py-0.5 rounded-full {% if x.days_left < 0 %}bg-red-50 text-red-700 border-red-200{% else %}bg-indigo-50 text-indigo-700 border-indigo-200{% endif %}">กำหนดคืน {{ bi.due_date|date:"Y-m-d" }}{% if x.days_left < 0 %} (เกิน {{ x.days_left|stringformat:"d"|slice:"1:" }} วัน){% endif %}</span>
+                            {% elif x.kind == 'wait_check' %}<span class="bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-bold px-2 py-0.5 rounded-full">รอตรวจของ</span>
+                            {% elif item.is_material %}<span class="bg-gray-100 text-gray-700 text-[10px] font-bold px-2 py-0.5 rounded-full">เบิกแล้ว</span>{% endif %}
                         </div>
                     </div>
-                    {% if bi.current_location %}<p class="text-xs text-gray-500 mt-1">📍 ที่ตั้งปัจจุบัน: {{ bi.current_location }}{% if bi.moved_at %} <span class="text-gray-400">({{ bi.moved_at|date:"j M H:i" }})</span>{% endif %}</p>{% endif %}
-                    {% if row.can_relocate %}
-                    <button type="button" @click="move = !move" class="mt-1 text-xs text-blue-600 hover:underline">📍 แจ้งย้ายที่ตั้ง</button>
-                    <form x-cloak x-show="move" method="post" action="{% url 'borrow:relocate' bi.pk %}" class="mt-2 flex gap-2">
-                        {% csrf_token %}
-                        <input name="location" required maxlength="200" placeholder="เช่น ตึก EN6 ห้อง 204 / หอพัก..." class="flex-1 border border-gray-300 rounded-lg px-3 py-1.5 text-xs">
-                        <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg px-3">บันทึก</button>
-                    </form>
+                    {% if x.show_location %}
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-gray-200/70 text-xs">
+                        <div class="flex items-center gap-1.5 text-gray-600 min-w-0 flex-wrap">
+                            <span class="font-medium text-gray-500 shrink-0">ที่ตั้ง/ที่อยู่ปัจจุบัน:</span>
+                            <strong class="{% if bi.current_location %}text-blue-800{% else %}text-gray-400 italic{% endif %}">{{ bi.current_location|default:"ยังไม่ได้ระบุที่ตั้งปัจจุบัน" }}</strong>
+                            {% if bi.moved_at %}<span class="text-[10px] text-gray-400 font-mono shrink-0"> · อัปเดตเมื่อ {{ bi.moved_at|date:"Y-m-d H:i" }}</span>{% endif %}
+                        </div>
+                        {% if x.can_relocate %}
+                        <button type="button" @click="loc = { action: '{% url 'borrow:relocate' bi.pk %}', name: '{{ item.name|escapejs }}{% if item.is_equipment %} [{{ item.equipment.asset_tag|escapejs }}]{% endif %}', value: '{{ bi.current_location|escapejs }}' }" class="self-start sm:self-auto shrink-0 inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs px-3 py-1.5 rounded-lg shadow-xs transition-colors cursor-pointer">แจ้งย้ายที่ตั้ง / ที่อยู่</button>
+                        {% endif %}
+                    </div>
                     {% endif %}
                 </div>
-                {% endwith %}
+                {% endwith %}{% endfor %}
+            </div>
+
+            {% if c.partial %}<div class="mt-2.5 p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 font-bold">ทยอยคืนแล้ว {{ c.returned_n }}/{{ c.total_n }} รายการ — ยังเหลือสิ่งของที่ยังไม่ส่งคืนอีก {{ c.left_n }} รายการ</div>{% endif %}
+            {% if c.fine > 0 and r.status == 'BORROWING' or c.fine > 0 and r.status == 'RETURN_PENDING' %}<p class="text-xs font-bold text-red-600 mt-1.5 bg-red-50 p-2 rounded-xl border border-red-100">ค่าปรับโดยประมาณ: {{ c.fine|floatformat:0|intcomma }} บาท</p>{% endif %}
+
+            <div class="flex items-center gap-1 mt-2 flex-wrap">
+                {% for st in c.steps %}
+                <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full {% if st.state == 'done' %}bg-emerald-500 text-white{% elif st.state == 'now' %}{% if st.key == 'RETURN_PENDING' %}bg-amber-500 text-white ring-2 ring-amber-200{% else %}bg-blue-600 text-white ring-2 ring-blue-200{% endif %}{% else %}bg-gray-100 text-gray-400{% endif %}">{{ st.label }}</span>{% if not forloop.last %}<span class="text-gray-300 text-xs">›</span>{% endif %}
                 {% endfor %}
             </div>
-
-            {% if card.fine or card.lost %}
-            <div class="px-5 py-2.5 bg-red-50 border-t border-red-100 text-sm text-red-800">
-                {% if card.fine %}💸 ค่าปรับเกินกำหนด ฿{{ card.fine|floatformat:2|intcomma }}{% endif %}
-                {% if card.lost %} · ค่าชดใช้ของหาย ฿{{ card.lost|floatformat:2|intcomma }}{% endif %}
-                {% if card.unpaid %} · <b data-unpaid>ค้างชำระ</b> กรุณาชำระที่คลัง{% else %} · ✅ ชำระแล้ว{% endif %}
-            </div>
-            {% endif %}
-
-            {% if r.status == 'PENDING' or card.can_return or card.pending_return %}
-            <div class="px-5 py-3 bg-gray-50 border-t border-gray-100 flex flex-wrap justify-end gap-2">
-                {% if r.status == 'PENDING' %}
-                <form method="post" action="{% url 'borrow:request_cancel' r.pk %}" onsubmit="return confirm('ยกเลิกคำขอ #{{ r.pk }}?')">{% csrf_token %}
-                    <button type="submit" class="bg-white border border-red-300 text-red-600 hover:bg-red-50 text-xs font-semibold rounded-xl px-4 py-2">ยกเลิกคำขอ</button>
-                </form>
-                {% endif %}
-                {% if card.pending_return and not card.pending_return.inspected_by_id %}
-                <form method="post" action="{% url 'borrow:return_cancel' card.pending_return.pk %}" onsubmit="return confirm('ยกเลิกการแจ้งคืน? สถานะจะกลับเป็นกำลังยืม')">{% csrf_token %}
-                    <button type="submit" class="bg-white border border-gray-300 text-gray-700 hover:bg-gray-100 text-xs font-semibold rounded-xl px-4 py-2">ยกเลิกการแจ้งคืน</button>
-                </form>
-                {% endif %}
-                {% if card.can_return %}
-                    {% if return_ready %}
-                    <a href="{% url 'borrow:return_notify' r.pk %}" class="bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold rounded-xl px-4 py-2">↩️ แจ้งคืนสิ่งของ</a>
-                    {% else %}
-                    <button disabled class="bg-purple-300 text-white text-xs font-semibold rounded-xl px-4 py-2 cursor-not-allowed">↩️ แจ้งคืน · เปิดใช้เร็ว ๆ นี้</button>
-                    {% endif %}
-                {% endif %}
-            </div>
-            {% endif %}
         </div>
-        {% endwith %}
-        {% empty %}
-        <div id="p_request_list_empty" class="bg-white rounded-2xl border border-dashed border-gray-300 p-10 text-center">
-            <div class="text-4xl mb-2">📭</div>
-            <p class="text-gray-600 font-semibold">{% if has_any %}ไม่มีคำขอที่กำลังดำเนินการ{% else %}ยังไม่มีรายการยืม{% endif %}</p>
-            <a href="{% url 'catalog:item_list' %}" class="inline-block mt-3 text-sm text-blue-600 hover:underline">เลือกสิ่งของที่ต้องการยืม →</a>
+        {% endwith %}{% endfor %}
         </div>
-        {% endfor %}
+    </div>
+    {% else %}
+    <div id="p_request_list_empty" class="bg-white rounded-2xl border border-dashed border-gray-300 p-10 text-center">
+        <p class="text-gray-700 font-semibold text-base">ไม่มีรายการที่กำลังดำเนินการ</p>
+        <p class="text-xs text-gray-400 mt-1">กดปุ่ม '+ ยืมสิ่งของใหม่' เพื่อเริ่มยืม หรือดูรายการเก่าได้ที่เมนู 'ประวัติการยืม'</p>
+        <a href="{% url 'catalog:item_list' %}" class="inline-flex items-center gap-2 mt-5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl px-5 py-2.5 shadow-sm transition-all">+ ยืมสิ่งของใหม่</a>
+    </div>
+    {% endif %}
+
+    <!-- Modal แจ้งย้ายที่ตั้ง -->
+    <div x-cloak x-show="loc" class="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" @click.self="loc = null" @keydown.escape.window="loc = null">
+        <form method="post" :action="loc && loc.action" class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-gray-200 space-y-4">
+            {% csrf_token %}
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <h3 class="text-base font-bold text-gray-900">แจ้งย้ายที่ตั้ง / แจ้งย้ายที่อยู่ครุภัณฑ์</h3>
+                    <p class="text-xs font-semibold text-blue-600 mt-0.5" x-text="loc && loc.name"></p>
+                </div>
+                <button type="button" @click="loc = null" class="text-gray-400 hover:text-gray-700 text-sm font-bold px-2 py-1 rounded-lg hover:bg-gray-100">✕</button>
+            </div>
+            <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900">กรุณาอัปเดตที่ตั้งหรือที่อยู่ล่าสุดของครุภัณฑ์ที่ยืมไป (เช่น ตั้งไว้ที่ห้องสาขา หรือย้ายที่อยู่หนีน้ำท่วม) เพื่อให้ทราบพิกัดล่าสุดของครุภัณฑ์ตลอดเวลา</div>
+            <div>
+                <label class="text-xs font-bold text-gray-700 block mb-1.5">ระบุที่ตั้งหรือที่อยู่ใหม่ <span class="text-red-500">*</span></label>
+                <input name="location" required maxlength="200" :value="loc && loc.value" placeholder="เช่น ตึก EN6 ห้อง 204 / หอพัก..." class="w-full border border-gray-300 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" @click="loc = null" class="px-4 py-2 text-xs font-semibold text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-xl cursor-pointer">ยกเลิก</button>
+                <button type="submit" class="px-5 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-xs cursor-pointer">บันทึกพิกัดล่าสุด</button>
+            </div>
+        </form>
     </div>
 </div>
 {% endblock %}

@@ -5,15 +5,15 @@ from borrow.models import BorrowRequest
 register = template.Library()
 
 S = BorrowRequest.Status
-REQUEST_BADGE = {
-    S.PENDING: ("⏳ รอเจ้าหน้าที่ตรวจของ", "bg-amber-50 text-amber-800 border-amber-200"),
-    S.BORROWING: ("📦 กำลังยืม", "bg-blue-50 text-blue-700 border-blue-200"),
-    S.RETURN_PENDING: ("↩️ รอตรวจรับคืน", "bg-purple-50 text-purple-700 border-purple-200"),
-    S.ISSUED: ("✅ เบิกสำเร็จ", "bg-emerald-50 text-emerald-700 border-emerald-200"),
-    S.RETURNED: ("✅ คืนสำเร็จ", "bg-emerald-50 text-emerald-700 border-emerald-200"),
-    S.REJECTED: ("❌ ไม่อนุมัติ", "bg-red-50 text-red-700 border-red-200"),
-    S.CANCELLED: ("🚫 ยกเลิกแล้ว", "bg-gray-100 text-gray-600 border-gray-200"),
-    S.EXPIRED: ("⌛ หมดอายุแล้ว", "bg-gray-100 text-gray-600 border-gray-200"),
+REQUEST_BADGE = {  # ป้ายสถานะตาม mockup (STATUS_LABEL / STATUS_COLOR ใน shared.js)
+    S.PENDING: ("รอเจ้าหน้าที่ตรวจของ", "bg-amber-100 text-amber-700 border-transparent"),
+    S.BORROWING: ("กำลังยืม", "bg-yellow-100 text-yellow-700 border-transparent"),
+    S.RETURN_PENDING: ("รอเจ้าหน้าที่ตรวจรับคืน", "bg-amber-100 text-amber-700 border-transparent"),
+    S.ISSUED: ("เบิกสำเร็จ", "bg-green-100 text-green-700 border-transparent"),
+    S.RETURNED: ("คืนสำเร็จ", "bg-green-100 text-green-700 border-transparent"),
+    S.REJECTED: ("ปฏิเสธแล้ว", "bg-red-100 text-red-700 border-transparent"),
+    S.CANCELLED: ("ยกเลิกแล้ว", "bg-gray-100 text-gray-700 border-transparent"),
+    S.EXPIRED: ("หมดอายุแล้ว", "bg-gray-100 text-gray-700 border-transparent"),
 }
 
 
