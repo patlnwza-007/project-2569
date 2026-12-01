@@ -369,6 +369,37 @@ class FineTests(ReturnFixture):
         ri.refresh_from_db()
         self.assertTrue(ri.lost_paid)
 
+    def test_fines_page_tabs_and_pay_all(self):
+        """หน้าค่าปรับและค่าชดใช้: ค้างชำระ → รับชำระทั้งใบ (ค่าปรับ + ค่าชดใช้) → ชำระแล้ว"""
+        self.make_late(2)
+        self.confirm([(self.proj_bi, 1, "NORMAL"), (self.hdmi_bi, 1, "LOST", "30")])
+        rr = ReturnRequest.objects.get()
+        page = reverse("staff:fines")
+        r = self.client.get(page)
+        self.assertEqual([x["rr"].pk for x in r.context["rounds"]], [rr.pk])
+        self.assertEqual((r.context["counts"], r.context["rounds"][0]["due"]),
+                         ({"unpaid": 1, "paid": 0}, Decimal("150.00")))  # ปรับ 2×50 + 2×10 + ชดใช้ 30
+        self.assertContains(r, "รับชำระ 150.00 บาท")
+        menu = {m["key"]: m for m in r.context["nav_menu"]}
+        self.assertEqual((menu["fines"]["ready"], menu["fines"]["badge"]), (True, 1))
+
+        self.client.post(reverse("staff:edit_fine", args=[rr.pk]), {"action": "pay_all"})
+        rr.refresh_from_db()
+        self.assertTrue(rr.fine_paid)
+        self.assertFalse(ReturnItem.objects.filter(return_request=rr, lost_compensation__gt=0, lost_paid=False).exists())
+        self.assertEqual(self.client.get(page).context["rounds"], [])
+        paid = self.client.get(page + "?tab=paid")
+        self.assertEqual((len(paid.context["rounds"]), paid.context["rounds"][0]["total"]), (1, Decimal("150.00")))
+
+    def test_fines_page_skips_rounds_without_charges_and_filters(self):
+        self.confirm([(self.proj_bi, 1, "NORMAL")])
+        self.assertEqual(self.client.get(reverse("staff:fines")).context["counts"], {"unpaid": 0, "paid": 0})
+        self.assertContains(self.client.get(reverse("staff:fines") + "?q=zzz"), "ไม่มีรายการ")
+
+    def test_fines_page_staff_only(self):
+        self.client.force_login(self.s_auth)
+        self.assertEqual(self.client.get(reverse("staff:fines")).status_code, 403)
+
     def test_negative_fine_rejected(self):
         r = self.confirm([(self.proj_bi, 1, "NORMAL")], custom_fine="-5")
         self.assertContains(r, "ต้องไม่ติดลบ")

@@ -12,6 +12,7 @@ urlpatterns = [
     path('returns/', views.return_list_view, name='return_list'),                       # UC-18
     path('returns/<int:pk>/confirm/', views.return_confirm_view, name='return_confirm'),
     path('returns/fine/<int:pk>/', views.edit_fine_view, name='edit_fine'),             # UC-36
+    path('fines/', views.fines_view, name='fines'),                                      # UC-36
     path('damaged/', views.damaged_equipment_view, name='damaged_equipment'),            # UC-35
     path('damaged/action/', views.damaged_action_view, name='damaged_action'),
     path('damaged/report/<int:pk>/<str:action>/', views.damage_report_action_view, name='damage_report_action'),

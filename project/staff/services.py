@@ -228,6 +228,26 @@ def update_lost(return_item, compensation=None, paid=None):
     return_item.save(update_fields=["lost_compensation", "lost_paid"])
 
 
+def pay_round(return_request):
+    """UC-36: รับชำระทั้งใบ (ค่าปรับ + ค่าชดใช้ของหาย) ในครั้งเดียว"""
+    if return_request.total_fine > 0 and not return_request.fine_paid:
+        return_request.fine_paid = True
+        return_request.save(update_fields=["fine_paid"])
+    return_request.items.filter(lost_compensation__gt=0, lost_paid=False).update(lost_paid=True)
+
+
+def round_total(return_request):
+    """ยอดทั้งใบ = ค่าปรับที่เรียกเก็บ + ค่าชดใช้ของหายทุกรายการ"""
+    lost = sum((ri.lost_compensation for ri in return_request.items.all()), Decimal("0.00"))
+    return return_request.total_fine + lost
+
+
+def round_due(return_request):
+    """ยอดที่ยังต้องชำระของใบนี้"""
+    due = Decimal("0.00") if return_request.fine_paid else return_request.total_fine
+    return due + sum((ri.lost_compensation for ri in return_request.items.all() if not ri.lost_paid), Decimal("0.00"))
+
+
 def has_unpaid(return_request):
     if return_request.total_fine > 0 and not return_request.fine_paid:
         return True

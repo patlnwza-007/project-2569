@@ -227,6 +227,9 @@ def edit_fine_view(request, pk):
         elif action == "fine_paid":
             services.set_fine_paid(rr, request.POST.get("paid") == "1")
             messages.success(request, f"บันทึกสถานะชำระค่าปรับรอบคืน #{rr.pk} แล้ว")
+        elif action == "pay_all":
+            services.pay_round(rr)
+            messages.success(request, f"รับชำระรอบคืน #{rr.pk} ครบแล้ว")
         elif action == "lost":
             ri = get_object_or_404(ReturnItem, pk=request.POST.get("item"), return_request=rr)
             services.update_lost(ri, request.POST.get("lost_compensation"),
@@ -237,6 +240,33 @@ def edit_fine_view(request, pk):
     except ValidationError as err:
         messages.error(request, _err(err))
     return _back(request, "staff:return_list")
+
+
+@role_required(STAFF)
+def fines_view(request):
+    """UC-36 (FineManagementView) · หน้า "ค่าปรับและค่าชดใช้" ตามรอบคืน · แท็บค้างชำระ / ชำระแล้ว"""
+    tab = request.GET.get("tab", "unpaid")
+    tab = tab if tab in ("unpaid", "paid") else "unpaid"
+    q = request.GET.get("q", "").strip()
+    rrs = ReturnRequest.objects.filter(status=ReturnRequest.Status.RETURNED) \
+        .select_related("borrow_request__student__user", "inspected_by__user") \
+        .prefetch_related(Prefetch("items", queryset=ReturnItem.objects.select_related("borrow_item__item__equipment"))) \
+        .order_by("-returned_at")
+    if q:
+        rrs = rrs.filter(_search(q, "borrow_request__")).distinct()
+    rounds = []
+    for rr in rrs:
+        total = services.round_total(rr)
+        if total <= 0:
+            continue
+        rounds.append({"rr": rr, "total": total, "due": services.round_due(rr), "unpaid": services.has_unpaid(rr),
+                       "fines": [ri for ri in rr.items.all() if ri.fine > 0],
+                       "lost": [ri for ri in rr.items.all() if ri.lost_compensation > 0]})
+    groups = {"unpaid": [r for r in rounds if r["unpaid"]], "paid": [r for r in rounds if not r["unpaid"]]}
+    return render(request, "staff/fines.html", {
+        "tab": tab, "q": q, "rounds": groups[tab],
+        "counts": {k: len(v) for k, v in groups.items()},
+    })
 
 
 # =============================================================================
