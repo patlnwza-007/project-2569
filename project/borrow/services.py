@@ -591,6 +591,6 @@ def report_damage(student, kind, symptom, location="", item_name="", asset_tag="
         raise ValidationError(errors)
     return DamageReport.objects.create(
         student=student, item=item, item_name=item_name[:200],
-        origin_location=item.location if item else "", location=(location or (item.location if item else ""))[:200] or "-",
+        location=(location or (item.location if item else ""))[:200] or "-",
         symptom=symptom, photo=photo or "", status=DamageReport.Status.PENDING,
     )

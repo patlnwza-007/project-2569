@@ -196,13 +196,14 @@ class EditItemTests(Fixture):
 class StatusTests(Fixture):
     """UC-23"""
 
-    def test_single_requires_note_except_retired(self):
-        r = self.client.post(url("equipment_status_update", self.p1), {"status": "DAMAGED", "note": ""})
-        self.assertIn("note", r.context["form"].errors)
-        r = self.client.post(url("equipment_status_update", self.p1), {"status": "DAMAGED", "note": "เลนส์แตก"})
+    def test_single_change_has_no_note_field(self):
+        """ตาม mockup: ฟอร์มเปลี่ยนสถานะมีแค่สถานะ ไม่มีช่องหมายเหตุ"""
+        r = self.client.get(url("equipment_status_update", self.p1))
+        self.assertNotIn("note", r.context["form"].fields)
+        r = self.client.post(url("equipment_status_update", self.p1), {"status": "DAMAGED"})
         self.assertRedirects(r, OVERVIEW)
         self.p1.equipment.refresh_from_db()
-        self.assertEqual((self.p1.equipment.status, self.p1.equipment.note), ("DAMAGED", "เลนส์แตก"))
+        self.assertEqual(self.p1.equipment.status, "DAMAGED")
         self.client.post(url("equipment_status_update", self.p1), {"status": "RETIRED"})
         self.p1.equipment.refresh_from_db()
         self.assertEqual(self.p1.equipment.status, "RETIRED")

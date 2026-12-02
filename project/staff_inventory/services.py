@@ -70,9 +70,8 @@ def is_on_loan(item):
     return item.is_equipment and item.equipment.status in LOANED
 
 
-def change_status(item, status, note=""):
-    """เปลี่ยนสถานะรายชิ้น · ครุภัณฑ์ → Equipment.status (+note) · วัสดุคงทน → Item.base_status"""
-    note = (note or "").strip()
+def change_status(item, status):
+    """เปลี่ยนสถานะรายชิ้น · ครุภัณฑ์ → Equipment.status · วัสดุคงทน → Item.base_status (ไม่มีหมายเหตุ ตาม mockup)"""
     if item.is_equipment:
         if is_on_loan(item):
             raise ValidationError("ครุภัณฑ์ชิ้นนี้กำลังถูกยืมอยู่ เปลี่ยนสถานะได้หลังตรวจรับคืนสำเร็จ")
@@ -80,9 +79,7 @@ def change_status(item, status, note=""):
             raise ValidationError({"status": "สถานะไม่ถูกต้อง"})
         eq = item.equipment
         eq.status = status
-        if note:
-            eq.note = note
-        eq.save(update_fields=["status", "note"])
+        eq.save(update_fields=["status"])
         if status == Equipment.Status.AVAILABLE:  # กลับมาพร้อมยืม (ซ่อมเสร็จ) → แจ้งคิวถัดไป
             from borrow.services import notify_next
             notify_next(item)
@@ -99,7 +96,7 @@ def change_status(item, status, note=""):
 
 
 @transaction.atomic
-def bulk_change_status(items, status, note=""):
+def bulk_change_status(items, status):
     """UC-23 รูปแบบ 2: เปลี่ยนเฉพาะครุภัณฑ์ที่ไม่ได้ถูกยืม · คืน (เปลี่ยนแล้ว, ข้ามเพราะถูกยืม, ข้ามเพราะไม่ใช่ครุภัณฑ์)"""
     changed, on_loan, not_equipment = [], [], []
     for item in items:
@@ -108,7 +105,7 @@ def bulk_change_status(items, status, note=""):
         elif is_on_loan(item):
             on_loan.append(item)
         else:
-            change_status(item, status, note)
+            change_status(item, status)
             changed.append(item)
     return changed, on_loan, not_equipment
 

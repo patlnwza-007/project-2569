@@ -99,6 +99,20 @@ def reject_request(staff, borrow_request, reason):
 
 
 # ---- UC-18 ตรวจรับคืน + UC-36 ค่าปรับ -----------------------------------------
+def latest_symptom(item):
+    """อาการล่าสุดของครุภัณฑ์ชิ้นนี้ (mockup page-damaged-equipment): ใบแจ้งชำรุดที่ยังไม่ปิด (DAMAGE_REPORT.symptom)
+    หรือผลตรวจรับคืนที่ชำรุด (RETURN_ITEM.inspect_note) อันที่ใหม่กว่า · ไม่มี → None"""
+    found = []
+    for r in DamageReport.objects.filter(item=item).exclude(status=DamageReport.Status.RESOLVED):
+        found.append({"source": "ผู้ยืมแจ้งชำรุด", "text": r.symptom, "date": r.created_at, "location": r.location})
+    for ri in ReturnItem.objects.filter(borrow_item__item=item, condition_status=C.DAMAGED,
+                                        return_request__status=ReturnRequest.Status.RETURNED) \
+            .select_related("return_request"):
+        found.append({"source": "ตรวจรับคืน", "text": ri.inspect_note or ri.note or "ชำรุด",
+                      "date": ri.return_request.returned_at, "location": ""})
+    return max(found, key=lambda x: x["date"]) if found else None
+
+
 def announce_date(pending):
     """วันที่ผู้ยืมแจ้งคืน = วันที่ของ RETURN_REQUEST.created_at (ERD: ค่าปรับคิดถึงวันนี้ ไม่ใช่วันที่เจ้าหน้าที่ตรวจรับ)"""
     return timezone.localtime(pending.created_at).date()
@@ -170,9 +184,7 @@ def confirm_return(staff, borrow_request, rows, custom_fine=None, fine_reason=""
                    C.LOST: Equipment.Status.LOST}[condition]
             eq = Equipment.objects.select_for_update().get(pk=item.pk)
             eq.status = new
-            if condition == C.DAMAGED and note:
-                eq.note = note  # ตัดสินใจ M6 ข้อ 5
-            eq.save(update_fields=["status", "note"])
+            eq.save(update_fields=["status"])
             if condition == C.NORMAL:
                 notify_items.append(item)
         else:

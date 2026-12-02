@@ -271,6 +271,9 @@ def damaged_equipment_view(request):
             .order_by("equipment__status", "equipment__asset_tag")
         if f in dict(DAMAGE_FILTERS) and f:
             items = items.filter(equipment__status=f)
+        items = list(items)
+        for it in items:
+            it.latest_symptom = services.latest_symptom(it)
         ctx.update({"items": items, "f": f})
     ctx["counts"] = {
         "warehouse": Equipment.objects.filter(status__in=services.DAMAGE_STATUSES[:2]).count(),

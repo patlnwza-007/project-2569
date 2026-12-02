@@ -369,7 +369,7 @@ class ReturnTests(ReturnFixture):
                                     f"note_{self.proj_bi.pk}": "เลนส์แตก",
                                     f"qty_{self.hdmi_bi.pk}": 3, f"cond_{self.hdmi_bi.pk}": "LOST"})
         eq = self.fresh(self.proj).equipment
-        self.assertEqual((eq.status, eq.note), (Equipment.Status.DAMAGED, "เลนส์แตก"))
+        self.assertEqual(eq.status, Equipment.Status.DAMAGED)  # อาการอยู่ที่ RETURN_ITEM.inspect_note ไม่เก็บซ้ำที่ครุภัณฑ์
         d = self.fresh(self.hdmi).durablematerial
         self.assertEqual((d.qty_total, d.qty_available), (7, 7))
         lost = ReturnItem.objects.get(borrow_item=self.hdmi_bi)

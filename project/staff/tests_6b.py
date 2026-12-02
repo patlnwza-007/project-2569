@@ -30,6 +30,19 @@ class DamagedTests(ReturnFixture):
         menu = {m["key"]: m for m in r.context["nav_menu"]}
         self.assertTrue(menu["damaged-equipment"]["ready"])
 
+    def test_latest_symptom_comes_from_return_item_or_open_damage_report(self):
+        """ตาม mockup: อาการล่าสุดดึงจากผลตรวจรับ (RETURN_ITEM) หรือใบแจ้งชำรุดที่ยังไม่ปิด (DAMAGE_REPORT) ไม่เก็บซ้ำที่ครุภัณฑ์"""
+        from borrow.models import DamageReport
+        r = self.client.get(DAMAGED)
+        self.assertContains(r, "อาการล่าสุด")
+        self.assertContains(r, "ตรวจรับคืน")
+        _, reporter = student(8)
+        DamageReport.objects.create(student=reporter, item=self.proj, item_name=self.proj.name,
+                                    location="ห้อง EN6-204", symptom="สายไฟขาด", status="PENDING")
+        r = self.client.get(DAMAGED)
+        self.assertContains(r, "ผู้ยืมแจ้งชำรุด: สายไฟขาด")
+        self.assertContains(r, "ห้อง EN6-204")
+
     def test_repair_flow_and_fixed_notifies_queue(self):
         _, waiting = student(5)
         q = borrow.join_queue(waiting, self.fresh(self.proj))
@@ -41,7 +54,7 @@ class DamagedTests(ReturnFixture):
         self.assertEqual(self.fresh(self.proj).equipment.status, Equipment.Status.AVAILABLE)
         q.refresh_from_db()
         self.assertEqual(q.status, Queue.Status.NOTIFIED)
-        self.assertEqual(self.client.get(DAMAGED).context["items"].count(), 0)
+        self.assertEqual(len(self.client.get(DAMAGED).context["items"]), 0)
 
     def test_batch_retire_skips_wrong_status(self):
         from catalog.models import Item

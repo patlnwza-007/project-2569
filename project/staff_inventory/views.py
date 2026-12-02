@@ -110,7 +110,7 @@ def equipment_status_view(request, pk):
     on_loan = services.is_on_loan(item)
     if request.method == "POST" and not on_loan and form.is_valid():
         try:
-            services.change_status(item, form.cleaned_data["status"], form.cleaned_data.get("note", ""))
+            services.change_status(item, form.cleaned_data["status"])
         except ValidationError as err:
             form.add_error(None, err.messages)
         else:
@@ -128,7 +128,7 @@ def bulk_status_view(request):
         messages.error(request, "กรุณาเลือกรายการและสถานะใหม่")
         return redirect(OVERVIEW)
     items = Item.objects.filter(pk__in=form.cleaned_data["ids"]).select_related("equipment")
-    changed, on_loan, other = services.bulk_change_status(items, form.cleaned_data["status"], form.cleaned_data["note"])
+    changed, on_loan, other = services.bulk_change_status(items, form.cleaned_data["status"])
     msg = f"เปลี่ยนสถานะแล้ว {len(changed)} ชิ้น"
     if on_loan:
         msg += f" · ข้าม {len(on_loan)} ชิ้นที่กำลังถูกยืม: {', '.join(i.equipment.asset_tag for i in on_loan)}"

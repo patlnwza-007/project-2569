@@ -302,7 +302,6 @@ class DamageReport(models.Model):
         related_name="damage_reports", verbose_name="สิ่งของในระบบที่ชำรุด",
     )
     item_name = models.CharField("ชื่อสิ่งของที่ชำรุด", max_length=200)
-    origin_location = models.CharField("ที่ตั้งเดิมในคลัง", max_length=150, blank=True)
     location = models.CharField("สถานที่พบความชำรุด", max_length=200)
     symptom = models.TextField("อาการชำรุด")
     photo = models.ImageField("รูปถ่ายความเสียหาย", upload_to="damage/", blank=True)

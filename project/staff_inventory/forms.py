@@ -93,33 +93,22 @@ class ItemForm(forms.Form):
 
 
 class StatusForm(forms.Form):
-    """UC-23 รายชิ้น · หมายเหตุบังคับ ยกเว้นปลดระวาง (ครุภัณฑ์) · วัสดุคงทนไม่มีช่องหมายเหตุ (ERD ไม่มีคอลัมน์)"""
+    """UC-23 รายชิ้น · เลือกสถานะใหม่อย่างเดียว (ไม่มีช่องหมายเหตุ ตาม mockup)"""
 
     status = forms.ChoiceField(label="สถานะใหม่", widget=forms.RadioSelect)
-    note = forms.CharField(label="หมายเหตุสภาพ / เหตุผล", widget=forms.Textarea(attrs={"rows": 3}), required=False)
 
     def __init__(self, *args, item, **kwargs):
         self.item = item
         super().__init__(*args, **kwargs)
         self.fields["status"].choices = EQUIPMENT_CHOICES if item.is_equipment else DURABLE_CHOICES
-        if not item.is_equipment:
-            del self.fields["note"]
         _style(self)
-
-    def clean(self):
-        data = super().clean()
-        if self.item.is_equipment and data.get("status") and data["status"] != "RETIRED" \
-                and not (data.get("note") or "").strip():
-            self.add_error("note", "กรุณาระบุหมายเหตุ/สาเหตุ (ยกเว้นการปลดระวาง)")
-        return data
 
 
 class BulkStatusForm(forms.Form):
-    """UC-23 แบบกลุ่ม · หมายเหตุไม่บังคับ (ตาม mockup)"""
+    """UC-23 แบบกลุ่ม"""
 
     ids = forms.CharField()
     status = forms.ChoiceField(choices=EQUIPMENT_CHOICES)
-    note = forms.CharField(required=False)
 
     def clean_ids(self):
         try:
