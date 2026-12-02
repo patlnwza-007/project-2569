@@ -21,7 +21,7 @@ def make_student(email="s1@ubu.ac.th", complete=True):
     auth = User.objects.create_user(email, email=email)
     ubu = UbuUser.objects.create(email=email, name="นักศึกษา ทดสอบ", auth_user=auth,
                                  phone="0812345678" if complete else "")
-    Student.objects.create(user=ubu, student_id="66114540001" if complete else None)
+    Student.objects.create(user=ubu)
     return auth
 
 

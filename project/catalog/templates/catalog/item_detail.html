@@ -43,7 +43,7 @@
                     <div id="p_item_detail_current_loc" class="pt-2.5 flex items-start gap-2 text-amber-900 bg-amber-50/80 p-2.5 rounded-xl border border-amber-200">
                         <span class="text-base shrink-0">🚨</span>
                         <div>
-                            <div class="text-[11px] font-bold text-amber-800">ที่ตั้งปัจจุบัน (แจ้งย้ายโดยผู้ยืม {{ active_loan.borrow_request.student.student_id|default:active_loan.borrow_request.student.user.name }}):</div>
+                            <div class="text-[11px] font-bold text-amber-800">ที่ตั้งปัจจุบัน (แจ้งย้ายโดยผู้ยืม {{ active_loan.borrow_request.student.user.name }}):</div>
                             <div class="font-bold text-xs text-gray-900 mt-0.5">{{ active_loan.current_location }}</div>
                             {% if active_loan.moved_at %}<div class="text-[10px] text-amber-700 font-mono mt-0.5">อัปเดตล่าสุดเมื่อ: {{ active_loan.moved_at|date:"j M Y H:i" }}</div>{% endif %}
                         </div>

@@ -113,3 +113,32 @@ class AdminDecideTests(TestCase):
             self.assertEqual(self.client.get(LIST).status_code, 403)
             self.assertEqual(self.client.post(self.url, {"action": "approve"}).status_code, 403)
         self.assertFalse(Staff.objects.filter(user_id=self.req.user_id).exists())
+
+
+class RevokedStaffTests(TestCase):
+    """ERD: STAFF.revoked_at · NULL = ยังมีสิทธิ์ · ยกเลิกแล้วไม่นับเป็นเจ้าหน้าที่ · อนุมัติใหม่เปิดสิทธิ์เดิม"""
+
+    def test_revoked_staff_loses_role_and_can_be_approved_again(self):
+        from django.utils import timezone
+
+        from .models import Admin, StaffRequest
+        from .roles import available_roles
+        from .services import can_request_staff, decide_staff_request
+        make_admin()
+        auth = make_student()
+        student = student_of(auth)
+        req = StaffRequest.objects.create(user=student, reason="x")
+        decide_staff_request(Admin.objects.first(), req.pk, True)
+        auth.refresh_from_db()
+        self.assertIn("staff", available_roles(auth))
+        staff = Staff.objects.get(user_id=student.pk)
+        staff.revoked_at = timezone.now()
+        staff.save()
+        auth.refresh_from_db()
+        self.assertNotIn("staff", available_roles(auth))
+        self.assertTrue(can_request_staff(student))  # ขอใหม่ได้
+        req2 = StaffRequest.objects.create(user=student, reason="ขอใหม่")
+        decide_staff_request(Admin.objects.first(), req2.pk, True)
+        staff.refresh_from_db()
+        self.assertIsNone(staff.revoked_at)  # เปิดสิทธิ์ในแถวเดิม
+        self.assertEqual(Staff.objects.filter(user_id=student.pk).count(), 1)

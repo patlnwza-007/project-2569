@@ -33,7 +33,7 @@ def link_sso_user(auth_user, name="", email=""):
 
 def can_request_staff(student):
     """UC-39 Pre-condition: ยังไม่มีสิทธิ์เจ้าหน้าที่ และไม่มีคำขอที่รอพิจารณา"""
-    if Staff.objects.filter(user_id=student.pk).exists():
+    if Staff.objects.filter(user_id=student.pk, revoked_at__isnull=True).exists():
         return False
     return not student.staff_requests.filter(status=StaffRequest.Status.PENDING).exists()
 
@@ -83,8 +83,12 @@ def decide_staff_request(admin, request_id, approve, reject_reason=""):
     req.decided_at = now
     req.save(update_fields=["status", "reject_reason", "decided_by", "decided_at"])
     if approve:
-        Staff.objects.get_or_create(
+        staff, created = Staff.objects.get_or_create(
             user_id=req.user_id, defaults={"is_override": True, "assigned_by": admin, "assigned_at": now},
         )
+        if not created and staff.revoked_at is not None:  # เคยถูกยกเลิกสิทธิ์ → อนุมัติใหม่เปิดสิทธิ์ในข้อมูลเดิม
+            staff.revoked_at, staff.is_override = None, True
+            staff.assigned_by, staff.assigned_at = admin, now
+            staff.save(update_fields=["revoked_at", "is_override", "assigned_by", "assigned_at"])
     return req
 

@@ -131,8 +131,6 @@ class ItemDetailTests(CatalogFixture):
         s = make_student(f"r{Review.objects.count()}@ubu.ac.th", complete=False)
         s.ubu_user.name = name
         s.ubu_user.save()
-        s.ubu_user.student.student_id = f"6799999{Review.objects.count():04d}"
-        s.ubu_user.student.save()
         req = BorrowRequest.objects.create(student=s.ubu_user.student, status=BorrowRequest.Status.RETURNED)
         bi = BorrowItem.objects.create(borrow_request=req, item=item)
         return Review.objects.create(borrow_item=bi, rating=rating, comment=comment)

@@ -70,7 +70,7 @@ class UbuUserRuleTests(TestCase):
 
     def test_overlapping_student_and_staff(self):
         ubu = UbuUser.objects.create(email="both@ubu.ac.th", phone="0812345699")
-        Student.objects.create(user=ubu, student_id="66114540099")
+        Student.objects.create(user=ubu)
         Staff.objects.create(user=ubu, is_override=True)
         self.assertTrue(ubu.is_student and ubu.is_staff_member)
 
@@ -80,18 +80,14 @@ class StudentValidationTests(TestCase):
         return Student(user=UbuUser.objects.create(email="v@ubu.ac.th", phone=phone), **kw)
 
     def test_valid(self):
-        s = self._student(student_id="66114540001")
+        s = self._student()
         s.full_clean()
         s.user.full_clean()
-
-    def test_student_id_must_be_11_digits(self):
-        with self.assertRaises(ValidationError):
-            self._student(student_id="6611454").full_clean()
 
     def test_phone_format(self):
         """UC-15: เบอร์โทร ^0[689]\\d{8}$"""
         with self.assertRaises(ValidationError):
-            self._student(student_id="66114540001", phone="0212345678").user.full_clean()
+            self._student(phone="0212345678").user.full_clean()
 
 
 class RoleTests(TestCase):

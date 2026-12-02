@@ -139,7 +139,7 @@ class FirstTimeSetupTests(TestCase):
         r = self._post()
         self.assertRedirects(r, "/", fetch_redirect_response=False)
         s = Student.objects.get(pk=self.auth.ubu_user.pk)
-        self.assertEqual((s.student_id, s.user.phone, s.user.name), (None, "0899999999", "สมใจ ใหม่"))
+        self.assertEqual((s.user.phone, s.user.name), ("0899999999", "สมใจ ใหม่"))
         self.assertTrue(s.is_profile_complete)
 
     def test_phone_format(self):
@@ -203,10 +203,10 @@ class ProfileTests(TestCase):
         self.assertContains(r, PHONE_MESSAGE)
         self.assertEqual(UbuUser.objects.get(pk=self.auth.ubu_user.pk).phone, "0812345678")
 
-    def test_student_id_and_email_cannot_be_changed(self):
-        self.client.post(PROFILE, {"name": "นักศึกษา ทดสอบ", "phone": "0911111111", "student_id": "99999999999", "email": "h@ubu.ac.th"})
+    def test_email_cannot_be_changed(self):
+        self.client.post(PROFILE, {"name": "นักศึกษา ทดสอบ", "phone": "0911111111", "email": "h@ubu.ac.th"})
         s = Student.objects.get(pk=self.auth.ubu_user.pk)
-        self.assertEqual((s.student_id, s.user.email), ("66114540001", "s1@ubu.ac.th"))
+        self.assertEqual(s.user.email, "s1@ubu.ac.th")
 
     def test_return_to_next_after_save(self):
         """UC-13 Alternative: มาจาก UC-06 → เปิดโหมดแก้ไข + แถบเตือน แล้วพากลับ"""

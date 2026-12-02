@@ -10,7 +10,6 @@ from django.core.validators import RegexValidator
 from django.db import models
 from django.db.models import Q
 
-STUDENT_ID_VALIDATOR = RegexValidator(r"^\d{11}$", "รหัสนักศึกษาต้องเป็นตัวเลข 11 หลัก")
 PHONE_VALIDATOR = RegexValidator(r"^0[689]\d{8}$", "เบอร์โทรศัพท์ต้องเป็นตัวเลข 10 หลัก ขึ้นต้นด้วย 06, 08 หรือ 09")
 
 
@@ -95,7 +94,8 @@ class UbuUser(models.Model):
 
     @property
     def is_staff_member(self):
-        return hasattr(self, "staff")
+        """มีแถว STAFF และยังไม่ถูกยกเลิกสิทธิ์ (revoked_at เป็น NULL)"""
+        return hasattr(self, "staff") and self.staff.revoked_at is None
 
 
 class Student(models.Model):
@@ -105,22 +105,18 @@ class Student(models.Model):
         UbuUser, on_delete=models.CASCADE, primary_key=True, db_column="user_id",
         related_name="student", verbose_name="บัญชีผู้ใช้",
     )
-    student_id = models.CharField(
-        "รหัสนักศึกษา", max_length=11, unique=True, null=True, blank=True,
-        validators=[STUDENT_ID_VALIDATOR],
-    )
     class Meta:
         db_table = "student"
         verbose_name = "นักศึกษา (STUDENT)"
         verbose_name_plural = "นักศึกษา (STUDENT)"
 
     def __str__(self):
-        return f"{self.student_id or '-'} {self.user}"
+        return f"{self.user}"
 
     @property
     def is_profile_complete(self):
-        """UC-13 / UC-06: ต้องมีรหัสนักศึกษาและเบอร์โทรก่อนส่งคำขอยืม"""
-        return bool(self.user.phone)  # เบอร์เก็บที่ USER (ใช้ร่วมกับเจ้าหน้าที่) · รหัสนักศึกษาไม่บังคับ
+        """UC-13 / UC-06: ต้องมีเบอร์โทรก่อนส่งคำขอยืม"""
+        return bool(self.user.phone)  # เบอร์เก็บที่ USER (ใช้ร่วมกับเจ้าหน้าที่)
 
 
 class Staff(models.Model):
@@ -137,6 +133,7 @@ class Staff(models.Model):
         related_name="assigned_staff", verbose_name="ผู้แต่งตั้งสิทธิ์",
     )
     assigned_at = models.DateTimeField("วันที่แต่งตั้งสิทธิ์", null=True, blank=True)
+    revoked_at = models.DateTimeField("วันเวลาที่แอดมินยกเลิกสิทธิ์", null=True, blank=True)  # NULL = ยังมีสิทธิ์
 
     class Meta:
         db_table = "staff"

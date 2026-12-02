@@ -22,8 +22,6 @@ S = BorrowRequest.Status
 def student(n):
     a = make_student(f"s{n}@ubu.ac.th", complete=False)
     st = a.ubu_user.student
-    st.student_id = f"661145400{n:02d}"
-    st.save()
     st.user.phone = "0812345678"
     st.user.save()
     return a, st
@@ -262,7 +260,7 @@ class ApproveTests(Fixture):
         from accounts.models import Student
         self.staff_auth.ubu_user.phone = "0811111111"
         self.staff_auth.ubu_user.save()
-        Student.objects.create(user=self.staff_auth.ubu_user, student_id="66114549990")
+        Student.objects.create(user=self.staff_auth.ubu_user)
         own = self.request_for(self.staff_auth.ubu_user.student, (self.paper, 1))
         self.client.post(reverse("staff:request_approve", args=[own.pk]), {"keep": [own.items.get().pk]})
         own.refresh_from_db()

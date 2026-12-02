@@ -25,7 +25,7 @@ class BorrowItemInline(admin.TabularInline):
 class BorrowRequestAdmin(admin.ModelAdmin):
     list_display = ("id", "student", "status", "is_special", "created_at", "approved_by")
     list_filter = ("status", "is_special")
-    search_fields = ("student__student_id", "student__user__email")
+    search_fields = ("student__user__name", "student__user__email")
     inlines = [BorrowItemInline]
 
 

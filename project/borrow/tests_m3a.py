@@ -36,8 +36,6 @@ class Fixture(TestCase):
     def other_student(self, n=2):
         a = make_student(f"o{n}@ubu.ac.th", complete=False)
         s = a.ubu_user.student
-        s.student_id = f"6611454000{n}"
-        s.save()
         s.user.phone = "0899999999"
         s.user.save()
         return a, s

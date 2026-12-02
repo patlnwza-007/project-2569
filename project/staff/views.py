@@ -200,7 +200,7 @@ def return_list_view(request):
             rows.append({"bi": bi, "left": left, "declared": d, "price_total": (bi.item.purchase_price or 0) * left,
                          "fine_preview": borrow.compute_fine(bi, until, left),
                          "late_days": max(0, (until - bi.due_date).days) if bi.due_date else 0})
-        parts = [str(r.pk), r.student.user.name, r.student.user.email, r.student.student_id or ""]
+        parts = [str(r.pk), r.student.user.name, r.student.user.email]
         for bi, _, _ in lines:
             parts.append(bi.item.name)
             if bi.item.is_equipment:
@@ -215,7 +215,7 @@ def return_list_view(request):
 
 
 def _search(q, prefix=""):
-    cond = Q(**{f"{prefix}student__user__name__icontains": q}) | Q(**{f"{prefix}student__student_id__icontains": q}) \
+    cond = Q(**{f"{prefix}student__user__name__icontains": q}) \
         | Q(**{f"{prefix}student__user__email__icontains": q}) | Q(**{f"{prefix}items__item__name__icontains": q}) \
         | Q(**{f"{prefix}items__item__equipment__asset_tag__icontains": q})
     if q.isdigit():
@@ -423,7 +423,7 @@ def all_history_view(request):
             })
         req_rows.append({
             "req": r, "borrower": stu, "items": summary, "overdue": overdue_days > 0, "overdue_days": overdue_days,
-            "search": " ".join(x for x in [str(r.pk), stu.name, stu.email, r.student.student_id or ""]
+            "search": " ".join(x for x in [str(r.pk), stu.name, stu.email]
                                + [i["item"].name for i in summary] + tags if x).lower(),
             "date": r.created_at.date().isoformat(),
         })
