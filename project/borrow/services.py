@@ -228,7 +228,7 @@ def submit_request(student, is_special=False, custom_due_date=None, photos=None)
     """
     if not student.is_profile_complete:
         raise ValidationError("กรุณากรอกเบอร์โทรศัพท์ก่อนส่งคำขอ")
-    if student.user.blocked:
+    if student.blocked:
         raise ValidationError("บัญชีนี้ถูกระงับสิทธิ์ ไม่สามารถส่งคำขอยืมได้")
     if is_special:
         if not custom_due_date:

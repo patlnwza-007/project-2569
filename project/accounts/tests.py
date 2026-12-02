@@ -61,12 +61,14 @@ class UbuUserRuleTests(TestCase):
     def test_any_google_email_allowed(self):
         UbuUser(email="someone@gmail.com").full_clean()
 
-    def test_blocked_by_only_one(self):
-        """ERD: blocked_by_staff / blocked_by_admin อย่างใดอย่างหนึ่งเท่านั้น"""
-        staff = Staff.objects.create(user=UbuUser.objects.create(email="st@ubu.ac.th"))
+    def test_blocking_belongs_to_borrower_only(self):
+        """ERD: blocked / block_reason / blocked_by_admin อยู่ที่ BORROWER · เจ้าหน้าที่ล้วนไม่ถูกระงับ"""
         admin = User.objects.create_superuser("root2", "r@x.com", "x").admin_account
-        with self.assertRaises(IntegrityError), transaction.atomic():
-            UbuUser.objects.create(email="b@ubu.ac.th", blocked=True, blocked_by_staff=staff, blocked_by_admin=admin)
+        ubu = UbuUser.objects.create(email="b@ubu.ac.th")
+        self.assertFalse(ubu.blocked)  # ยังไม่เป็นผู้ยืม
+        Student.objects.create(user=ubu, blocked=True, block_reason="ค้างคืน", blocked_by_admin=admin)
+        ubu.refresh_from_db()
+        self.assertEqual((ubu.blocked, ubu.block_reason), (True, "ค้างคืน"))
 
     def test_overlapping_student_and_staff(self):
         ubu = UbuUser.objects.create(email="both@ubu.ac.th", phone="0812345699")

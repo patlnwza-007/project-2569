@@ -123,8 +123,8 @@ def request_create_view(request):
     if not student.is_profile_complete:  # UC-06 Alternative → UC-13
         messages.warning(request, "กรุณากรอกเบอร์โทรศัพท์ให้ครบก่อนส่งคำขอยืม")
         return redirect(f"{reverse('accounts:profile')}?next={reverse('borrow:request_create')}")
-    if student.user.blocked:  # mockup: ซ่อนฟอร์มและแจ้งว่าถูกระงับสิทธิ์
-        return render(request, "borrow/request_form.html", {"blocked": True, "block_reason": student.user.block_reason})
+    if student.blocked:  # mockup: ซ่อนฟอร์มและแจ้งว่าถูกระงับสิทธิ์
+        return render(request, "borrow/request_form.html", {"blocked": True, "block_reason": student.block_reason})
     lines = services.cart_lines(student)
     if not lines:
         messages.info(request, "ตะกร้าว่าง กรุณาเลือกสิ่งของก่อน")

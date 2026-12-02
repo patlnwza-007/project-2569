@@ -95,7 +95,7 @@ class SSOAdapterTests(TestCase):
         self.assertNotContains(r, 'name="password1"')
 
     def test_blocked_user_rejected(self):
-        UbuUser.objects.create(email="b@ubu.ac.th", blocked=True, block_reason="ค้างคืน")
+        Student.objects.create(user=UbuUser.objects.create(email="b@ubu.ac.th"), blocked=True, block_reason="ค้างคืน")
         req = self._request()
         with self.assertRaises(ImmediateHttpResponse):
             UBUSocialAccountAdapter().pre_social_login(req, self._login("b@ubu.ac.th"))

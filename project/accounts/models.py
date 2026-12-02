@@ -58,31 +58,23 @@ class UbuUser(models.Model):
     phone = models.CharField("เบอร์โทรศัพท์", max_length=10, blank=True, validators=[PHONE_VALIDATOR])
     first_login = models.DateTimeField("เข้าสู่ระบบครั้งแรก", null=True, blank=True)
     created_at = models.DateTimeField("วันที่สร้างบัญชี", auto_now_add=True)
-    blocked = models.BooleanField("สถานะระงับสิทธิ์", default=False)
-    block_reason = models.TextField("เหตุผลการระงับสิทธิ์", blank=True)
-    blocked_by_staff = models.ForeignKey(
-        "Staff", on_delete=models.SET_NULL, null=True, blank=True,
-        related_name="blocked_users", verbose_name="เจ้าหน้าที่ผู้สั่งระงับสิทธิ์",
-    )
-    blocked_by_admin = models.ForeignKey(
-        Admin, on_delete=models.SET_NULL, null=True, blank=True,
-        related_name="blocked_users", verbose_name="แอดมินผู้สั่งระงับสิทธิ์",
-    )
 
     class Meta:
         db_table = "user"
         verbose_name = "ผู้ใช้ (USER)"
         verbose_name_plural = "ผู้ใช้ (USER)"
-        constraints = [
-            models.CheckConstraint(
-                condition=Q(blocked_by_staff__isnull=True) | Q(blocked_by_admin__isnull=True),
-                name="user_blocked_by_only_one",
-                violation_error_message="ผู้สั่งระงับสิทธิ์ต้องเป็นเจ้าหน้าที่หรือแอดมินอย่างใดอย่างหนึ่งเท่านั้น",
-            ),
-        ]
 
     def __str__(self):
         return f"{self.name or self.email}"
+
+    @property
+    def blocked(self):
+        """การระงับสิทธิ์เป็นของผู้ยืม (BORROWER) เท่านั้น · เจ้าหน้าที่ล้วนไม่ถูกระงับ"""
+        return self.is_student and self.student.blocked
+
+    @property
+    def block_reason(self):
+        return self.student.block_reason if self.is_student else ""
 
     @property
     def last_login(self):
@@ -105,6 +97,13 @@ class Student(models.Model):
         UbuUser, on_delete=models.CASCADE, primary_key=True, db_column="user_id",
         related_name="student", verbose_name="บัญชีผู้ใช้",
     )
+    blocked = models.BooleanField("สถานะระงับสิทธิ์", default=False)
+    block_reason = models.TextField("เหตุผลการระงับสิทธิ์", blank=True)
+    blocked_by_admin = models.ForeignKey(
+        Admin, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="blocked_borrowers", verbose_name="แอดมินผู้สั่งระงับสิทธิ์",
+    )
+
     class Meta:
         db_table = "student"
         verbose_name = "นักศึกษา (STUDENT)"
@@ -127,7 +126,6 @@ class Staff(models.Model):
         related_name="staff", verbose_name="บัญชีผู้ใช้",
     )
     is_override = models.BooleanField("ได้สิทธิ์จาก Role Override", default=False)
-    override_reason = models.TextField("เหตุผลการกำหนดบทบาท", blank=True)
     assigned_by = models.ForeignKey(
         Admin, on_delete=models.SET_NULL, null=True, blank=True,
         related_name="assigned_staff", verbose_name="ผู้แต่งตั้งสิทธิ์",
