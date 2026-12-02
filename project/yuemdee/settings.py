@@ -140,7 +140,7 @@ WSGI_APPLICATION = 'yuemdee.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
-        'NAME': env('DB_NAME', default='yuemdee_db'),
+        'NAME': env('DB_NAME', default='yuemdee_db' ),
         'USER': env('DB_USER', default='postgres'),
         'PASSWORD': env('DB_PASSWORD', default='postgres'),
         'HOST': env('DB_HOST', default='127.0.0.1'),

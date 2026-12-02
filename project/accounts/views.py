@@ -14,7 +14,7 @@ from .navigation import NAV_BY_KEY, NAV_ROLES, home_url
 from .permissions import role_required
 
 from .roles import ADMIN, SESSION_KEY, STAFF, STUDENT, available_roles, get_role, get_ubu_user
-from .services import can_request_staff, cancel_staff_request, pending_staff_request, submit_staff_request
+from .services import can_request_staff, cancel_staff_request, gating_staff_request, submit_staff_request
 
 
 class CustomLoginView(LoginView):
@@ -90,14 +90,14 @@ def staff_request_cancel_view(request):
         messages.error(request, e.messages[0])
     else:
         messages.success(request, 'ยกเลิกคำขอสิทธิ์เจ้าหน้าที่แล้ว')
-    return redirect('home')
+    return redirect('accounts:profile' if request.POST.get('from') == 'profile' else 'home')
 
 
 @login_required
 def staff_pending_view(request):
     """UC-39: หน้ารอยืนยันสิทธิ์ — ผู้ที่ขอสิทธิ์เจ้าหน้าที่ยังไม่ได้ใช้งานหน้าอื่นจนกว่าแอดมินพิจารณา"""
     ubu = get_ubu_user(request.user)
-    req = pending_staff_request(ubu.student) if ubu and ubu.is_student else None
+    req = gating_staff_request(ubu.student) if ubu and ubu.is_student else None
     if not req:
         return redirect('home')
     return render(request, 'accounts/staff_pending.html', {'ubu_user': ubu, 'staff_request': req})

@@ -39,8 +39,14 @@ def can_request_staff(student):
 
 
 def pending_staff_request(student):
-    """คำขอสิทธิ์เจ้าหน้าที่ที่รอพิจารณา (UC-39) · ผู้ที่มีคำขอนี้เข้าได้เฉพาะหน้ารอยืนยันสิทธิ์"""
+    """คำขอสิทธิ์เจ้าหน้าที่ที่รอพิจารณา (UC-39)"""
     return student.staff_requests.filter(status=StaffRequest.Status.PENDING).first()
+
+
+def gating_staff_request(student):
+    """คำขอที่ส่งตอนกรอกข้อมูลครั้งแรกและยังรออยู่ → ผู้ใช้เข้าได้เฉพาะหน้ารอยืนยันสิทธิ์
+    (ผู้ยืมที่ขอจากหน้าโปรไฟล์ไม่ถูกกัน ใช้งานเป็นผู้ยืมต่อได้ระหว่างรอ)"""
+    return student.staff_requests.filter(status=StaffRequest.Status.PENDING, at_signup=True).first()
 
 
 @transaction.atomic
@@ -55,12 +61,12 @@ def cancel_staff_request(student):
 
 
 @transaction.atomic
-def submit_staff_request(student, reason):
+def submit_staff_request(student, reason, at_signup=False):
     reason = (reason or "").strip()
     Student.objects.select_for_update().get(pk=student.pk)  # กันกดส่งซ้ำพร้อมกัน
     if not can_request_staff(student):
         raise ValidationError("คุณมีสิทธิ์เจ้าหน้าที่แล้ว หรือมีคำขอที่รอพิจารณาอยู่")
-    return StaffRequest.objects.create(user=student, reason=reason)
+    return StaffRequest.objects.create(user=student, reason=reason, at_signup=at_signup)
 
 
 @transaction.atomic

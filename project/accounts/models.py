@@ -163,6 +163,10 @@ class StaffRequest(models.Model):
     )
     reason = models.TextField("สังกัด / หน้าที่รับผิดชอบ", blank=True)
     status = models.CharField("สถานะ", max_length=10, choices=Status.choices, default=Status.PENDING)
+    at_signup = models.BooleanField(
+        "ส่งตอนกรอกข้อมูลครั้งแรก", default=False,
+        help_text="True = ถือเป็นเจ้าหน้าที่ที่รอยืนยัน เข้าได้เฉพาะหน้ารอ · False = ผู้ยืมที่ขอจากโปรไฟล์ ใช้เป็นผู้ยืมต่อได้",
+    )
     created_at = models.DateTimeField("วันที่ขอ", auto_now_add=True)
     decided_by = models.ForeignKey(
         Admin, on_delete=models.PROTECT, null=True, blank=True, db_column="decided_by",

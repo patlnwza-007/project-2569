@@ -37,6 +37,7 @@ class OnboardingRequestTests(TestCase):
         req = StaffRequest.objects.get()
         self.assertEqual((req.status, req.reason, req.user), ("PENDING", "ดูแลห้องปฏิบัติการ", student_of(self.auth)))
         self.assertFalse(Staff.objects.filter(user_id=req.user_id).exists())
+        self.assertTrue(req.at_signup)  # ส่งตอนกรอกข้อมูลครั้งแรก → ถือเป็นเจ้าหน้าที่ที่รอยืนยัน (เข้าได้เฉพาะหน้ารอ)
 
     def test_reason_is_optional(self):
         self._post(want_staff="on", staff_reason="  ")
@@ -107,10 +108,8 @@ class AdminDecideTests(TestCase):
         self.assertFalse(Staff.objects.filter(user_id=self.req.user_id).exists())
 
     def test_only_admin(self):
-        self.client.force_login(self.auth)  # ผู้ขอสิทธิ์ถูกกันไว้ที่หน้ารอยืนยันสิทธิ์ (UC-39) อนุมัติเองไม่ได้
-        self.assertRedirects(self.client.get(LIST), reverse("accounts:staff_pending"), fetch_redirect_response=False)
-        self.assertEqual(self.client.post(self.url, {"action": "approve"}).status_code, 302)
-        self.client.force_login(make_staff())
-        self.assertEqual(self.client.get(LIST).status_code, 403)
-        self.assertEqual(self.client.post(self.url, {"action": "approve"}).status_code, 403)
+        for auth in [self.auth, make_staff()]:
+            self.client.force_login(auth)
+            self.assertEqual(self.client.get(LIST).status_code, 403)
+            self.assertEqual(self.client.post(self.url, {"action": "approve"}).status_code, 403)
         self.assertFalse(Staff.objects.filter(user_id=self.req.user_id).exists())

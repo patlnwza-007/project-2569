@@ -113,7 +113,11 @@
         {% elif staff_request.status == 'PENDING' %}
         <p class="text-sm text-amber-700 font-semibold">คำขอสิทธิ์เจ้าหน้าที่อยู่ระหว่างรอแอดมินพิจารณา</p>
         <p class="text-xs text-gray-600">สังกัด/หน้าที่ที่ระบุ: {{ staff_request.reason|default:"-" }}</p>
-        <p class="text-xs text-gray-400">ระหว่างนี้ยังใช้งานหน้าอื่นไม่ได้ จนกว่าแอดมินพิจารณา</p>
+        <p class="text-xs text-gray-400">ระหว่างนี้ใช้งานในฐานะผู้ยืมได้ตามปกติ แต่ยังใช้งานฟังก์ชันเจ้าหน้าที่ไม่ได้</p>
+        <form method="post" action="{% url 'accounts:staff_request_cancel' %}" onsubmit="return confirm('ยืนยันยกเลิกคำขอสิทธิ์เจ้าหน้าที่?')" class="pt-1">
+            {% csrf_token %}<input type="hidden" name="from" value="profile">
+            <button type="submit" id="p_profile_staff_cancel" class="bg-white border border-red-300 hover:bg-red-50 text-red-600 text-xs font-semibold rounded-xl px-4 py-2">ยกเลิกคำขอ</button>
+        </form>
         {% else %}
         {% if staff_request.status == 'REJECTED' %}
         <p class="text-sm text-red-600 font-semibold">คำขอครั้งก่อนถูกปฏิเสธ</p>

@@ -105,9 +105,9 @@ class StaffPendingGateTests(TestCase):
         self.client.force_login(self.auth)
         self.student = self.auth.ubu_user.student
 
-    def _request(self):
+    def _request(self, at_signup=True):
         from .models import StaffRequest
-        return StaffRequest.objects.create(user=self.student, reason="อาจารย์ EN6")
+        return StaffRequest.objects.create(user=self.student, reason="อาจารย์ EN6", at_signup=at_signup)
 
     def test_no_request_no_gate(self):
         self.assertEqual(self.client.get(reverse("accounts:profile")).status_code, 200)
@@ -147,3 +147,22 @@ class StaffPendingGateTests(TestCase):
         r = self.client.post(reverse("accounts:staff_request_cancel"))
         self.assertEqual(r.status_code, 302)
         self.assertEqual(self.client.get(reverse("accounts:staff_request_cancel")).status_code, 405)
+
+    def test_request_from_profile_is_not_gated(self):
+        """ผู้ยืมที่ขอจากหน้าโปรไฟล์ใช้งานเป็นผู้ยืมต่อได้ระหว่างรอ · เห็นแบนเนอร์ที่หน้าหลัก · ยกเลิกได้จากโปรไฟล์"""
+        from .models import StaffRequest
+        req = self._request(at_signup=False)
+        self.assertEqual(self.client.get(reverse("catalog:item_list")).status_code, 200)
+        self.assertContains(self.client.get(reverse("borrow:request_list")), "p_request_staff_pending")
+        r = self.client.get(reverse("accounts:profile"))
+        self.assertContains(r, "p_profile_staff_cancel")
+        self.assertRedirects(self.client.get(reverse("accounts:staff_pending")), reverse("home"), fetch_redirect_response=False)
+        r = self.client.post(reverse("accounts:staff_request_cancel"), {"from": "profile"})
+        self.assertRedirects(r, reverse("accounts:profile"), fetch_redirect_response=False)
+        req.refresh_from_db()
+        self.assertEqual(req.status, StaffRequest.Status.CANCELLED)
+
+    def test_submit_from_profile_vs_onboarding_flag(self):
+        from .models import StaffRequest
+        self.client.post(reverse("accounts:staff_request"), {"reason": "x"})
+        self.assertFalse(StaffRequest.objects.get().at_signup)

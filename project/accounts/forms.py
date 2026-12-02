@@ -61,7 +61,7 @@ class FirstTimeSetupForm(forms.Form):
         ubu.phone = self.cleaned_data["phone"]
         ubu.save(update_fields=["name", "phone"])
         if self.offer_staff and self.cleaned_data.get("want_staff"):
-            submit_staff_request(self.student, self.cleaned_data["staff_reason"])
+            submit_staff_request(self.student, self.cleaned_data["staff_reason"], at_signup=True)
         return self.student
 
 

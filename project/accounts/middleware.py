@@ -1,7 +1,7 @@
 from django.shortcuts import redirect
 from django.urls import Resolver404, resolve, reverse
 
-from .services import pending_staff_request
+from .services import gating_staff_request
 from .roles import ADMIN, SESSION_KEY, STUDENT, get_role, get_ubu_user
 
 # ไม่ต้องตรวจ: Django admin, ไฟล์ static/media, dev reload
@@ -56,6 +56,6 @@ class AccessGateMiddleware:
             return reverse("accounts:blocked")
         if role == STUDENT and not ubu.student.is_profile_complete:
             return reverse("accounts:onboarding")
-        if role == STUDENT and pending_staff_request(ubu.student):  # UC-39: รอแอดมินยืนยันสิทธิ์
+        if role == STUDENT and gating_staff_request(ubu.student):  # UC-39: รอแอดมินยืนยันสิทธิ์
             return reverse("accounts:staff_pending")
         return None
