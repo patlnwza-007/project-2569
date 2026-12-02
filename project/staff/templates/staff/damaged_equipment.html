@@ -1,110 +1,161 @@
 {% extends "base.html" %}
-{% load inventory_tags %}
-{# UC-35 ครุภัณฑ์เสียหายและเรื่องแจ้งซ่อม · mockup page-damaged-equipment.html · 2 แท็บ #}
+{# UC-35 ครุภัณฑ์เสียหายและการแจ้งซ่อม · mockup page-damaged-equipment.html · 2 แท็บ #}
 
 {% block title %}ครุภัณฑ์เสียหาย · YuemDee{% endblock %}
 
 {% block content %}
-<div class="max-w-5xl mx-auto">
-    <h1 class="text-2xl font-bold text-gray-900">⚠️ ครุภัณฑ์เสียหายและเรื่องแจ้งซ่อม</h1>
-    <p class="text-sm text-gray-500 mt-0.5 mb-4">ครุภัณฑ์ที่ตรวจรับคืนแล้วพบว่าชำรุด และเรื่องที่นักศึกษาแจ้งซ่อมเข้ามา</p>
+{% url 'staff:damaged_equipment' as self_url %}
+<div class="max-w-4xl mx-auto" x-data="{ tab: '{{ tab }}', sub: '{{ sub }}', sel: [],
+        show(el) { return !this.sub || el.dataset.status === this.sub },
+        get visible() { this.sub; return [...this.$refs.units.querySelectorAll('[data-unit]')].filter(el => this.show(el)).map(el => el.dataset.id) },
+        get allChecked() { return this.visible.length > 0 && this.visible.every(id => this.sel.includes(id)) },
+        toggleAll(on) { const v = this.visible; this.sel = on ? [...new Set([...this.sel, ...v])] : this.sel.filter(id => !v.includes(id)) },
+        setSub(f) { this.sub = f; this.sel = []; },
+        batch(ev, label) { if (!confirm('ยืนยันเปลี่ยนสถานะครุภัณฑ์ที่เลือกทั้งหมด ' + this.sel.length + ' ชิ้น เป็น &quot;' + label + '&quot;?')) ev.preventDefault(); } }">
+    <h1 class="text-2xl font-bold text-gray-800 mb-1">⚠️ ครุภัณฑ์เสียหายและการแจ้งซ่อม</h1>
+    <p class="text-sm text-gray-500 mb-5">จัดการรายการครุภัณฑ์ที่เสียหายในคลัง และติดตามเรื่องแจ้งซ่อมอุปกรณ์ประจำห้องเรียน/สถานที่จากผู้ยืม</p>
 
-    <div class="flex gap-6 border-b border-gray-200 mb-4">
-        <a href="?tab=warehouse" class="tab pb-2 text-sm {% if tab == 'warehouse' %}active{% else %}text-gray-500 hover:text-gray-800{% endif %}">ครุภัณฑ์เสียหายในคลัง ({{ counts.warehouse }})</a>
-        <a href="?tab=reports" class="tab pb-2 text-sm {% if tab == 'reports' %}active{% else %}text-gray-500 hover:text-gray-800{% endif %}">รายการแจ้งซ่อมจากนักศึกษา ({{ counts.reports }})</a>
+    <div class="flex border-b border-gray-200 mb-5 gap-6 text-sm font-semibold">
+        <button type="button" id="tab_btn_units" @click="tab = 'units'" :class="tab === 'units' ? 'border-blue-600 text-blue-600 font-bold' : 'border-transparent text-gray-500 hover:text-gray-700'" class="pb-3 border-b-2 flex items-center gap-2 cursor-pointer">
+            <span>⚠️ ครุภัณฑ์เสียหายในคลัง</span>
+            <span id="tab_count_units" class="bg-red-100 text-red-700 text-xs px-2 py-0.5 rounded-full font-bold">{{ items|length }}</span>
+        </button>
+        <button type="button" id="tab_btn_reports" @click="tab = 'reports'" :class="tab === 'reports' ? 'border-blue-600 text-blue-600 font-bold' : 'border-transparent text-gray-500 hover:text-gray-700'" class="pb-3 border-b-2 flex items-center gap-2 cursor-pointer">
+            <span>📩 รายการแจ้งชำรุดจากผู้ยืม</span>
+            <span id="tab_count_reports" class="bg-blue-100 text-blue-700 text-xs px-2 py-0.5 rounded-full font-bold">{{ n_pending_reports }}</span>
+        </button>
     </div>
 
-    {% if tab == 'reports' %}
-    <div class="flex gap-2 mb-3 flex-wrap">
-        <a href="?tab=reports" class="text-xs font-semibold px-3 py-1.5 rounded-full border {% if not status %}bg-blue-600 border-blue-600 text-white{% else %}bg-white border-gray-200 text-gray-700{% endif %}">ทั้งหมด</a>
-        {% for v, label in report_statuses %}
-        <a href="?tab=reports&status={{ v }}" class="text-xs font-semibold px-3 py-1.5 rounded-full border {% if status == v %}bg-blue-600 border-blue-600 text-white{% else %}bg-white border-gray-200 text-gray-700{% endif %}">{% if v == 'PENDING' %}รอตรวจสอบ{% else %}{{ label }}{% endif %}</a>
-        {% endfor %}
-    </div>
-    <div class="space-y-3">
-        {% for r in reports %}
-        <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-4 text-sm flex flex-col sm:flex-row gap-4" data-report="{{ r.pk }}">
-            {% if r.photo %}<a href="{{ r.photo.url }}" target="_blank" class="shrink-0"><img src="{{ r.photo.url }}" alt="" class="w-24 h-24 rounded-xl object-cover border border-gray-200"></a>{% endif %}
-            <div class="flex-1 min-w-0">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <span class="font-bold text-gray-900">#{{ r.pk }} {{ r.item_name }}{% if r.item %} <span class="font-mono text-[11px] font-bold text-blue-900 bg-blue-100 px-1.5 py-0.5 rounded">🏷️ {{ r.item.equipment.asset_tag }}</span>{% endif %}</span>
-                    <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full {% if r.status == 'RESOLVED' %}bg-emerald-50 text-emerald-700{% elif r.status == 'IN_PROGRESS' %}bg-blue-50 text-blue-700{% else %}bg-amber-50 text-amber-800{% endif %}">{% if r.status == 'PENDING' %}รอตรวจสอบ{% else %}{{ r.get_status_display }}{% endif %}</span>
-                </div>
-                <p class="text-xs text-gray-500 mt-0.5">📍 {{ r.location }}{% if r.item.location %} · ที่ตั้งเดิมในคลัง {{ r.item.location }}{% endif %} · แจ้งโดย {{ r.student.user.name }} ({{ r.student.student_id }}) · {{ r.created_at|date:"j M Y H:i" }}</p>
-                <p class="text-gray-700 mt-1.5">{{ r.symptom }}</p>
-                {% if r.status != 'RESOLVED' %}
-                <div class="flex gap-2 mt-2">
-                    {% if r.status == 'PENDING' %}
-                    <form method="post" action="{% url 'staff:damage_report_action' r.pk 'accept' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
-                        <button class="text-xs bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg px-3 py-1.5">รับเรื่อง</button></form>
-                    {% endif %}
-                    <form method="post" action="{% url 'staff:damage_report_action' r.pk 'close' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
-                        <button class="text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg px-3 py-1.5">ปิดงานซ่อม</button></form>
-                </div>
-                {% endif %}
+    <!-- แท็บ 1: ครุภัณฑ์เสียหายในคลัง -->
+    <div id="p_damaged_equipment_section_units" x-show="tab === 'units'">
+        <div class="mb-3"><div class="bg-red-50 border border-red-200 text-red-700 rounded-2xl px-4 py-2.5 text-xs font-semibold inline-flex items-center gap-2">
+            ⚠️ ครุภัณฑ์ในคลังที่เสียหายหรือปลดระวาง {{ items|length }} ชิ้น (รอส่งซ่อม {{ n_damaged }} · กำลังซ่อม {{ n_maint }} · ปลดระวาง {{ n_retired }} ชิ้น)
+        </div></div>
+
+        <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-3 mb-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+                <button type="button" id="subfilter_btn_all" @click="setSub('')" :class="sub === '' ? 'font-bold bg-blue-50 text-blue-700 border-blue-200' : 'font-semibold text-gray-600 hover:bg-gray-50 border-gray-200'" class="px-3 py-1.5 rounded-xl text-xs border">ทั้งหมด</button>
+                <button type="button" id="subfilter_btn_damaged" @click="setSub('DAMAGED')" :class="sub === 'DAMAGED' ? 'font-bold bg-blue-50 text-blue-700 border-blue-200' : 'font-semibold text-gray-600 hover:bg-gray-50 border-gray-200'" class="px-3 py-1.5 rounded-xl text-xs border">⚠️ รอส่งซ่อม</button>
+                <button type="button" id="subfilter_btn_maintenance" @click="setSub('MAINTENANCE')" :class="sub === 'MAINTENANCE' ? 'font-bold bg-blue-50 text-blue-700 border-blue-200' : 'font-semibold text-gray-600 hover:bg-gray-50 border-gray-200'" class="px-3 py-1.5 rounded-xl text-xs border">🛠️ อยู่ระหว่างส่งซ่อม</button>
+                <button type="button" id="subfilter_btn_retired" @click="setSub('RETIRED')" :class="sub === 'RETIRED' ? 'font-bold bg-blue-50 text-blue-700 border-blue-200' : 'font-semibold text-gray-600 hover:bg-gray-50 border-gray-200'" class="px-3 py-1.5 rounded-xl text-xs border">📦 ปลดระวาง</button>
+            </div>
+            <div class="flex items-center gap-2">
+                <label class="inline-flex items-center gap-2 text-xs font-semibold text-gray-700 cursor-pointer bg-gray-50 hover:bg-gray-100 border border-gray-200 px-3 py-1.5 rounded-xl transition-all select-none">
+                    <input type="checkbox" id="p_damaged_check_all" :checked="allChecked" @change="toggleAll($event.target.checked)" class="w-4 h-4 text-blue-600 rounded cursor-pointer">
+                    <span id="p_damaged_check_all_label">เลือกทั้งหมด</span>
+                </label>
             </div>
         </div>
-        {% empty %}
-        <div id="p_reports_empty" class="bg-white rounded-2xl border border-dashed border-gray-300 p-10 text-center text-gray-500">ไม่มีรายการในขณะนี้</div>
-        {% endfor %}
-    </div>
 
-    {% else %}
-    <div x-data="{ sel: [] }">
-        <div class="flex gap-2 mb-3 flex-wrap">
-            {% for v, label in filters %}
-            <a href="?tab=warehouse{% if v %}&f={{ v }}{% endif %}" class="text-xs font-semibold px-3 py-1.5 rounded-full border {% if f == v %}bg-blue-600 border-blue-600 text-white{% else %}bg-white border-gray-200 text-gray-700{% endif %}">{{ label }}</a>
-            {% endfor %}
-        </div>
-
-        <form method="post" action="{% url 'staff:damaged_action' %}" x-cloak x-show="sel.length" class="mb-3 p-3 bg-blue-50 border border-blue-200 rounded-2xl flex flex-wrap items-center justify-between gap-2" id="p_damaged_bulk">
+        <form method="post" action="{% url 'staff:damaged_action' %}" x-cloak x-show="sel.length > 0" id="p_damaged_batch_bar"
+              class="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-2xl p-3.5 mb-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
             {% csrf_token %}
-            <input type="hidden" name="ids" :value="sel.join(',')"><input type="hidden" name="next" value="{{ request.get_full_path }}">
-            <span class="text-sm font-semibold text-blue-900">เลือกแล้ว <span x-text="sel.length"></span> ชิ้น</span>
-            <div class="flex gap-2">
-                <button name="action" value="repair" class="text-xs bg-amber-500 hover:bg-amber-600 text-white font-semibold rounded-lg px-3 py-1.5">🔧 ส่งซ่อมที่เลือก</button>
-                <button name="action" value="fixed" class="text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg px-3 py-1.5">✅ ซ่อมเสร็จแล้ว</button>
-                <button name="action" value="retire" class="text-xs bg-gray-700 hover:bg-gray-800 text-white font-semibold rounded-lg px-3 py-1.5" onclick="return confirm('ปลดระวางครุภัณฑ์ที่เลือก?')">📦 ปลดระวางที่เลือก</button>
+            <input type="hidden" name="ids" :value="sel.join(',')">
+            <input type="hidden" name="next" value="{{ self_url }}">
+            <div class="flex items-center gap-2">
+                <span class="text-xs font-bold text-blue-950 flex items-center gap-1.5"><span>✓</span> เลือกแล้ว <span id="p_damaged_selected_count" class="bg-blue-600 text-white text-xs px-2 py-0.5 rounded-full font-bold" x-text="sel.length"></span> ชิ้น:</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <button name="action" value="repair" @click="batch($event, 'ส่งซ่อม')" class="bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-xl px-3.5 py-2 shadow-sm transition-all flex items-center gap-1.5"><span>🛠️</span> ส่งซ่อมที่เลือก</button>
+                <button name="action" value="fixed" @click="batch($event, 'ซ่อมเสร็จแล้ว (พร้อมใช้งาน)')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl px-3.5 py-2 shadow-sm transition-all flex items-center gap-1.5"><span>✅</span> ซ่อมเสร็จแล้วที่เลือก</button>
+                <button name="action" value="retire" @click="batch($event, 'ปลดระวาง')" class="bg-gray-700 hover:bg-gray-800 text-white text-xs font-semibold rounded-xl px-3.5 py-2 shadow-sm transition-all flex items-center gap-1.5"><span>📦</span> ปลดระวางที่เลือก</button>
+                <button type="button" @click="sel = []" class="text-xs text-gray-500 hover:text-gray-700 font-medium px-2 py-1">ยกเลิก</button>
             </div>
         </form>
 
-        <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-x-auto">
-            <table class="w-full text-sm">
-                <thead class="bg-gray-50 text-xs text-gray-500"><tr>
-                    <th class="px-3 py-2 w-10"></th><th class="text-left px-4 py-2">ครุภัณฑ์</th><th class="text-left px-4 py-2">ที่ตั้ง</th>
-                    <th class="text-left px-4 py-2">สถานะ</th><th class="text-left px-4 py-2">อาการล่าสุด</th><th class="text-left px-4 py-2">ดำเนินการ</th>
-                </tr></thead>
-                <tbody class="divide-y divide-gray-100">
-                    {% for item in items %}
-                    <tr data-item="{{ item.pk }}">
-                        <td class="px-3 py-3 text-center">{% if item.equipment.status != 'RETIRED' %}<input type="checkbox" value="{{ item.pk }}" x-model="sel" class="rounded border-gray-300 text-blue-600">{% endif %}</td>
-                        <td class="px-4 py-3"><span class="font-semibold text-gray-900">{{ item.name }}</span><span class="block font-mono text-[11px] font-bold text-blue-900">🏷️ {{ item.equipment.asset_tag }}</span></td>
-                        <td class="px-4 py-3 text-xs text-gray-600">{{ item.location|default:"-" }}</td>
-                        <td class="px-4 py-3">{% inventory_status item %}</td>
-                        <td class="px-4 py-3 text-xs text-gray-600 max-w-xs">
+        <div x-ref="units" class="space-y-3">
+            {% for item in items %}{% with st=item.equipment.status tag=item.equipment.asset_tag %}
+            <div data-unit data-id="{{ item.pk }}" data-status="{{ st }}" x-show="show($el)" :class="sel.includes('{{ item.pk }}') ? 'border-blue-400 ring-2 ring-blue-500/10' : 'border-gray-200'" class="bg-white rounded-2xl border shadow-sm p-4 hover:shadow-md transition-all">
+                <div class="flex items-start justify-between gap-4">
+                    <div class="flex items-start gap-3 flex-1">
+                        <div class="pt-1"><input type="checkbox" value="{{ item.pk }}" x-model="sel" class="w-4 h-4 text-blue-600 rounded cursor-pointer"></div>
+                        <div class="flex-1">
+                            <div class="flex flex-wrap items-center gap-2 mb-1">
+                                {% if item.image %}<img src="{{ item.image.url }}" alt="" class="w-9 h-9 rounded-lg object-cover border border-gray-200 shrink-0">{% else %}<span class="inline-flex items-center justify-center bg-gray-100 text-gray-500 rounded-lg border border-gray-200 text-sm shrink-0 w-9 h-9"></span>{% endif %}
+                                <span class="text-sm font-bold text-gray-900">{{ item.name }}</span>
+                                <span class="font-mono text-xs bg-gray-100 text-gray-700 px-1.5 py-0.5 rounded border border-gray-200 font-bold">🏷️ {{ tag }}</span>
+                                {% if st == 'DAMAGED' %}<span class="bg-red-100 text-red-700 px-2.5 py-0.5 rounded-full text-xs font-semibold border border-red-200">⚠️ เสียหาย (รอส่งซ่อม)</span>
+                                {% elif st == 'MAINTENANCE' %}<span class="bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full text-xs font-semibold border border-amber-200">🛠️ อยู่ระหว่างส่งซ่อม</span>
+                                {% else %}<span class="bg-gray-100 text-gray-700 px-2.5 py-0.5 rounded-full text-xs font-semibold border border-gray-300">📦 ปลดระวาง</span>{% endif %}
+                            </div>
+                            <p class="text-xs text-gray-500">🏠 ตำแหน่งจัดเก็บ: {{ item.location|default:"-" }}</p>
                             {% if item.latest_symptom %}
-                            {% if item.latest_symptom.location %}<p class="text-gray-500">📍 สถานที่พบชำรุด: {{ item.latest_symptom.location }}</p>{% endif %}
-                            <p class="mt-1 bg-gray-50 border border-gray-200 rounded-lg p-2 font-medium">📝 {{ item.latest_symptom.source }}: {{ item.latest_symptom.text }} · {{ item.latest_symptom.date|date:"Y-m-d H:i" }}</p>
-                            {% else %}<span class="text-gray-400">ไม่มีบันทึกอาการ</span>{% endif %}
-                        </td>
-                        <td class="px-4 py-3">
-                            {% if item.equipment.status != 'RETIRED' %}
-                            <form method="post" action="{% url 'staff:damaged_action' %}" class="flex gap-1 whitespace-nowrap">
-                                {% csrf_token %}<input type="hidden" name="ids" value="{{ item.pk }}"><input type="hidden" name="next" value="{{ request.get_full_path }}">
-                                {% if item.equipment.status == 'DAMAGED' %}<button name="action" value="repair" class="text-xs border border-amber-300 text-amber-800 rounded-lg px-2 py-1">🔧 ส่งซ่อม</button>{% endif %}
-                                <button name="action" value="fixed" class="text-xs border border-emerald-300 text-emerald-700 rounded-lg px-2 py-1">✅ ซ่อมเสร็จ</button>
-                                <button name="action" value="retire" class="text-xs border border-gray-300 text-gray-700 rounded-lg px-2 py-1" onclick="return confirm('ปลดระวาง {{ item.equipment.asset_tag }}?')">📦 ปลดระวาง</button>
-                            </form>
-                            {% else %}<span class="text-xs text-gray-400">ปลดระวางแล้ว</span>{% endif %}
-                        </td>
-                    </tr>
-                    {% empty %}
-                    <tr><td colspan="6" id="p_damaged_empty" class="px-4 py-10 text-center text-gray-500">ไม่มีรายการในขณะนี้</td></tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+                            {% if item.latest_symptom.location %}<p class="text-xs text-gray-500">📍 สถานที่พบชำรุด: {{ item.latest_symptom.location }}</p>{% endif %}
+                            <p class="text-xs text-gray-600 font-medium mt-1.5 bg-gray-50 border border-gray-200 rounded-lg p-2">📝 {{ item.latest_symptom.source }}: {{ item.latest_symptom.text }} · {{ item.latest_symptom.date|date:"Y-m-d H:i" }}</p>
+                            {% else %}<p class="text-xs text-gray-400 mt-1">ไม่มีบันทึกอาการ</p>{% endif %}
+                        </div>
+                    </div>
+                    <form method="post" action="{% url 'staff:damaged_action' %}" class="flex flex-col sm:flex-row gap-2 shrink-0">
+                        {% csrf_token %}<input type="hidden" name="ids" value="{{ item.pk }}"><input type="hidden" name="next" value="{{ self_url }}">
+                        {% if st == 'DAMAGED' %}
+                        <button name="action" value="repair" onclick="return confirm('ยืนยันเปลี่ยนสถานะรหัส {{ tag }} เป็น &quot;ส่งซ่อม&quot;?')" class="bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-700 text-xs font-semibold rounded-xl px-3.5 py-2 transition-colors flex items-center justify-center gap-1">🛠️ ส่งซ่อม</button>
+                        <button name="action" value="fixed" onclick="return confirm('ยืนยันเปลี่ยนสถานะรหัส {{ tag }} เป็น &quot;ซ่อมเสร็จแล้ว (พร้อมใช้งาน)&quot;?')" class="bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-700 text-xs font-bold rounded-xl px-3.5 py-2 transition-colors flex items-center justify-center gap-1">✅ ซ่อมเสร็จแล้ว</button>
+                        <button name="action" value="retire" onclick="return confirm('ยืนยันเปลี่ยนสถานะรหัส {{ tag }} เป็น &quot;ปลดระวาง&quot;?')" title="ไม่ต้องระบุเหตุผล" class="bg-gray-100 hover:bg-gray-200 border border-gray-300 text-gray-700 text-xs font-semibold rounded-xl px-3.5 py-2 transition-colors flex items-center justify-center gap-1">📦 ปลดระวาง</button>
+                        {% elif st == 'MAINTENANCE' %}
+                        <button name="action" value="fixed" onclick="return confirm('ยืนยันเปลี่ยนสถานะรหัส {{ tag }} เป็น &quot;ซ่อมเสร็จแล้ว (พร้อมใช้งาน)&quot;?')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl px-4 py-2 transition-colors shadow-sm flex items-center justify-center gap-1">✅ ซ่อมเสร็จแล้ว</button>
+                        <button name="action" value="retire" onclick="return confirm('ยืนยันเปลี่ยนสถานะรหัส {{ tag }} เป็น &quot;ปลดระวาง&quot;?')" title="ไม่ต้องระบุเหตุผล" class="bg-gray-100 hover:bg-gray-200 border border-gray-300 text-gray-700 text-xs font-semibold rounded-xl px-3.5 py-2 transition-colors flex items-center justify-center gap-1">📦 ปลดระวาง</button>
+                        {% else %}
+                        <button name="action" value="fixed" onclick="return confirm('ยืนยันเปลี่ยนสถานะรหัส {{ tag }} เป็น &quot;ซ่อมเสร็จแล้ว (พร้อมใช้งาน)&quot;?')" class="bg-blue-50 hover:bg-blue-100 border border-blue-300 text-blue-700 text-xs font-semibold rounded-xl px-3.5 py-2 transition-colors flex items-center justify-center gap-1">↩️ นำกลับมาใช้งาน</button>
+                        {% endif %}
+                    </form>
+                </div>
+            </div>
+            {% endwith %}{% endfor %}
+            <div id="p_damaged_empty" x-cloak x-show="visible.length === 0" class="bg-white rounded-2xl border border-dashed border-gray-300 p-12 text-center">
+                <div class="text-5xl mb-3">✅</div>
+                <p class="text-gray-700 font-semibold text-base">ไม่มีครุภัณฑ์ในหมวดนี้</p>
+                <p class="text-xs text-gray-400 mt-1">เมื่อตรวจรับคืนแล้วพบของชำรุด หรือเปลี่ยนสถานะเป็นเสียหาย/ส่งซ่อม/ปลดระวาง รายการจะแสดงที่นี่</p>
+            </div>
         </div>
     </div>
-    {% endif %}
+
+    <!-- แท็บ 2: รายการแจ้งชำรุดจากผู้ยืม -->
+    <div id="p_damaged_equipment_section_reports" x-cloak x-show="tab === 'reports'">
+        <div class="mb-4"><div class="bg-blue-50 border border-blue-200 text-blue-800 rounded-2xl px-4 py-2.5 text-xs font-semibold inline-flex items-center gap-2">
+            📩 ได้รับเรื่องแจ้งซ่อมจากผู้ยืมทั้งหมด {{ reports|length }} รายการ (รอดำเนินการ {{ n_pending_reports }} รายการ)
+        </div></div>
+        <div class="space-y-3">
+            {% for r in reports %}
+            <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-4 hover:shadow-md transition-all" data-report="{{ r.pk }}">
+                <div class="flex items-start justify-between gap-4">
+                    <div class="flex-1">
+                        <div class="flex flex-wrap items-center gap-2 mb-1.5">
+                            {% if r.item.is_equipment %}<span class="bg-blue-100 text-blue-700 font-mono text-xs font-bold px-2 py-0.5 rounded border border-blue-200">🏷️ {{ r.item.equipment.asset_tag }}</span>
+                            {% else %}<span class="bg-amber-100 text-amber-800 text-[11px] font-bold px-2 py-0.5 rounded border border-amber-200">ไม่ทราบรหัสประจำชิ้น</span>{% endif %}
+                            <span class="text-sm font-bold text-gray-900">{{ r.item_name }}</span>
+                            {% if r.status == 'PENDING' %}<span class="bg-amber-100 text-amber-800 text-xs font-semibold px-2.5 py-1 rounded-full border border-amber-200">รอตรวจสอบ</span>
+                            {% elif r.status == 'IN_PROGRESS' %}<span class="bg-blue-100 text-blue-800 text-xs font-semibold px-2.5 py-1 rounded-full border border-blue-200">กำลังดำเนินการซ่อม</span>
+                            {% else %}<span class="bg-green-100 text-green-800 text-xs font-semibold px-2.5 py-1 rounded-full border border-green-200">ซ่อมเสร็จสิ้น</span>{% endif %}
+                        </div>
+                        <div class="text-xs text-gray-600 space-y-0.5">
+                            {% if r.item.location %}<p>🏠 <b>สถานที่ตั้งเดิม:</b> {{ r.item.location }}</p>{% endif %}
+                            <p>📍 <b>สถานที่พบชำรุด:</b> <b class="text-blue-700">{{ r.location }}</b></p>
+                            <p>👤 <b>ผู้แจ้ง:</b> {{ r.student.user.name }} ({{ r.student.pk }}) · 🕒 {{ r.created_at|date:"Y-m-d H:i" }}</p>
+                        </div>
+                        <div class="bg-gray-50 rounded-xl p-3 text-xs text-gray-700 mt-2 border border-gray-100 flex gap-3">
+                            {% if r.photo %}<img src="{{ r.photo.url }}" class="w-16 h-16 object-cover rounded-lg shrink-0 border border-gray-200" alt="รูป">{% endif %}
+                            <div class="flex-1">
+                                <p class="font-semibold text-gray-700">อาการชำรุดที่พบ:</p>
+                                <p class="text-gray-800 mt-0.5">{{ r.symptom }}</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex flex-col gap-2 shrink-0">
+                        {% if r.status == 'PENDING' %}
+                        <form method="post" action="{% url 'staff:damage_report_action' r.pk 'accept' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ self_url }}?tab=reports">
+                            <button class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl px-4 py-2 transition-colors shadow-sm">🛠️ รับเรื่อง/ส่งช่าง</button></form>
+                        {% endif %}
+                        {% if r.status != 'RESOLVED' %}
+                        <form method="post" action="{% url 'staff:damage_report_action' r.pk 'close' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ self_url }}?tab=reports">
+                            <button class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl px-4 py-2 transition-colors shadow-sm">✅ ปิดงานซ่อม</button></form>
+                        {% else %}<span class="text-xs text-gray-400 text-center py-2">ปิดงานแล้ว</span>{% endif %}
+                    </div>
+                </div>
+            </div>
+            {% empty %}
+            <div class="bg-white rounded-2xl border border-dashed border-gray-300 p-12 text-center text-gray-400 text-xs">ยังไม่มีรายการแจ้งชำรุดจากผู้ยืม</div>
+            {% endfor %}
+        </div>
+    </div>
 </div>
 {% endblock %}

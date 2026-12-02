@@ -308,31 +308,21 @@ DAMAGE_FILTERS = [("", "ทั้งหมด"), ("DAMAGED", "รอส่งซ
 
 @role_required(STAFF)
 def damaged_equipment_view(request):
-    """UC-35 (DamagedEquipmentListView) · แท็บ 1 ครุภัณฑ์เสียหายในคลัง · แท็บ 2 แจ้งซ่อมจากนักศึกษา"""
-    tab = request.GET.get("tab", "warehouse")
-    ctx = {"tab": tab, "filters": DAMAGE_FILTERS}
-    if tab == "reports":
-        status = request.GET.get("status", "")
-        reports = DamageReport.objects.select_related("student__user", "item__equipment").order_by("-created_at")
-        if status in DamageReport.Status.values:
-            reports = reports.filter(status=status)
-        ctx.update({"reports": reports, "status": status, "report_statuses": DamageReport.Status.choices})
-    else:
-        f = request.GET.get("f", "")
-        items = Item.objects.filter(item_type=Item.ItemType.EQUIPMENT,
-                                    equipment__status__in=services.DAMAGE_STATUSES).select_related("equipment") \
-            .order_by("equipment__status", "equipment__asset_tag")
-        if f in dict(DAMAGE_FILTERS) and f:
-            items = items.filter(equipment__status=f)
-        items = list(items)
-        for it in items:
-            it.latest_symptom = services.latest_symptom(it)
-        ctx.update({"items": items, "f": f})
-    ctx["counts"] = {
-        "warehouse": Equipment.objects.filter(status__in=services.DAMAGE_STATUSES[:2]).count(),
-        "reports": DamageReport.objects.exclude(status=DamageReport.Status.RESOLVED).count(),
-    }
-    return render(request, "staff/damaged_equipment.html", ctx)
+    """UC-35 (DamagedEquipmentListView) · แท็บ 1 ครุภัณฑ์เสียหายในคลัง · แท็บ 2 รายการแจ้งชำรุดจากผู้ยืม (กรองในหน้า ตาม mockup)"""
+    items = list(Item.objects.filter(item_type=Item.ItemType.EQUIPMENT, equipment__status__in=services.DAMAGE_STATUSES)
+                 .select_related("equipment").order_by("equipment__status", "equipment__asset_tag"))
+    for it in items:
+        it.latest_symptom = services.latest_symptom(it)
+    reports = list(DamageReport.objects.select_related("student__user", "item__equipment").order_by("-created_at"))
+    count = lambda st: sum(1 for i in items if i.equipment.status == st)  # noqa: E731
+    return render(request, "staff/damaged_equipment.html", {
+        "items": items, "reports": reports,
+        "tab": "reports" if request.GET.get("tab") == "reports" else "units",
+        "sub": request.GET.get("f", "") if request.GET.get("f") in ("DAMAGED", "MAINTENANCE", "RETIRED") else "",
+        "n_damaged": count(Equipment.Status.DAMAGED), "n_maint": count(Equipment.Status.MAINTENANCE),
+        "n_retired": count(Equipment.Status.RETIRED),
+        "n_pending_reports": sum(1 for r in reports if r.status != DamageReport.Status.RESOLVED),
+    })
 
 
 @require_POST

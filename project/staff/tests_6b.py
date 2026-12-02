@@ -34,7 +34,6 @@ class DamagedTests(ReturnFixture):
         """ตาม mockup: อาการล่าสุดดึงจากผลตรวจรับ (RETURN_ITEM) หรือใบแจ้งชำรุดที่ยังไม่ปิด (DAMAGE_REPORT) ไม่เก็บซ้ำที่ครุภัณฑ์"""
         from borrow.models import DamageReport
         r = self.client.get(DAMAGED)
-        self.assertContains(r, "อาการล่าสุด")
         self.assertContains(r, "ตรวจรับคืน")
         _, reporter = student(8)
         DamageReport.objects.create(student=reporter, item=self.proj, item_name=self.proj.name,
@@ -69,9 +68,10 @@ class DamagedTests(ReturnFixture):
 
     def test_empty_tabs(self):
         self.act([self.proj.pk], "retire")
-        r = self.client.get(DAMAGED + "?f=DAMAGED")
-        self.assertContains(r, "ไม่มีรายการในขณะนี้")
-        self.assertContains(self.client.get(DAMAGED + "?tab=reports"), "ไม่มีรายการในขณะนี้")
+        r = self.client.get(DAMAGED + "?f=DAMAGED")  # ปลดระวางแล้ว ยังอยู่ในแท็บเดียวกัน (กรองในหน้า)
+        self.assertEqual((r.context["n_damaged"], r.context["n_retired"]), (0, 1))
+        self.assertContains(r, "ไม่มีครุภัณฑ์ในหมวดนี้")
+        self.assertContains(self.client.get(DAMAGED + "?tab=reports"), "ยังไม่มีรายการแจ้งชำรุดจากผู้ยืม")
 
     def test_student_reports_accept_and_close(self):
         rep = borrow.report_damage(self.st, "ไม่เย็น", "EN 304", other_item_name="แอร์")
