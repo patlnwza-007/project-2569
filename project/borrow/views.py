@@ -330,8 +330,8 @@ def return_notify_view(request, pk=None):
         selections = []
         for bi, left in services.returnable_lines(req):
             if request.POST.get(f"pick_{bi.pk}"):
-                qty = request.POST.get(f"qty_{bi.pk}", left) if bi.item.detail and not bi.item.is_equipment else left
-                selections.append((bi.pk, qty, request.POST.get(f"cond_{bi.pk}", ""), request.POST.get(f"desc_{bi.pk}", ""),
+                # ตาม mockup: แจ้งคืนทั้งจำนวนที่ยังค้าง (ไม่มีช่องเลือกจำนวน)
+                selections.append((bi.pk, left, request.POST.get(f"cond_{bi.pk}", ""), request.POST.get(f"desc_{bi.pk}", ""),
                                    request.FILES.get(f"photo_{bi.pk}")))
         try:
             services.notify_return(student, req, selections)

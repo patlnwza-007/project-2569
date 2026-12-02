@@ -75,7 +75,7 @@ class ReturnTests(Fixture):
         self.assertFalse(hasattr(rr, "note"))  # ERD ไม่มีหมายเหตุรวมทั้งรอบ
         ri = rr.items.get()
         # ผู้ยืมแจ้งสภาพและหมายเหตุรายชิ้น · ผลตรวจจริงของเจ้าหน้าที่ยังว่างจนกว่าจะตรวจรับ
-        self.assertEqual((ri.qty_returned, ri.declared_condition, ri.note), (2, "DAMAGED", "หัวงอ"))
+        self.assertEqual((ri.qty_returned, ri.declared_condition, ri.note), (3, "DAMAGED", "หัวงอ"))  # แจ้งคืนทั้งจำนวนที่ค้าง (ไม่มีช่องเลือกจำนวน)
         self.assertIsNone(ri.condition_status)
         self.assertEqual(ri.inspect_note, "")
         self.assertEqual(Equipment.objects.get(pk=self.proj.pk).status, Equipment.Status.BORROWED)  # ไม่ได้คืนชิ้นนี้
@@ -118,11 +118,11 @@ class ReturnTests(Fixture):
                                         f"cond_{self.proj_bi.pk}": "LOST", f"desc_{self.proj_bi.pk}": "ลืมไว้บนรถ"})
         self.assertRedirects(r, self.url)
 
-    def test_over_qty_rejected(self):
-        r = self.client.post(self.url, {f"pick_{self.hdmi_bi.pk}": "1", f"qty_{self.hdmi_bi.pk}": "9",
-                                        f"cond_{self.hdmi_bi.pk}": "NORMAL", f"photo_{self.hdmi_bi.pk}": png()})
-        self.assertContains(r, "คืนได้ 1–3")
-        self.assertFalse(ReturnRequest.objects.exists())
+    def test_qty_is_always_the_whole_outstanding_amount(self):
+        """ตาม mockup: ไม่มีช่องเลือกจำนวน · แม้ส่ง qty มา ก็แจ้งคืนทั้งจำนวนที่ค้าง"""
+        self.client.post(self.url, {f"pick_{self.hdmi_bi.pk}": "1", f"qty_{self.hdmi_bi.pk}": "9",
+                                    f"cond_{self.hdmi_bi.pk}": "NORMAL"})
+        self.assertEqual(ReturnRequest.objects.get().items.get().qty_returned, 3)
 
     def test_announce_more_while_pending(self):
         """mockup: ระหว่างรอตรวจรับ แจ้งเพิ่มชิ้นอื่นได้ · ชิ้นที่แจ้งแล้วเลือกซ้ำไม่ได้ · ใบแจ้งคืนใบเดียวต่อคำขอ"""
@@ -138,13 +138,12 @@ class ReturnTests(Fixture):
         self.client.post(self.url, {f"pick_{self.hdmi_bi.pk}": "1", f"cond_{self.hdmi_bi.pk}": "NORMAL"})
         self.assertEqual(ReturnRequest.objects.get().items.count(), 2)
 
-    def test_after_inspection_announce_the_rest(self):
-        self.client.post(self.url, {f"pick_{self.hdmi_bi.pk}": "1", f"qty_{self.hdmi_bi.pk}": "1",
-                                    f"cond_{self.hdmi_bi.pk}": "NORMAL"})
+    def test_after_inspection_item_moves_to_returned(self):
+        self.client.post(self.url, {f"pick_{self.hdmi_bi.pk}": "1", f"cond_{self.hdmi_bi.pk}": "NORMAL"})
         inspect(ReturnRequest.objects.get())
         card = next(c for c in self.client.get(self.url).context["cards"] if c["req"].pk == self.req.pk)
-        left = {x["bi"].pk: x["left"] for x in card["sel"]}
-        self.assertEqual(left[self.hdmi_bi.pk], 2)
+        self.assertEqual({x["bi"].pk for x in card["sel"]}, {self.proj_bi.pk})
+        self.assertEqual({x["bi"].pk for x in card["done_rows"]}, {self.hdmi_bi.pk})
 
     def test_cancel_notification_per_item(self):
         """UC-08 Alternative (mockup): ยกเลิกแจ้งคืนรายชิ้น · ไม่เหลือชิ้นที่แจ้ง → กลับเป็นกำลังยืม"""

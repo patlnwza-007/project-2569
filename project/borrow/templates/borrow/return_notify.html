@@ -131,13 +131,6 @@
                                 </div>
                             </div>
 
-                            {% if not item.is_equipment and x.left > 1 %}
-                            <label class="text-xs text-gray-600 flex items-center gap-2">จำนวนที่คืนรอบนี้
-                                <input type="number" name="qty_{{ bi.pk }}" min="1" max="{{ x.left }}" value="{{ x.left }}" class="w-20 border border-gray-300 rounded-lg px-2 py-1 text-sm">
-                                <span>/ {{ x.left }} {{ item.unit }}</span>
-                            </label>
-                            {% endif %}
-
                             <div x-show="cond !== 'LOST'" class="mt-2 bg-white p-2.5 rounded-xl border border-gray-200">
                                 <label class="block text-[11px] font-semibold text-gray-700 mb-1">รูปสภาพชิ้นนี้ ณ วันคืน <span class="text-gray-400 font-normal">(ไม่บังคับ)</span>:</label>
                                 <input type="file" name="photo_{{ bi.pk }}" accept="image/*" capture="environment" class="w-full text-xs text-gray-500 file:mr-2 file:py-1 file:px-2.5 file:rounded-md file:border-0 file:text-[11px] file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer">
