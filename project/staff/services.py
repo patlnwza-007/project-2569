@@ -229,6 +229,8 @@ def update_fine(return_request, custom_fine, fine_reason=""):
 
 
 def update_lost(return_item, compensation):
+    if return_item.condition_status != C.LOST:
+        raise ValidationError("แก้ค่าชดใช้ได้เฉพาะรายการที่ตรวจพบว่าสูญหาย")
     value = _money(compensation, "lost_compensation")
     return_item.lost_compensation = value if value is not None else Decimal("0.00")
     return_item.save(update_fields=["lost_compensation"])

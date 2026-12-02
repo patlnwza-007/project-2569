@@ -7,7 +7,7 @@ from decimal import Decimal
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models
-from django.db.models import Min, Sum
+from django.db.models import Min, Q, Sum
 
 from accounts.models import Staff, Student
 from catalog.models import Item
@@ -241,6 +241,14 @@ class ReturnItem(models.Model):
         db_table = "return_item"
         verbose_name = "รายการคืน (RETURN_ITEM)"
         verbose_name_plural = "รายการคืน (RETURN_ITEM)"
+        constraints = [
+            # ERD: ค่าชดใช้มีค่าได้เฉพาะเมื่อผลตรวจคือสูญหาย · 1 รายการยืมอยู่ในใบแจ้งคืนใบหนึ่งได้ครั้งเดียว
+            models.CheckConstraint(
+                condition=Q(condition_status="LOST") | Q(lost_compensation=0),
+                name="return_item_lost_compensation_only_when_lost",
+            ),
+            models.UniqueConstraint(fields=["return_request", "borrow_item"], name="return_item_unique_per_request"),
+        ]
 
     def __str__(self):
         return f"{self.borrow_item.item} × {self.qty_returned} ({self.get_condition_status_display() or self.get_declared_condition_display()})"

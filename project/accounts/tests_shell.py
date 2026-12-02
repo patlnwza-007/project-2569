@@ -161,7 +161,8 @@ class AccessGateTests(TestCase):
         """ถูกระงับระหว่าง login ค้างไว้ → ถูกบล็อกทุกหน้า"""
         auth = make_student()
         self.client.force_login(auth)
-        Student.objects.filter(pk=auth.ubu_user.pk).update(blocked=True, block_reason="ค้างคืนของเกินกำหนด")
+        Student.objects.filter(pk=auth.ubu_user.pk).update(blocked=True, block_reason="ค้างคืนของเกินกำหนด",
+                                                          blocked_by_admin=make_admin().admin_account)
         r = self.client.get(reverse("coming_soon", args=["cart"]))
         self.assertRedirects(r, reverse("accounts:blocked"))
         r = self.client.get(reverse("accounts:blocked"))
@@ -184,7 +185,8 @@ class AccessGateTests(TestCase):
 
     def test_logout_reachable_while_blocked(self):
         auth = make_student()
-        Student.objects.filter(pk=auth.ubu_user.pk).update(blocked=True)
+        Student.objects.filter(pk=auth.ubu_user.pk).update(blocked=True, block_reason="ทดสอบ",
+                                                          blocked_by_admin=make_admin().admin_account)
         self.client.force_login(auth)
         r = self.client.post(reverse("accounts:logout"))
         self.assertRedirects(r, reverse("accounts:login"))

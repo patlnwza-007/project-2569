@@ -95,7 +95,10 @@ class SSOAdapterTests(TestCase):
         self.assertNotContains(r, 'name="password1"')
 
     def test_blocked_user_rejected(self):
-        Student.objects.create(user=UbuUser.objects.create(email="b@ubu.ac.th"), blocked=True, block_reason="ค้างคืน")
+        from django.contrib.auth import get_user_model
+        admin = get_user_model().objects.create_superuser("blocker", "b@x.com", "x").admin_account
+        Student.objects.create(user=UbuUser.objects.create(email="b@ubu.ac.th"), blocked=True, block_reason="ค้างคืน",
+                               blocked_by_admin=admin)
         req = self._request()
         with self.assertRaises(ImmediateHttpResponse):
             UBUSocialAccountAdapter().pre_social_login(req, self._login("b@ubu.ac.th"))

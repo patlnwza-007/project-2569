@@ -96,3 +96,41 @@ class RoleTests(TestCase):
     def test_anonymous(self):
         from django.contrib.auth.models import AnonymousUser
         self.assertIsNone(get_role(AnonymousUser()))
+
+
+class ErdConstraintTests(TestCase):
+    """ข้อกำหนดของ ERD ที่ฐานข้อมูลบังคับให้ (CHECK / UNIQUE)"""
+
+    def test_borrower_block_fields_consistent(self):
+        admin = User.objects.create_superuser("rootc", "r@x.com", "x").admin_account
+        ubu = UbuUser.objects.create(email="c1@ubu.ac.th")
+        for bad in (dict(blocked=True, block_reason="", blocked_by_admin=admin),   # ระงับแต่ไม่มีเหตุผล
+                    dict(blocked=True, block_reason="x"),                          # ระงับแต่ไม่มีผู้สั่ง
+                    dict(blocked=False, block_reason="x"),                         # ไม่ระงับแต่มีเหตุผลค้าง
+                    dict(blocked=False, blocked_by_admin=admin)):                  # ไม่ระงับแต่มีผู้สั่งค้าง
+            with self.assertRaises(IntegrityError), transaction.atomic():
+                Student.objects.create(user=UbuUser.objects.create(email=f"c{id(bad)}@ubu.ac.th"), **bad)
+        Student.objects.create(user=ubu, blocked=True, block_reason="ค้างคืน", blocked_by_admin=admin)  # ถูกต้อง
+
+    def test_staff_assignment_only_for_override(self):
+        from django.utils import timezone
+        admin = User.objects.create_superuser("rootd", "r@x.com", "x").admin_account
+        direct = Staff.objects.create(user=UbuUser.objects.create(email="d1@ubu.ac.th"))  # ระบบกำหนดเอง ไม่มีค่าอื่น
+        self.assertFalse(direct.is_override)
+        for bad in (dict(assigned_by=admin), dict(assigned_at=timezone.now()), dict(revoked_at=timezone.now())):
+            with self.assertRaises(IntegrityError), transaction.atomic():
+                Staff.objects.create(user=UbuUser.objects.create(email=f"d{id(bad)}@ubu.ac.th"), **bad)
+        Staff.objects.create(user=UbuUser.objects.create(email="d2@ubu.ac.th"), is_override=True, assigned_by=admin,
+                             assigned_at=timezone.now(), revoked_at=timezone.now())  # Override ใช้ได้ทุกฟิลด์
+
+    def test_decided_request_needs_decider(self):
+        from django.utils import timezone
+
+        from .models import StaffRequest
+        student = Student.objects.create(user=UbuUser.objects.create(email="e1@ubu.ac.th"))
+        for st in ("APPROVED", "REJECTED"):
+            with self.assertRaises(IntegrityError), transaction.atomic():
+                StaffRequest.objects.create(user=student, status=st)
+        StaffRequest.objects.create(user=student, status="CANCELLED")  # ยกเลิกเองไม่ต้องมีผู้พิจารณา
+        admin = User.objects.create_superuser("roote", "r@x.com", "x").admin_account
+        StaffRequest.objects.create(user=student, status="REJECTED", decided_by=admin, decided_at=timezone.now())

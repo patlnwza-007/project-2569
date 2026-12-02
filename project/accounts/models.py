@@ -106,8 +106,17 @@ class Student(models.Model):
 
     class Meta:
         db_table = "student"
-        verbose_name = "นักศึกษา (STUDENT)"
-        verbose_name_plural = "นักศึกษา (STUDENT)"
+        verbose_name = "ผู้ยืม (BORROWER)"
+        verbose_name_plural = "ผู้ยืม (BORROWER)"
+        constraints = [
+            # ERD: blocked = true ต้องมีเหตุผลและแอดมินผู้สั่ง · blocked = false ทั้งสองต้องว่าง
+            models.CheckConstraint(
+                condition=(Q(blocked=True) & ~Q(block_reason="") & Q(blocked_by_admin__isnull=False))
+                | (Q(blocked=False) & Q(block_reason="") & Q(blocked_by_admin__isnull=True)),
+                name="borrower_block_fields_consistent",
+                violation_error_message="การระงับสิทธิ์ต้องมีเหตุผลและแอดมินผู้สั่ง (และเมื่อไม่ระงับต้องไม่มีทั้งสองค่า)",
+            ),
+        ]
 
     def __str__(self):
         return f"{self.user}"
@@ -137,6 +146,17 @@ class Staff(models.Model):
         db_table = "staff"
         verbose_name = "เจ้าหน้าที่ (STAFF)"
         verbose_name_plural = "เจ้าหน้าที่ (STAFF)"
+        constraints = [
+            # ERD: ผู้แต่งตั้ง/วันที่แต่งตั้ง/วันที่ยกเลิกสิทธิ์ มีค่าได้เฉพาะเมื่อได้สิทธิ์จากแอดมิน (is_override = true)
+            models.CheckConstraint(
+                condition=Q(is_override=True) | (Q(assigned_by__isnull=True) & Q(assigned_at__isnull=True)),
+                name="staff_assigned_only_when_override",
+            ),
+            models.CheckConstraint(
+                condition=Q(is_override=True) | Q(revoked_at__isnull=True),
+                name="staff_revoked_only_when_override",
+            ),
+        ]
 
     def __str__(self):
         return str(self.user)
@@ -178,6 +198,12 @@ class StaffRequest(models.Model):
         constraints = [
             models.UniqueConstraint(
                 fields=["user"], condition=Q(status="PENDING"), name="staff_request_one_pending_per_user",
+            ),
+            # ERD: ผู้พิจารณาและวันที่พิจารณาต้องมีค่าเมื่ออนุมัติหรือปฏิเสธ (ยกเลิกเองไม่ต้องมี)
+            models.CheckConstraint(
+                condition=Q(status__in=["PENDING", "CANCELLED"])
+                | (Q(decided_by__isnull=False) & Q(decided_at__isnull=False)),
+                name="staff_request_decided_fields_when_decided",
             ),
         ]
 

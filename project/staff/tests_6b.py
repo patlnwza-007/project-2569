@@ -3,7 +3,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from borrow import services as borrow
-from borrow.models import DamageReport, Queue
+from borrow.models import DamageReport, Queue, ReturnItem
 from catalog.models import Equipment
 
 from . import services
@@ -182,3 +182,15 @@ class BorrowingListTests(ReturnFixture):
         self.assertIn("borrowing", [m["key"] for m in r.context["nav_menu"]])
         self.client.force_login(self.s_auth)
         self.assertEqual(self.client.get(reverse("staff:borrowing_list")).status_code, 403)
+
+
+class UpdateLostGuardTests(ReturnFixture):
+    def test_cannot_set_compensation_on_item_that_is_not_lost(self):
+        """ERD: ค่าชดใช้มีได้เฉพาะเมื่อผลตรวจเป็นสูญหาย (ตรวจที่โปรแกรมก่อนถึง CHECK ของฐานข้อมูล)"""
+        from django.core.exceptions import ValidationError
+
+        from staff import services
+        self.confirm([(self.proj_bi, 1, "NORMAL")])
+        ri = ReturnItem.objects.get()
+        with self.assertRaises(ValidationError):
+            services.update_lost(ri, "500")

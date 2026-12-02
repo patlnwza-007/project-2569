@@ -126,9 +126,12 @@ class StaffPendingGateTests(TestCase):
         self.assertEqual(r.status_code, 302)
 
     def test_released_after_decision(self):
+        from .models import Admin
+        from .services import decide_staff_request
+        from .tests_shell import make_admin
+        make_admin()
         req = self._request()
-        req.status = "REJECTED"
-        req.save()
+        decide_staff_request(Admin.objects.first(), req.pk, False, "ไม่ผ่าน")
         self.assertEqual(self.client.get(reverse("accounts:profile")).status_code, 200)
 
     def test_cancel_request_releases_user_and_allows_new_request(self):
