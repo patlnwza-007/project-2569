@@ -30,9 +30,19 @@ def available_roles(auth_user):
     roles = []
     if ubu.is_staff_member:
         roles.append(STAFF)
-    if ubu.is_student:
+    if ubu.is_student and not _staff_only_by_signup_request(ubu):
         roles.append(STUDENT)
     return roles
+
+
+def _staff_only_by_signup_request(ubu):
+    """ขอสิทธิ์เจ้าหน้าที่ตอนกรอกข้อมูลครั้งแรกและแอดมินอนุมัติแล้ว → เป็นเจ้าหน้าที่อย่างเดียว
+    (ไม่มีโหมดผู้ยืมและไม่มีปุ่มสลับ) · ผู้ยืมที่ขอจากหน้าโปรไฟล์ยังเป็นทั้งสองบทบาท (UC-40)"""
+    if not ubu.is_staff_member or not ubu.is_student:
+        return False
+    from .models import StaffRequest
+    latest = ubu.student.staff_requests.filter(status=StaffRequest.Status.APPROVED).order_by("-decided_at", "-pk").first()
+    return bool(latest and latest.at_signup)
 
 
 def get_role(auth_user):

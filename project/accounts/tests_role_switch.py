@@ -166,3 +166,35 @@ class StaffPendingGateTests(TestCase):
         from .models import StaffRequest
         self.client.post(reverse("accounts:staff_request"), {"reason": "x"})
         self.assertFalse(StaffRequest.objects.get().at_signup)
+
+
+class StaffOnlyAfterSignupRequestTests(TestCase):
+    """UC-40: อนุมัติคำขอที่ส่งตอนสมัคร → เจ้าหน้าที่อย่างเดียว · ขอจากโปรไฟล์ → ทั้งสองบทบาท"""
+
+    def _approved(self, at_signup):
+        from .models import Admin, StaffRequest
+        from .roles import available_roles
+        from .services import decide_staff_request
+        from .tests_shell import make_admin, make_student
+        make_admin()  # สร้างแถวแอดมินผู้พิจารณา
+        auth = make_student()
+        req = StaffRequest.objects.create(user=auth.ubu_user.student, reason="x", at_signup=at_signup)
+        decide_staff_request(Admin.objects.first(), req.pk, True)
+        auth.refresh_from_db()
+        return auth, available_roles(auth)
+
+    def test_signup_request_becomes_staff_only(self):
+        auth, roles = self._approved(at_signup=True)
+        self.assertEqual(roles, ["staff"])
+        self.client.force_login(auth)
+        r = self.client.get(reverse("staff:dashboard"))
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.context["switch_roles"], [])  # ไม่มีปุ่มสลับ
+        self.assertEqual(self.client.get(reverse("borrow:request_list")).status_code, 403)  # ไม่มีโหมดผู้ยืม
+
+    def test_profile_request_becomes_both_roles(self):
+        auth, roles = self._approved(at_signup=False)
+        self.assertEqual(set(roles), {"staff", "student"})
+        self.client.force_login(auth)
+        r = self.client.get(reverse("staff:dashboard"))
+        self.assertEqual(len(r.context["switch_roles"]), 2)
