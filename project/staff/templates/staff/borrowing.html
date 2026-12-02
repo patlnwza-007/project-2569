@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{# UC-41 ติดตามสิ่งของที่กำลังยืม · mockup page-borrowing.html #}
+
+{% block title %}กำลังยืม · YuemDee{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto" x-data="{ view: 'item', tab: 'all', q: '',
+        ok(el) {
+            const q = this.q.trim().toLowerCase();
+            if (this.tab === 'overdue' && el.dataset.late !== '1') return false;
+            if (this.tab === 'special' && el.dataset.special !== '1') return false;
+            return !q || el.dataset.search.includes(q);
+        } }">
+    <h1 class="text-2xl font-bold text-gray-800">กำลังยืม</h1>
+    <p class="text-sm text-gray-500 mt-0.5 mb-4">ครุภัณฑ์และวัสดุคงทนที่ยังไม่คืน เรียงตามกำหนดคืน</p>
+
+    <div id="p_borrowing_views" class="inline-flex gap-1 bg-gray-100 rounded-lg p-1 mb-3">
+        <button type="button" @click="view = 'item'" :class="view === 'item' ? 'bg-white shadow-sm font-semibold text-blue-700' : 'text-gray-600'" class="text-sm px-4 py-1 rounded-md cursor-pointer">รายชิ้น</button>
+        <button type="button" @click="view = 'person'" :class="view === 'person' ? 'bg-white shadow-sm font-semibold text-blue-700' : 'text-gray-600'" class="text-sm px-4 py-1 rounded-md cursor-pointer">รายบุคคล</button>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2 mb-4">
+        <div id="p_borrowing_tabs" class="flex flex-wrap gap-2">
+            <button type="button" @click="tab = 'all'" :class="tab === 'all' ? 'bg-blue-600 border-blue-600 text-white font-semibold' : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50'" class="text-sm px-3 py-1.5 rounded-lg border cursor-pointer">ทั้งหมด ({{ counts.all }})</button>
+            <button type="button" @click="tab = 'overdue'" :class="tab === 'overdue' ? 'bg-blue-600 border-blue-600 text-white font-semibold' : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50'" class="text-sm px-3 py-1.5 rounded-lg border cursor-pointer">เกินกำหนด ({{ counts.overdue }})</button>
+            <button type="button" @click="tab = 'special'" :class="tab === 'special' ? 'bg-blue-600 border-blue-600 text-white font-semibold' : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50'" class="text-sm px-3 py-1.5 rounded-lg border cursor-pointer">ยืมพิเศษ ({{ counts.special }})</button>
+        </div>
+        <input id="p_borrowing_q" x-model="q" placeholder="ค้นหาชื่อของ / รหัสครุภัณฑ์ / ชื่อผู้ยืม / เลขคำขอ"
+               class="flex-1 min-w-[240px] border border-gray-300 rounded-lg px-3 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+    </div>
+
+    <!-- มุมมองรายชิ้น -->
+    <div x-show="view === 'item'" x-ref="items" class="space-y-3">
+        {% for x in rows %}{% with r=x.req bi=x.bi item=x.item b=x.borrower %}
+        <div data-row data-late="{{ x.late|yesno:'1,0' }}" data-special="{{ r.is_special|yesno:'1,0' }}" data-search="{{ x.search }}" x-show="ok($el)"
+             class="bg-white rounded-2xl border {% if x.late %}border-red-300{% else %}border-gray-200{% endif %} shadow-sm p-4">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    {% if item.image %}<img src="{{ item.image.url }}" alt="" class="w-12 h-12 rounded-xl object-cover border border-gray-200 shrink-0">{% else %}<span class="inline-flex items-center justify-center bg-gray-100 text-gray-500 rounded-xl border border-gray-200 shrink-0 w-12 h-12"></span>{% endif %}
+                    <div>
+                        <p class="font-bold text-sm text-gray-900">{{ item.name }}</p>
+                        <p class="text-xs text-gray-500">{% if x.tag %}<span class="font-mono">{{ x.tag }}</span> · {% endif %}จำนวน {{ bi.qty }} {{ item.unit|default:"ชิ้น" }}</p>
+                    </div>
+                </div>
+                {% if x.pending %}<span class="bg-amber-100 text-amber-800 text-xs font-bold px-2.5 py-0.5 rounded-full">รอตรวจรับคืน</span>
+                {% else %}<span class="bg-indigo-50 text-indigo-700 text-xs font-bold px-2.5 py-0.5 rounded-full">กำลังยืม</span>{% endif %}
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mt-3 pt-3 border-t border-gray-100 text-xs">
+                <div>
+                    <p class="text-gray-400 font-semibold">ผู้ยืม</p>
+                    <p class="font-semibold text-gray-800">{{ b.name }}</p>
+                    <p class="text-gray-500">📞 {{ b.phone|default:"-" }}</p>
+                    <p class="text-gray-500">{{ b.email|default:"-" }}</p>
+                </div>
+                <div>
+                    <p class="text-gray-400 font-semibold">กำหนดคืน</p>
+                    <p class="font-bold {% if x.late %}text-red-600{% else %}text-gray-800{% endif %}">{{ x.due|date:"Y-m-d" }}</p>
+                    <p class="{% if x.late %}text-red-600 font-bold{% else %}text-gray-500{% endif %}">{% if x.pending %}แจ้งคืนแล้ว{% elif x.left < 0 %}เกิน {{ x.late_days }} วัน{% elif x.left == 0 %}ครบกำหนดวันนี้{% else %}อีก {{ x.left }} วัน{% endif %}</p>
+                    <p class="text-gray-400 mt-1">ปล่อยของ {{ r.approved_at|date:"Y-m-d H:i"|default:"-" }}</p>
+                </div>
+                <div>
+                    <p class="text-gray-400 font-semibold">ที่อยู่ปัจจุบัน</p>
+                    {% if bi.current_location %}
+                    <p class="font-semibold text-gray-800">📍 {{ bi.current_location }}</p>
+                    <p class="text-gray-400">แจ้งเมื่อ {{ bi.moved_at|date:"Y-m-d H:i"|default:"-" }}</p>
+                    {% else %}
+                    <p class="text-gray-500">ยังไม่แจ้งย้าย</p>
+                    <p class="text-gray-400">ที่ตั้งประจำ: {{ item.location|default:"-" }}</p>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3 mt-3 text-xs">
+                <span class="font-mono text-gray-500">คำขอ #{{ r.pk }}</span>
+                {% if r.is_special %}<span class="bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full font-semibold">⚡ ยืมพิเศษ</span>{% endif %}
+                {% if bi.initial_photo %}<a href="{{ bi.initial_photo.url }}" target="_blank" class="text-blue-600 hover:underline">📷 รูปก่อนยืม</a>{% endif %}
+                <a href="{% url 'staff:history_detail' r.pk %}" class="ml-auto text-blue-600 font-semibold hover:underline">ดูรายละเอียดคำขอ →</a>
+            </div>
+        </div>
+        {% endwith %}{% endfor %}
+        <div x-cloak x-show="[...$refs.items.querySelectorAll('[data-row]')].every(el => !ok(el))" class="bg-white rounded-2xl border border-dashed border-gray-300 p-10 text-center text-sm text-gray-500">ไม่มีรายการ</div>
+    </div>
+
+    <!-- มุมมองรายบุคคล -->
+    <div x-cloak x-show="view === 'person'" x-ref="people" class="space-y-3">
+        {% for g in people %}
+        <div data-group x-data="{ get vis() { this.tab; this.q; return [...this.$el.querySelectorAll('[data-prow]')].filter(el => ok(el)) } }" x-show="vis.length > 0"
+             class="bg-white rounded-2xl border {% if g.late %}border-red-300{% else %}border-gray-200{% endif %} shadow-sm p-4 text-xs">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                    <p class="font-bold text-sm text-gray-800">{{ g.borrower.name }}</p>
+                    <p class="text-gray-500">📞 {{ g.borrower.phone|default:"-" }} · {{ g.borrower.email|default:"-" }}</p>
+                </div>
+                <p class="font-semibold text-gray-700"><span x-text="vis.length"></span> รายการ<template x-if="vis.filter(el => el.dataset.late === '1').length"><span class="text-red-600"> · เกินกำหนด <span x-text="vis.filter(el => el.dataset.late === '1').length"></span></span></template></p>
+            </div>
+            <ul class="divide-y divide-gray-100 mt-2">
+                {% for x in g.rows %}
+                <li data-prow data-late="{{ x.late|yesno:'1,0' }}" data-special="{{ x.req.is_special|yesno:'1,0' }}" data-search="{{ x.search }}" x-show="ok($el)" class="flex flex-wrap items-center justify-between gap-2 py-2">
+                    <span>{{ x.item.name }}{% if x.tag %} <span class="font-mono text-gray-500">{{ x.tag }}</span>{% endif %} · {{ x.bi.qty }} {{ x.item.unit|default:"ชิ้น" }}</span>
+                    <span class="flex flex-wrap items-center gap-2">
+                        <span class="font-mono {% if x.late %}text-red-600 font-bold{% else %}text-gray-700{% endif %}">{{ x.due|date:"Y-m-d" }}</span>
+                        <span class="{% if x.late %}text-red-600 font-bold{% else %}text-gray-500{% endif %}">{% if x.pending %}รอตรวจรับคืน{% elif x.left < 0 %}เกิน {{ x.late_days }} วัน{% elif x.left == 0 %}ครบกำหนดวันนี้{% else %}อีก {{ x.left }} วัน{% endif %}</span>
+                        <a href="{% url 'staff:history_detail' x.req.pk %}" class="text-blue-600 hover:underline">คำขอ #{{ x.req.pk }}</a>
+                    </span>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endfor %}
+        <div x-cloak x-show="[...$refs.people.querySelectorAll('[data-prow]')].every(el => !ok(el))" class="bg-white rounded-2xl border border-dashed border-gray-300 p-10 text-center text-sm text-gray-500">ไม่มีรายการ</div>
+    </div>
+</div>
+{% endblock %}

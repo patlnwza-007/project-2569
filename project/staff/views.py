@@ -90,6 +90,14 @@ def pending_requests_view(request):
         .prefetch_related(Prefetch("items", queryset=ITEMS)).order_by("created_at")
     if q:
         reqs = reqs.filter(_search(q)).distinct()
+    reqs = list(reqs)
+    for r in reqs:  # ค้นหาทันทีในหน้า (ตาม mockup): เลขคำขอ ชื่อ อีเมล ชื่อสิ่งของ รหัสครุภัณฑ์
+        parts = [str(r.pk), r.student.user.name, r.student.user.email]
+        for bi in r.items.all():
+            parts.append(bi.item.name)
+            if bi.item.is_equipment:
+                parts.append(bi.item.equipment.asset_tag)
+        r.search_text = " ".join(p for p in parts if p).lower()
     return render(request, "staff/pending_requests.html", {"reqs": reqs, "q": q, "today": timezone.localdate()})
 
 
@@ -123,6 +131,44 @@ def request_reject_view(request, pk):
     return redirect("staff:pending_requests")
 
 
+# ---- UC-41 กำลังยืม -----------------------------------------------------------
+@role_required(STAFF)
+def borrowing_list_view(request):
+    """UC-41 (BorrowingListView) · ของที่ยังไม่คืน รายชิ้น/รายบุคคล เรียงตามกำหนดคืน (ไม่มีการแก้ไขข้อมูล)"""
+    today = timezone.localdate()
+    reqs = BorrowRequest.objects.filter(status__in=[S.BORROWING, S.RETURN_PENDING]) \
+        .select_related("student__user", "approved_by") \
+        .prefetch_related(Prefetch("items", queryset=ITEMS), "return_requests__items")
+    rows = []
+    for r in reqs:
+        announced = {ri.borrow_item_id for rr in r.return_requests.all()
+                     if rr.status == ReturnRequest.Status.RETURN_PENDING for ri in rr.items.all()}
+        for bi in r.items.all():
+            if not bi.item.is_returnable or not bi.due_date or bi.qty_outstanding <= 0:
+                continue
+            left = (bi.due_date - today).days
+            pending = bi.pk in announced
+            rows.append({
+                "req": r, "bi": bi, "item": bi.item, "borrower": r.student.user, "due": bi.due_date, "left": left,
+                "pending": pending, "late": (not pending) and left < 0, "late_days": -left,
+                "tag": bi.item.equipment.asset_tag if bi.item.is_equipment else "",
+                "search": " ".join(x for x in [bi.item.name, bi.item.equipment.asset_tag if bi.item.is_equipment else "",
+                                               r.student.user.name, str(r.pk)] if x).lower(),
+            })
+    rows.sort(key=lambda x: x["due"])
+    groups = {}
+    for x in rows:
+        g = groups.setdefault(x["req"].student_id, {"borrower": x["borrower"], "rows": [], "late": 0})
+        g["rows"].append(x)
+        g["late"] += 1 if x["late"] else 0
+    people = sorted(groups.values(), key=lambda g: (not g["late"], g["rows"][0]["due"]))
+    return render(request, "staff/borrowing.html", {
+        "rows": rows, "people": people,
+        "counts": {"all": len(rows), "overdue": sum(1 for x in rows if x["late"]),
+                   "special": sum(1 for x in rows if x["req"].is_special)},
+    })
+
+
 # ---- UC-18 + UC-36 ----------------------------------------------------------
 @role_required(STAFF)
 def return_list_view(request):
@@ -150,10 +196,16 @@ def return_list_view(request):
         rows = []
         for bi, left, d in lines:
             until = services.announce_date(pending) if d else today  # แจ้งคืนแล้วคิดถึงวันที่แจ้ง
-            rows.append({"bi": bi, "left": left, "declared": d,
+            rows.append({"bi": bi, "left": left, "declared": d, "price_total": (bi.item.purchase_price or 0) * left,
                          "fine_preview": borrow.compute_fine(bi, until, left),
                          "late_days": max(0, (until - bi.due_date).days) if bi.due_date else 0})
+        parts = [str(r.pk), r.student.user.name, r.student.user.email, r.student.student_id or ""]
+        for bi, _, _ in lines:
+            parts.append(bi.item.name)
+            if bi.item.is_equipment:
+                parts.append(bi.item.equipment.asset_tag)
         cards.append({"req": r, "pending": pending, "rows": rows, "overdue": overdue, "partial": partial,
+                      "search_text": " ".join(x for x in parts if x).lower(),
                       "returned": sum(bi.qty_returned for bi in r.items.all() if bi.item.is_returnable),
                       "total": sum(bi.qty for bi in r.items.all() if bi.item.is_returnable)})
     ctx["cards"] = cards
@@ -324,49 +376,71 @@ def damage_report_action_view(request, pk, action):
 
 @role_required(STAFF, ADMIN)  # แอดมินดูได้ด้วย (ผู้ใช้เลือก 2026-11-16)
 def all_history_view(request):
-    """UC-19 (StaffHistoryAllView) · แท็บตามคำขอ / แท็บติดตามรายชิ้น · ค้นหา + กรองสถานะ + ช่วงวันที่"""
-    tab = request.GET.get("tab", "requests")
-    q, status = request.GET.get("q", "").strip(), request.GET.get("status", "")
-    d_from, d_to = request.GET.get("from", ""), request.GET.get("to", "")
-    keep = request.GET.copy()
-    keep.pop("page", None)
-    ctx = {"tab": tab, "q": q, "status": status, "from": d_from, "to": d_to, "page_query": keep.urlencode(),
-           "today": timezone.localdate()}
-    if tab == "units":
-        units = Item.objects.filter(item_type=Item.ItemType.EQUIPMENT).select_related("equipment") \
-            .order_by("equipment__asset_tag")
-        if q:
-            units = units.filter(Q(name__icontains=q) | Q(equipment__asset_tag__icontains=q)
-                                 | Q(borrow_items__borrow_request__student__user__name__icontains=q)
-                                 | Q(borrow_items__borrow_request__student__student_id__icontains=q)).distinct()
-        if status in Equipment.Status.values:
-            units = units.filter(equipment__status=status)
-        page = Paginator(units, 30).get_page(request.GET.get("page"))
-        rows = []
-        for item in page:
-            loan = borrow.current_loan(item) if item.equipment.status in (
-                Equipment.Status.BORROWED, Equipment.Status.RETURN_PENDING) else None
-            if loan is None and item.equipment.status in (Equipment.Status.BORROWED, Equipment.Status.RETURN_PENDING):
-                loan = ITEMS.filter(item=item, borrow_request__status__in=[S.PENDING, S.BORROWING, S.RETURN_PENDING]) \
-                    .select_related("borrow_request__student__user").order_by("-borrow_request__created_at").first()
-            rows.append({"item": item, "loan": loan})
-        ctx.update({"page": page, "rows": rows, "statuses": Equipment.Status.choices})
-    else:
-        reqs = BorrowRequest.objects.select_related("student__user") \
-            .prefetch_related(Prefetch("items", queryset=ITEMS), "return_requests").order_by("-created_at")
-        if q:
-            reqs = reqs.filter(_search(q)).distinct()
-        if status in S.values:
-            reqs = reqs.filter(status=status)
-        try:
-            if d_from:
-                reqs = reqs.filter(created_at__date__gte=date.fromisoformat(d_from))
-            if d_to:
-                reqs = reqs.filter(created_at__date__lte=date.fromisoformat(d_to))
-        except ValueError:
-            messages.error(request, "รูปแบบวันที่ไม่ถูกต้อง")
-        ctx.update({"page": Paginator(reqs, 30).get_page(request.GET.get("page")), "statuses": S.choices})
-    return render(request, "staff/all_history.html", ctx)
+    """UC-19 (StaffHistoryAllView) · แท็บตามใบคำขอ / ติดตามสิ่งของรายชิ้น · ค้นหา กรองสถานะ ช่วงวันที่ (กรองในหน้า ตาม mockup)"""
+    C = ReturnItem.Condition
+    today = timezone.localdate()
+    reqs = BorrowRequest.objects.select_related("student__user") \
+        .prefetch_related(Prefetch("items", queryset=ITEMS), "return_requests__items").order_by("-created_at")
+    req_rows, item_rows = [], []
+    for r in reqs:
+        announced, done = set(), {}
+        for rr in r.return_requests.all():
+            for ri in rr.items.all():
+                if rr.status == ReturnRequest.Status.RETURN_PENDING:
+                    announced.add(ri.borrow_item_id)
+                elif rr.status == ReturnRequest.Status.RETURNED:
+                    done[ri.borrow_item_id] = ri
+        loaned = r.status in (S.BORROWING, S.RETURN_PENDING)
+        stu = r.student.user
+        summary, overdue_days, tags = [], 0, []
+        for bi in r.items.all():
+            item = bi.item
+            tag = item.equipment.asset_tag if item.is_equipment else ""
+            if tag:
+                tags.append(tag)
+            out = bi.qty_outstanding
+            returned = item.is_returnable and out == 0
+            summary.append({"item": item, "tag": tag, "bi": bi, "returned": returned,
+                            "due": bi.due_date if item.is_returnable and not returned else None})
+            late = loaned and item.is_returnable and out > 0 and bi.pk not in announced and bi.due_date \
+                and bi.due_date < today
+            if late:
+                overdue_days = max(overdue_days, (today - bi.due_date).days)
+            # สถานะรายชิ้น (mockup): สูญหาย / ชำรุด / คืนแล้ว / เบิกจ่าย / รอตรวจรับ / เกินกำหนด / กำลังยืม / ตามสถานะคำขอ
+            dn = done.get(bi.pk)
+            if dn and dn.condition_status == C.LOST:
+                key = "LOST"
+            elif dn and dn.condition_status == C.DAMAGED:
+                key = "DAMAGED"
+            elif returned or (r.status == S.RETURNED and item.is_returnable):
+                key = "RETURNED"
+            elif r.status in (S.PENDING, S.REJECTED, S.CANCELLED, S.EXPIRED):
+                key = r.status
+            elif r.status == S.ISSUED or item.is_material:
+                key = "ISSUED"
+            elif bi.pk in announced:
+                key = "RETURN_PENDING"
+            elif loaned:
+                key = "OVERDUE" if late else "BORROWING"
+            else:
+                key = r.status
+            item_rows.append({
+                "req": r, "bi": bi, "item": item, "borrower": stu, "key": key, "tag": tag, "late": bool(late),
+                "late_days": (today - bi.due_date).days if late else 0, "due": bi.due_date if item.is_returnable else None,
+                "search": " ".join(x for x in [item.name, tag, stu.name, stu.email, str(r.pk)] if x).lower(),
+                "date": r.created_at.date().isoformat(),
+            })
+        req_rows.append({
+            "req": r, "borrower": stu, "items": summary, "overdue": overdue_days > 0, "overdue_days": overdue_days,
+            "search": " ".join(x for x in [str(r.pk), stu.name, stu.email, r.student.student_id or ""]
+                               + [i["item"].name for i in summary] + tags if x).lower(),
+            "date": r.created_at.date().isoformat(),
+        })
+    return render(request, "staff/all_history.html", {
+        "req_rows": req_rows, "item_rows": item_rows, "today": today,
+        "q": request.GET.get("q", "").strip(), "status": request.GET.get("status", ""),
+        "from": request.GET.get("from", ""), "to": request.GET.get("to", ""),
+    })
 
 
 @role_required(STAFF, ADMIN)  # แอดมินดูได้ด้วย (ผู้ใช้เลือก 2026-11-16)

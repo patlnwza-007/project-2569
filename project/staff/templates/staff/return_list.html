@@ -2,100 +2,209 @@
 {% load humanize borrow_tags %}
 {# UC-18 ตรวจรับคืน + UC-36 ค่าปรับ · mockup page-return-list.html #}
 
-{% block title %}รับคืนสิ่งของ · YuemDee{% endblock %}
+{% block title %}รับคืนครุภัณฑ์ · YuemDee{% endblock %}
 
 {% block content %}
-<div class="max-w-5xl mx-auto">
-    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+<div class="max-w-5xl mx-auto space-y-6" x-data="{ q: '{{ q|escapejs }}', photo: null }">
+
+    <div class="bg-white p-6 rounded-3xl border border-gray-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-            <h1 class="text-2xl font-bold text-gray-900">ตรวจรับคืนสิ่งของ</h1>
-            <p class="text-sm text-gray-500 mt-0.5">ตรวจสอบรายการและสภาพสิ่งของที่ผู้ยืมแจ้งคืนในระบบ</p>
+            <div class="flex items-center gap-2">
+                <span class="text-2xl">↩️</span>
+                <h1 class="text-2xl font-bold text-gray-900">ตรวจรับคืนสิ่งของ</h1>
+            </div>
+            <p class="text-sm text-gray-500 mt-1">ตรวจสอบรายการและสภาพสิ่งของที่ผู้ยืมแจ้งคืนในระบบ</p>
         </div>
-        <form method="get" class="flex gap-2">
-            <input name="q" value="{{ q }}" placeholder="เลขคำขอ / ชื่อ / รหัส นศ. / รหัสครุภัณฑ์" class="border border-gray-300 rounded-xl px-3 py-2 text-sm w-64">
-            <button class="bg-gray-800 text-white text-sm font-semibold rounded-xl px-4">ค้นหา</button>
-        </form>
+        <div class="flex items-center gap-2 shrink-0">
+            <span class="text-xs bg-amber-50 text-amber-900 font-bold px-3.5 py-2 rounded-2xl border border-amber-200 flex items-center gap-2 shadow-xs">
+                <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+                <span>รอตรวจรับคืน:</span>
+                <strong id="p_rl_pending_counter" class="font-mono text-sm font-bold text-amber-950">{{ cards|length }}</strong>
+                <span>คำขอ</span>
+            </span>
+        </div>
     </div>
 
-    <div class="space-y-4">
-        {% for card in cards %}
-        {% with r=card.req %}
-        <form method="post" action="{% url 'staff:return_confirm' r.pk %}" data-request="{{ r.pk }}" data-source="notified"
-              class="bg-white rounded-2xl shadow-sm border-2 border-purple-300"
-              x-data="{ open: true, all(on) { $el.querySelectorAll('[data-receive]').forEach(c => { c.checked = on; c.dispatchEvent(new Event('change')) }) } }">
+    <div class="mb-4">
+        <input type="text" id="p_rl_search" x-model="q" autocomplete="off" placeholder="ค้นหาเลขคำขอ / ชื่อผู้ยืม / ชื่อของ / รหัสครุภัณฑ์"
+               class="w-full bg-white border border-gray-300 rounded-2xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500">
+    </div>
+
+    {% if cards %}
+    <div x-cloak x-show="q.trim() && [...$refs.list.querySelectorAll('[data-request]')].every(c => !c.dataset.search.includes(q.trim().toLowerCase()))"
+         id="p_return_no_match" class="bg-white rounded-3xl border border-dashed border-gray-300 p-12 text-center shadow-xs">
+        <div class="text-5xl mb-3">↩️</div>
+        <p class="text-gray-800 font-bold text-base">ไม่พบรายการที่ค้นหา</p>
+        <p class="text-xs text-gray-400 mt-1">ลองค้นหาด้วยคำค้นอื่น เช่น เลขคำขอ ชื่อผู้ยืม หรือรหัสครุภัณฑ์</p>
+    </div>
+    {% endif %}
+
+    <div x-ref="list" class="space-y-5">
+        {% for card in cards %}{% with r=card.req %}
+        <form method="post" action="{% url 'staff:return_confirm' r.pk %}" data-request="{{ r.pk }}" data-source="notified" data-search="{{ card.search_text }}"
+              x-show="!q.trim() || $el.dataset.search.includes(q.trim().toLowerCase())"
+              @input="tick++" @change="tick++"
+              x-data="{ tick: 0,
+                  all(on) { this.$el.closest('form[data-request]').querySelectorAll('[data-receive]').forEach(c => { c.checked = on; c.dispatchEvent(new Event('change', { bubbles: true })) }) },
+                  get sum() {
+                      this.tick;
+                      const lines = []; let computed = 0, lost = 0;
+                      this.$el.closest('form[data-request]').querySelectorAll('[data-row]').forEach(row => {
+                          if (!row.querySelector('[data-receive]').checked) return;
+                          const cond = (row.querySelector('input[type=radio]:checked') || {}).value;
+                          if (cond === 'LOST') {
+                              const a = Number(row.querySelector('[data-lost]').value || 0);
+                              lost += a; lines.push({ label: 'ค่าชดใช้สูญหาย · ' + row.dataset.name, amount: a });
+                          } else {
+                              const f = Number(row.dataset.fine || 0);
+                              if (f > 0) { computed += f; lines.push({ label: 'ค่าปรับล่าช้า · ' + row.dataset.name + ' (' + row.dataset.late + ' วัน)', amount: f }); }
+                          }
+                      });
+                      const custom = this.$refs.custom ? this.$refs.custom.value.trim() : '';
+                      return { lines, computed, lost, custom, total: (custom !== '' ? Number(custom) : computed) + lost };
+                  },
+                  check(ev) {
+                      const picked = [...this.$el.closest('form[data-request]').querySelectorAll('[data-receive]')].filter(c => c.checked).length;
+                      if (picked === 0) { alert('กรุณาเลือกสิ่งของที่นำมาส่งคืนอย่างน้อย 1 รายการ'); ev.preventDefault(); return; }
+                      const s = this.sum, reason = this.$refs.reason ? this.$refs.reason.value.trim() : '';
+                      if (s.custom !== '' && Number(s.custom) < s.computed && !reason) { alert('กรุณาระบุเหตุผลเมื่อลดหรือยกเว้นค่าปรับ'); ev.preventDefault(); }
+                  } }"
+              @submit="check($event)"
+              class="bg-white rounded-3xl border {% if card.overdue %}border-red-300 ring-1 ring-red-100{% else %}border-gray-200{% endif %} shadow-xs p-6 hover:shadow-md transition-all duration-200">
             {% csrf_token %}
             <input type="hidden" name="next" value="{{ request.get_full_path }}">
-            <div class="px-5 py-3 border-b border-gray-100 flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-2 flex-wrap">
-                    <span class="font-bold text-gray-900">คำขอ #{{ r.pk }}</span>
-                    {% request_badge r.status %}
-                    {% if card.overdue %}<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-red-50 text-red-700 border border-red-200">🔴 เกินกำหนด</span>{% endif %}
-                    {% if card.partial %}<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-gray-100 text-gray-600">คืนแล้ว {{ card.returned }}/{{ card.total }} ชิ้น</span>{% endif %}
-                    <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 border border-purple-300">📥 นักศึกษาแจ้งคืนแล้ว {{ card.pending.created_at|date:"j M H:i" }}</span>
-                </div>
-                <span class="text-sm">👤 <b>{{ r.student.user.name }}</b> <span class="text-gray-400 text-xs">{{ r.student.student_id }} · {{ r.student.user.phone }}</span></span>
-            </div>
-            <div x-show="open">
-            {% if card.pending %}
-            <div class="px-5 py-2.5 bg-purple-50 border-b border-purple-100 text-xs text-purple-900 flex flex-wrap gap-3 items-center">
-                <span>↩️ นักศึกษาแจ้งคืนเมื่อ {{ card.pending.created_at|date:"j M H:i" }}</span>
-            </div>
-            {% endif %}
 
-            <div class="px-5 py-2 border-b border-gray-100 text-right">
-                <label class="text-xs font-semibold text-blue-700 cursor-pointer"><input type="checkbox" @change="all($event.target.checked)" class="rounded border-gray-300 text-blue-600"> ✓ เลือกทั้งหมด</label>
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-4 border-b border-gray-100">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-xs font-mono font-bold bg-blue-50 text-blue-800 border border-blue-200 px-2.5 py-1 rounded-xl">คำขอ #{{ r.pk }}</span>
+                    {% request_badge r.status %}
+                    <span class="font-bold text-gray-900 text-sm flex items-center gap-1.5"><span>👤</span> {{ r.student.user.name }}</span>
+                    {% if r.student.user.phone %}<span class="text-xs text-gray-600 font-semibold bg-gray-100 border border-gray-200 px-2.5 py-0.5 rounded-lg flex items-center gap-1"><span>📞</span> {{ r.student.user.phone }}</span>{% endif %}
+                    {% if card.overdue %}<span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-red-50 text-red-700 border border-red-200">🔴 เกินกำหนดคืน</span>{% endif %}
+                    {% if card.partial %}<span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-gray-100 text-gray-700">คืนแล้ว {{ card.returned }}/{{ card.total }} ชิ้น</span>{% endif %}
+                </div>
+                <div class="text-xs text-gray-400 font-medium">🕒 แจ้งคืนเมื่อ {{ card.pending.created_at|date:"Y-m-d H:i" }}</div>
             </div>
-            <div class="divide-y divide-gray-100">
-                {% for row in card.rows %}
-                {% with bi=row.bi item=row.bi.item d=row.declared %}
-                <div class="px-5 py-3 text-sm" x-data="{ on: {% if d %}true{% else %}false{% endif %}, cond: '{% if d %}{{ d.declared_condition }}{% else %}NORMAL{% endif %}' }">
-                    <label class="flex items-start gap-3 cursor-pointer">
-                        <input type="checkbox" name="receive" value="{{ bi.pk }}" data-receive x-model="on" {% if d %}checked{% endif %} class="mt-0.5 rounded border-gray-300 text-blue-600 w-5 h-5">
-                        <div class="flex-1 min-w-0">
-                            <span class="font-semibold text-gray-900">{{ item.name }}</span>
-                            {% if item.is_equipment %}<span class="ml-1 font-mono text-[11px] font-bold text-blue-900 bg-blue-100 px-1.5 py-0.5 rounded">🏷️ {{ item.equipment.asset_tag }}</span>{% endif %}
-                            <span class="text-gray-500"> · ค้าง {{ row.left }} {{ item.unit }}</span>
-                            <span class="block text-xs {% if row.late_days %}text-red-600 font-semibold{% else %}text-gray-400{% endif %}">กำหนดคืน {{ bi.due_date|date:"j M Y"|default:"-" }}{% if row.late_days %} · เกิน {{ row.late_days }} วัน · ค่าปรับประมาณ ฿{{ row.fine_preview|floatformat:2|intcomma }}{% endif %}</span>
-                            {% if d %}<span class="block text-xs text-purple-700">นักศึกษาแจ้ง: {{ d.get_declared_condition_display }} ×{{ d.qty_returned }}{% if d.note %} · หมายเหตุ: {{ d.note }}{% endif %}{% if d.photo %} · <a href="{{ d.photo.url }}" target="_blank" class="underline" @click.stop data-return-photo>📷 รูปตอนคืน</a>{% endif %}</span>{% endif %}
-                        </div>
-                        {% if bi.initial_photo %}<a href="{{ bi.initial_photo.url }}" target="_blank" class="text-xs text-blue-600 hover:underline shrink-0" @click.stop>📷 รูปตอนยืม</a>{% endif %}
+
+            <div class="my-3.5">
+                <div class="flex items-center justify-between pb-2 mb-1 text-xs">
+                    <span class="font-bold text-gray-800 flex items-center gap-1.5"><span>☑️</span> รายการที่ผู้ยืมแจ้งคืน ({{ card.rows|length }} รายการ):</span>
+                    <label class="text-xs font-bold text-blue-600 hover:text-blue-800 cursor-pointer flex items-center gap-1.5">
+                        <input type="checkbox" checked @change="all($event.target.checked)" class="rounded border-gray-300 text-blue-600 cursor-pointer"> ✓ เลือกทั้งหมด
                     </label>
-                    <div x-show="on" x-cloak class="mt-2 ml-8 flex flex-wrap items-center gap-2">
-                        {% if not item.is_equipment and row.left > 1 %}
-                        <label class="text-xs text-gray-600">จำนวน <input type="number" name="qty_{{ bi.pk }}" min="1" max="{{ row.left }}" value="{% if d %}{{ d.qty_returned }}{% else %}{{ row.left }}{% endif %}" class="w-16 border border-gray-300 rounded-lg px-2 py-1"></label>
-                        {% else %}<input type="hidden" name="qty_{{ bi.pk }}" value="{{ row.left }}">{% endif %}
-                        {% for value, label in conditions %}
-                        <label class="text-xs border rounded-xl px-3 py-1.5 cursor-pointer" :class="cond === '{{ value }}' ? 'border-blue-500 bg-blue-50 font-semibold' : 'border-gray-200'">
-                            <input type="radio" name="cond_{{ bi.pk }}" value="{{ value }}" x-model="cond" class="sr-only" {% if d and d.declared_condition == value or not d and value == 'NORMAL' %}checked{% endif %}>
-                            {% if value == 'NORMAL' %}✅ ปกติ{% elif value == 'DAMAGED' %}⚠️ ชำรุด{% else %}🔴 สูญหาย{% endif %}
+                </div>
+
+                <div class="divide-y divide-gray-100 bg-gray-50/40 rounded-2xl border border-gray-100 p-1">
+                    {% for row in card.rows %}
+                    {% with bi=row.bi item=row.bi.item d=row.declared %}
+                    <div class="py-3 px-3.5 rounded-2xl transition-all border border-transparent hover:border-gray-200 hover:bg-gray-50/70 text-sm" data-row data-name="{{ item.name }}" data-fine="{{ row.fine_preview|stringformat:'f' }}" data-late="{{ row.late_days }}"
+                         x-data="{ on: true, cond: '{{ d.declared_condition|default:'NORMAL' }}' }">
+                        <div class="flex items-start justify-between gap-3">
+                            <label class="flex items-start gap-3 cursor-pointer min-w-0 flex-1">
+                                <input type="checkbox" name="receive" value="{{ bi.pk }}" data-receive checked x-model="on" class="mt-1 rounded-md border-gray-300 text-blue-600 focus:ring-blue-500 w-5 h-5 cursor-pointer shrink-0">
+                                {% if item.image %}<img src="{{ item.image.url }}" alt="" class="w-9 h-9 rounded-lg object-cover border border-gray-200 shrink-0 mt-0.5">{% else %}<span class="inline-flex items-center justify-center bg-gray-100 text-gray-500 rounded-lg border border-gray-200 text-sm shrink-0 mt-0.5 w-9 h-9"></span>{% endif %}
+                                <div class="flex-1 min-w-0">
+                                    <div class="flex items-center gap-2 flex-wrap">
+                                        <span class="font-bold text-sm text-gray-900">{{ item.name }}</span>
+                                        <span class="text-xs font-mono bg-gray-100 text-gray-800 font-bold px-2 py-0.5 rounded-md">×{{ row.left }} {{ item.unit|default:"ชิ้น" }}</span>
+                                        {% if item.is_equipment %}<span class="bg-blue-50 text-blue-800 border border-blue-200 font-mono text-xs px-2 py-0.5 rounded-md font-bold">🏷️ {{ item.equipment.asset_tag }}</span>{% endif %}
+                                    </div>
+                                    <div class="text-xs mt-1 {% if row.late_days %}text-red-600 font-semibold{% else %}text-gray-500{% endif %}">
+                                        กำหนดคืน {{ bi.due_date|date:"Y-m-d"|default:"-" }}{% if row.late_days %} (เกินกำหนด {{ row.late_days }} วัน · ค่าปรับ {{ row.fine_preview|floatformat:0|intcomma }} บาท){% else %} (ตามกำหนด){% endif %}
+                                    </div>
+                                    {% if d %}
+                                    <div class="text-xs text-gray-700 mt-1 flex items-center gap-1.5 flex-wrap">
+                                        <span>ผู้ยืมแจ้งสภาพ:</span>
+                                        <span class="font-semibold px-2 py-0.5 rounded-md text-[11px] {% if d.declared_condition == 'DAMAGED' %}bg-amber-100 text-amber-800{% elif d.declared_condition == 'LOST' %}bg-red-100 text-red-700{% else %}bg-emerald-50 text-emerald-700{% endif %}">{% if d.declared_condition == 'DAMAGED' %}ชำรุด{% elif d.declared_condition == 'LOST' %}สูญหาย{% else %}✓ปกติ{% endif %}</span>
+                                        {% if d.note %}<span class="text-gray-600">· หมายเหตุ: "{{ d.note }}"</span>{% endif %}
+                                    </div>
+                                    {% endif %}
+                                    {% if bi.current_location %}<div class="text-xs text-gray-500 mt-0.5">📍 สถานที่ใช้งานล่าสุด: {{ bi.current_location }}{% if bi.moved_at %} ({{ bi.moved_at|date:"Y-m-d H:i" }}){% endif %}</div>{% endif %}
+                                </div>
+                            </label>
+                            <div class="shrink-0 flex items-center gap-1.5 flex-wrap justify-end">
+                                {% if bi.initial_photo %}<button type="button" @click="photo = { url: '{{ bi.initial_photo.url }}', title: 'รูปตอนยืม: {{ item.name|escapejs }}' }" class="group flex items-center gap-1.5 px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-xl text-blue-800 text-[11px] font-semibold transition-all cursor-pointer shadow-2xs"><span>📸</span><span>รูปตอนยืม</span></button>{% endif %}
+                                {% if d and d.photo %}<button type="button" data-return-photo @click="photo = { url: '{{ d.photo.url }}', title: 'รูปตอนคืน: {{ item.name|escapejs }}' }" class="group flex items-center gap-1.5 px-2.5 py-1.5 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-xl text-amber-900 text-[11px] font-semibold transition-all cursor-pointer shadow-2xs"><span>📷</span><span>รูปตอนคืน</span></button>{% endif %}
+                            </div>
+                        </div>
+
+                        <div class="mt-2.5 ml-8 p-2.5 bg-white rounded-xl border border-gray-200/80 flex flex-wrap items-center gap-2 transition-opacity" :class="on ? '' : 'opacity-40 pointer-events-none'">
+                            <span class="text-xs font-semibold text-gray-600 mr-1">ผลตรวจสภาพจริง:</span>
+                            {% if not item.is_equipment and row.left > 1 %}
+                            <label class="text-xs text-gray-600 mr-1">จำนวนที่รับคืน
+                                <input type="number" name="qty_{{ bi.pk }}" min="1" max="{{ row.left }}" value="{% if d %}{{ d.qty_returned }}{% else %}{{ row.left }}{% endif %}" class="w-16 border border-gray-300 rounded-lg px-2 py-1 text-xs ml-1 font-mono bg-white">
+                            </label>
+                            {% else %}<input type="hidden" name="qty_{{ bi.pk }}" value="{{ row.left }}">{% endif %}
+
+                            <label class="text-xs border rounded-lg px-3 py-1 cursor-pointer transition-colors" :class="cond === 'NORMAL' ? 'border-blue-600 bg-blue-50 font-semibold text-blue-800' : 'border-gray-200 text-gray-600 bg-white hover:bg-gray-50'">
+                                <input type="radio" name="cond_{{ bi.pk }}" value="NORMAL" x-model="cond" class="sr-only"> ปกติ</label>
+                            <label class="text-xs border rounded-lg px-3 py-1 cursor-pointer transition-colors" :class="cond === 'DAMAGED' ? 'border-amber-500 bg-amber-50 font-semibold text-amber-900' : 'border-gray-200 text-gray-600 bg-white hover:bg-gray-50'">
+                                <input type="radio" name="cond_{{ bi.pk }}" value="DAMAGED" x-model="cond" class="sr-only"> ชำรุด</label>
+                            <label class="text-xs border rounded-lg px-3 py-1 cursor-pointer transition-colors" :class="cond === 'LOST' ? 'border-red-500 bg-red-50 font-semibold text-red-800' : 'border-gray-200 text-gray-600 bg-white hover:bg-gray-50'">
+                                <input type="radio" name="cond_{{ bi.pk }}" value="LOST" x-model="cond" class="sr-only"> สูญหาย</label>
+
+                            <input type="text" name="note_{{ bi.pk }}" x-cloak x-show="cond !== 'NORMAL'" placeholder="ระบุอาการชำรุด / หมายเหตุ..."
+                                   class="border border-gray-300 rounded-lg px-2.5 py-1 text-xs w-52 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500">
+
+                            <label x-cloak x-show="cond === 'LOST'" class="text-xs text-red-700 font-semibold flex items-center gap-1.5">
+                                ค่าชดใช้ (บาท):
+                                <input type="number" step="0.01" min="0" name="lost_{{ bi.pk }}" data-lost value="{{ row.price_total|stringformat:'.2f' }}"
+                                       class="w-28 border border-red-300 rounded-lg px-2 py-1 text-xs bg-white font-mono text-gray-900">
+                            </label>
+                        </div>
+                    </div>
+                    {% endwith %}
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="mt-5 pt-4 border-t border-gray-100 space-y-4">
+                <div x-cloak x-show="sum.lines.length > 0" class="bg-gray-50/80 border border-gray-200/80 rounded-2xl p-4 space-y-3 text-xs">
+                    <div class="bg-white border border-gray-200 rounded-xl p-3">
+                        <template x-for="l in sum.lines" :key="l.label"><div class="flex justify-between gap-3 py-0.5"><span x-text="l.label"></span><span class="font-mono" x-text="l.amount.toLocaleString() + ' บาท'"></span></div></template>
+                        <div x-show="sum.custom !== ''" class="flex justify-between gap-3 py-0.5 text-amber-700"><span>ปรับยอดค่าปรับเป็น</span><span class="font-mono" x-text="Number(sum.custom || 0).toLocaleString() + ' บาท'"></span></div>
+                        <div class="flex justify-between gap-3 py-0.5 border-t border-gray-200 mt-1 pt-1 font-bold"><span>รวมต้องชำระ</span><span class="font-mono" x-text="sum.total.toLocaleString() + ' บาท'"></span></div>
+                    </div>
+                    <div class="flex flex-wrap items-end gap-3">
+                        {% if card.overdue %}
+                        <label class="text-gray-700 font-semibold">แก้ยอดค่าปรับ (เว้นว่าง = ใช้ยอดคำนวณ)
+                            <input x-ref="custom" name="custom_fine" type="number" min="0" step="0.01" class="block mt-1 border border-gray-300 rounded-xl px-3 py-1.5 w-44 font-mono text-xs bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30">
                         </label>
-                        {% endfor %}
-                        <input x-show="cond !== 'NORMAL'" name="note_{{ bi.pk }}" placeholder="อาการ / หมายเหตุ" class="border border-gray-300 rounded-lg px-2 py-1 text-xs w-48">
-                        <label x-show="cond === 'LOST'" class="text-xs text-red-700">ค่าชดใช้ (฿) <input name="lost_{{ bi.pk }}" placeholder="{{ item.purchase_price }} × จำนวน" class="w-32 border border-red-300 rounded-lg px-2 py-1"></label>
+                        <label class="text-gray-700 font-semibold">เหตุผลเมื่อลดหรือยกเว้น
+                            <input x-ref="reason" name="fine_reason" type="text" class="block mt-1 border border-gray-300 rounded-xl px-3 py-1.5 w-56 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30">
+                        </label>
+                        {% endif %}
+                        <label x-show="sum.total > 0" class="flex items-center gap-2 pb-1.5 text-gray-700 font-semibold cursor-pointer">
+                            <input type="checkbox" name="paid" class="w-4 h-4 rounded border-gray-300 text-blue-600"> รับเงินครบแล้ว
+                        </label>
                     </div>
                 </div>
-                {% endwith %}
-                {% endfor %}
-            </div>
 
-            <div class="px-5 py-3 bg-gray-50 border-t border-gray-100 rounded-b-2xl flex flex-wrap items-end justify-between gap-3">
-                <div class="flex flex-wrap items-end gap-2 text-xs">
-                    <label>ค่าปรับที่เก็บจริง (฿) <span class="text-gray-400">ว่าง = คำนวณอัตโนมัติ</span><input name="custom_fine" class="block border border-gray-300 rounded-lg px-2 py-1 w-32"></label>
-                    <label>เหตุผลการปรับ/ลดหย่อน<input name="fine_reason" class="block border border-gray-300 rounded-lg px-2 py-1 w-48"></label>
-                    <label class="flex items-center gap-1.5 pb-1"><input type="checkbox" name="paid" class="rounded border-gray-300"> รับเงินครบแล้ว (ค่าปรับ + ค่าชดใช้)</label>
+                <div class="flex items-center justify-end gap-2">
+                    <button type="submit" data-confirm class="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white text-xs font-bold rounded-xl px-6 py-3 transition-all shadow-sm shadow-emerald-200 flex items-center justify-center gap-2 cursor-pointer">
+                        <span>✓</span> ยืนยันรับคืน →
+                    </button>
                 </div>
-                {% if card.pending %}
-                <button type="submit" class="bg-purple-600 hover:bg-purple-700 text-white text-sm font-semibold rounded-xl px-5 py-2" data-confirm>✓ ยืนยันรับคืน</button>
-                {% else %}
-                <button type="submit" class="bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold rounded-xl px-5 py-2" data-confirm>🏃 รับคืนที่เคาน์เตอร์</button>
-                {% endif %}
-            </div>
             </div>
         </form>
-        {% endwith %}
-        {% empty %}
-        <div id="p_return_empty" class="bg-white rounded-2xl border border-dashed border-gray-300 p-10 text-center text-gray-500">{% if q %}ไม่พบรายการที่ค้นหา{% else %}ยังไม่มีผู้ยืมแจ้งคืนเข้ามา{% endif %}</div>
+        {% endwith %}{% empty %}
+        <div id="p_return_empty" class="bg-white rounded-3xl border border-dashed border-gray-300 p-12 text-center shadow-xs">
+            <div class="text-5xl mb-3">↩️</div>
+            <p class="text-gray-800 font-bold text-base">{% if q %}ไม่พบรายการที่ค้นหา{% else %}ยังไม่มีผู้ยืมแจ้งคืนเข้ามา{% endif %}</p>
+            <p class="text-xs text-gray-400 mt-1">{% if q %}ลองค้นหาด้วยคำค้นอื่น เช่น เลขคำขอ ชื่อผู้ยืม หรือรหัสครุภัณฑ์{% else %}เมื่อผู้ยืมแจ้งคืนผ่านระบบ รายการจะแสดงที่นี่เพื่อให้เจ้าหน้าที่ตรวจรับคืน{% endif %}</p>
+        </div>
         {% endfor %}
+    </div>
+
+    <div x-cloak x-show="photo" class="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4" @click="photo = null" @keydown.escape.window="photo = null">
+        <div class="bg-white rounded-3xl max-w-lg w-full p-5 shadow-2xl overflow-hidden" @click.stop>
+            <div class="flex items-center justify-between pb-3 border-b border-gray-100 mb-3">
+                <div class="flex items-center gap-2"><span class="text-lg">📸</span><h3 class="font-bold text-gray-800 text-sm" x-text="photo ? photo.title : 'ภาพถ่ายหลักฐานสภาพสิ่งของ'"></h3></div>
+                <button type="button" @click="photo = null" class="w-7 h-7 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-500 hover:text-gray-800 flex items-center justify-center text-xs font-bold transition-colors">✕</button>
+            </div>
+            <div class="flex justify-center bg-gray-900/5 rounded-2xl p-2 border border-gray-200 overflow-hidden"><img :src="photo && photo.url" class="max-h-[60vh] object-contain rounded-xl" alt="หลักฐานภาพถ่าย"></div>
+            <p class="text-[11px] text-gray-500 mt-2.5 text-center">รูปถ่ายสภาพสิ่งของที่บันทึกไว้ในระบบเพื่อเปรียบเทียบตอนรับคืน</p>
+        </div>
     </div>
 </div>
 {% endblock %}

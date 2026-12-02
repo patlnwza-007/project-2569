@@ -1,93 +1,159 @@
 {% extends "base.html" %}
 {# UC-17 ตรวจของและปล่อยของหน้าเคาน์เตอร์ · mockup page-pending-requests.html #}
 
-{% block title %}คำขอรอตรวจของ · YuemDee{% endblock %}
+{% block title %}คำขอรออนุมัติ · YuemDee{% endblock %}
 
 {% block content %}
-<div class="max-w-4xl mx-auto">
-    <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
-        <div>
-            <h1 class="text-2xl font-bold text-gray-900">✅ คำขอรอตรวจของ</h1>
-            <p class="text-sm text-gray-500 mt-0.5">ตรวจนับของจริงบนโต๊ะ ติ๊กออกชิ้นที่ไม่ได้นำไป แล้วกดปล่อยของ</p>
+<div class="max-w-5xl mx-auto space-y-6" x-data="{ q: '{{ q|escapejs }}', photo: null,
+        shown() { return document.querySelectorAll('[data-request-card]:not(.hidden)').length } }">
+
+    <div class="bg-white p-6 rounded-3xl border border-gray-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="flex items-center gap-2">
+            <span class="text-2xl">📋</span>
+            <h1 class="text-2xl font-bold text-gray-900">คำขอรออนุมัติ</h1>
         </div>
-        <form method="get" class="flex gap-2">
-            <input name="q" value="{{ q }}" placeholder="เลขคำขอ / ชื่อผู้ยืม / ชื่อสิ่งของ / รหัสครุภัณฑ์" class="border border-gray-300 rounded-xl px-3 py-2 text-sm w-64">
-            <button class="bg-gray-800 text-white text-sm font-semibold rounded-xl px-4">ค้นหา</button>
-        </form>
+        <div class="flex items-center gap-2 shrink-0">
+            <span class="text-xs bg-amber-50 text-amber-900 font-bold px-3.5 py-2 rounded-2xl border border-amber-200 flex items-center gap-2 shadow-xs">
+                <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+                <span>รออนุมัติ:</span>
+                <strong id="p_pr_pending_counter" class="font-mono text-sm font-bold text-amber-950">{{ reqs|length }}</strong>
+                <span>คำขอ</span>
+            </span>
+        </div>
     </div>
 
-    <div class="space-y-4">
+    <div class="mb-4">
+        <input id="p_pr_search" type="text" x-model="q" autocomplete="off"
+               placeholder="ค้นหาเลขคำขอ / ชื่อผู้ยืม / ชื่อสิ่งของ / รหัสครุภัณฑ์"
+               class="w-full bg-white border border-gray-300 rounded-2xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500">
+    </div>
+
+    <div id="p_pr_no_match" x-cloak x-show="q.trim() && [...$refs.list.querySelectorAll('[data-request-card]')].every(c => !c.dataset.search.includes(q.trim().toLowerCase()))"
+         class="bg-white rounded-3xl border border-dashed border-gray-300 p-10 text-center text-sm text-gray-500 mb-4">ไม่พบคำขอที่ค้นหา</div>
+
+    <div x-ref="list" class="space-y-5">
         {% for r in reqs %}
-        <div id="req-{{ r.pk }}" class="bg-white rounded-2xl border border-gray-200 shadow-sm" data-request="{{ r.pk }}"
-             x-data="{ kept: {{ r.items.all|length }}, rejecting: false }">
-            <div class="px-5 py-3 border-b border-gray-100 flex flex-wrap items-center justify-between gap-2">
+        <div data-request-card data-request="{{ r.pk }}" data-search="{{ r.search_text }}"
+             x-show="!q.trim() || $el.dataset.search.includes(q.trim().toLowerCase())"
+             x-data="{ kept: {{ r.items.all|length }}, total: {{ r.items.all|length }}, rejecting: false, picked: {} ,
+                 toggleAll() { const on = !this.allOn(); this.$el.closest('[data-request-card]').querySelectorAll('[data-pick]').forEach(c => { c.checked = on; }); this.count(); },
+                 allOn() { return [...this.$el.closest('[data-request-card]').querySelectorAll('[data-pick]')].every(c => c.checked) },
+                 count() { this.kept = [...this.$el.closest('[data-request-card]').querySelectorAll('[data-pick]')].filter(c => c.checked).length },
+                 reject() {
+                     const reason = prompt('ระบุเหตุผลการปฏิเสธคำขอ #{{ r.pk }}:');
+                     if (reason === null) return;
+                     if (!reason.trim()) { alert('ต้องระบุเหตุผลก่อนปฏิเสธ'); return; }
+                     this.$refs.reason.value = reason.trim(); this.$refs.rejectForm.submit();
+                 },
+                 confirmRelease(ev) {
+                     const unchecked = this.total - this.kept;
+                     const reduced = [...this.$el.closest('[data-request-card]').querySelectorAll('[data-qty]')].filter(i => i.closest('label').querySelector('[data-pick]').checked && Number(i.value) < Number(i.max)).length;
+                     const msg = unchecked > 0
+                         ? 'ยืนยันปล่อยของคำขอ #{{ r.pk }}?\n\n⚠️ คุณติ๊กยืนยันนำไปจริง ' + this.kept + ' รายการ และติ๊กออก ' + unchecked + ' รายการ (รายการที่ติ๊กออกจะถูกยกเลิกและคืนสต็อก)'
+                         : (reduced > 0 ? 'ยืนยันปล่อยของคำขอ #{{ r.pk }}?' : 'ยืนยันการตรวจนับของจริงและปล่อยของคำขอ #{{ r.pk }} ครบทุกชิ้นเรียบร้อยแล้ว?');
+                     if (!confirm(msg)) ev.preventDefault();
+                 } }"
+             class="bg-white rounded-3xl border border-gray-200 shadow-xs p-6 hover:shadow-md transition-all duration-200">
+
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-4 border-b border-gray-100">
                 <div class="flex items-center gap-2 flex-wrap">
-                    <span class="font-bold text-gray-900">คำขอ #{{ r.pk }}</span>
-                    {% if r.is_special %}<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">⚡ ขอยืมกรณีพิเศษ ถึง {{ r.custom_due_date|date:"j M Y" }}</span>{% endif %}
+                    <span class="text-xs font-mono font-bold bg-blue-50 text-blue-800 border border-blue-200 px-2.5 py-1 rounded-xl">คำขอ #{{ r.pk }}</span>
+                    <span class="font-bold text-gray-900 text-sm flex items-center gap-1.5"><span>👤</span> {{ r.student.user.name }}</span>
+                    {% if r.student.user.phone %}<span class="text-xs text-gray-600 font-semibold bg-gray-100 border border-gray-200 px-2.5 py-0.5 rounded-lg flex items-center gap-1"><span>📞</span> {{ r.student.user.phone }}</span>{% endif %}
+                    {% if r.is_special %}<span class="bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-bold px-2 py-0.5 rounded-full">⚡ ขอยืมพิเศษ</span>{% endif %}
                 </div>
-                <span class="text-xs text-gray-400">ส่งเมื่อ {{ r.created_at|date:"j M Y H:i" }}</span>
-            </div>
-            <div class="px-5 py-3 bg-gray-50 border-b border-gray-100 text-sm grid sm:grid-cols-2 gap-1">
-                <span>👤 <b>{{ r.student.user.name }}</b> · {{ r.student.student_id }}</span>
-                <span class="text-gray-600">📞 {{ r.student.user.phone }} · ✉️ {{ r.student.user.email }}</span>
+                <div class="text-xs text-gray-400 font-medium">🕒 ส่งคำขอเมื่อ {{ r.created_at|date:"Y-m-d H:i" }}</div>
             </div>
 
             <form method="post" action="{% url 'staff:request_approve' r.pk %}">
                 {% csrf_token %}
-                <div class="divide-y divide-gray-100">
-                    {% for bi in r.items.all %}
-                    {% with item=bi.item %}
-                    <label class="px-5 py-3 flex items-center gap-3 text-sm cursor-pointer hover:bg-gray-50">
-                        <input type="checkbox" name="keep" value="{{ bi.pk }}" checked @change="kept += $event.target.checked ? 1 : -1" class="rounded border-gray-300 text-blue-600 w-5 h-5">
-                        <div class="flex-1 min-w-0">
-                            <span class="font-semibold text-gray-900">{{ item.name }}</span>
-                            {% if item.is_equipment %}<span class="ml-1 font-mono text-[11px] font-bold text-blue-900 bg-blue-100 px-1.5 py-0.5 rounded">🏷️ {{ item.equipment.asset_tag }}</span>{% endif %}
-                            {% if item.is_equipment %}
-                            <span class="text-gray-500"> · {{ bi.qty }} {{ item.unit }} · {{ item.get_item_type_display }}</span>
-                            {% else %}
-                            <span class="text-gray-500"> · ปล่อย
-                                <input type="number" name="qty_{{ bi.pk }}" value="{{ bi.qty }}" min="1" max="{{ bi.qty }}" @click.stop
-                                       class="w-16 border border-gray-300 rounded-md px-1.5 py-0.5 text-sm font-mono bg-white" data-qty>
-                                / ขอ {{ bi.qty }} {{ item.unit }} · {{ item.get_item_type_display }}</span>
-                            {% endif %}
-                            <span class="block text-xs text-gray-400">📍 {{ item.location|default:"-" }}{% if not item.is_material %} · ยืมได้ {{ item.detail.max_borrow_days }} วัน{% endif %}</span>
+                <div class="my-3.5">
+                    <div class="flex items-center justify-between pb-2 mb-1 text-xs">
+                        <span class="font-bold text-gray-800 flex items-center gap-1.5"><span>☑️</span> รายการสิ่งของในคำขอ ({{ r.items.all|length }} รายการ):</span>
+                        <button type="button" @click="toggleAll()" class="text-xs font-bold text-blue-600 hover:text-blue-800 hover:underline flex items-center gap-1 cursor-pointer"><span>✓</span> เลือกทั้งหมด</button>
+                    </div>
+
+                    <div class="divide-y divide-gray-100 bg-gray-50/40 rounded-2xl border border-gray-100 p-1">
+                        {% for bi in r.items.all %}{% with item=bi.item %}
+                        <div class="py-3 px-3.5 rounded-2xl transition-all border border-transparent hover:border-gray-200 hover:bg-gray-50/70" x-data="{ on: true }" :class="on ? '' : 'opacity-50 bg-gray-100'">
+                            <div class="flex items-center justify-between gap-3">
+                                <label class="flex items-center gap-3 cursor-pointer min-w-0 flex-1">
+                                    <input type="checkbox" name="keep" value="{{ bi.pk }}" data-pick checked x-model="on" @change="count()" class="w-5 h-5 text-emerald-600 rounded-md border-gray-300 focus:ring-emerald-500 cursor-pointer transition-all">
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex items-center gap-2 flex-wrap">
+                                            {% if item.image %}<img src="{{ item.image.url }}" alt="" class="w-9 h-9 rounded-lg object-cover border border-gray-200 shrink-0">{% else %}<span class="inline-flex items-center justify-center bg-gray-100 text-gray-500 rounded-lg border border-gray-200 text-sm shrink-0 w-9 h-9"></span>{% endif %}
+                                            <span class="font-bold text-sm text-gray-900 truncate">{{ item.name }}</span>
+                                            {% if item.is_equipment %}<span class="text-xs font-mono bg-gray-100 text-gray-800 font-bold px-2 py-0.5 rounded-md">×{{ bi.qty }} {{ item.unit|default:"ชิ้น" }}</span>
+                                            {% else %}<span class="text-xs bg-gray-100 text-gray-800 font-bold px-2 py-0.5 rounded-md flex items-center gap-1">ปล่อย
+                                                <input type="number" name="qty_{{ bi.pk }}" min="1" max="{{ bi.qty }}" value="{{ bi.qty }}" data-qty @click.stop class="w-14 border border-gray-300 rounded-md px-1.5 py-0.5 font-mono bg-white">
+                                                / ขอ {{ bi.qty }} {{ item.unit|default:"ชิ้น" }}</span>{% endif %}
+                                            {% if item.is_equipment %}<span class="bg-blue-50 text-blue-800 border border-blue-200 font-mono text-xs px-2 py-0.5 rounded-md font-bold">🏷️ {{ item.equipment.asset_tag }}</span>{% endif %}
+                                            {% if item.is_returnable and not item.is_equipment %}<span class="bg-sky-50 text-sky-800 border border-sky-200 text-xs px-2 py-0.5 rounded-md font-bold">🔌 วัสดุคงทน (ยืม)</span>{% endif %}
+                                        </div>
+                                        <div x-show="on" class="text-[11px] text-emerald-600 font-semibold mt-1 flex items-center gap-1"><span>✓</span> ตรวจพบของจริงบนโต๊ะ — เจ้าหน้าที่ยืนยันให้ยืมชิ้นนี้</div>
+                                        <div x-cloak x-show="!on" class="text-[11px] text-red-600 font-bold mt-1 flex items-center gap-1"><span>✕</span> ของขาด / ไม่ได้นำชิ้นนี้ไป (ตัดออกจากคำขอ และคืนสต็อก)</div>
+                                    </div>
+                                </label>
+                                <div class="shrink-0 flex items-center gap-2">
+                                    {% if bi.initial_photo %}
+                                    <button type="button" @click="photo = { url: '{{ bi.initial_photo.url }}', title: '{{ item.name|escapejs }}' }" class="group relative flex items-center gap-1.5 p-1.5 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-xl text-blue-800 text-[11px] font-semibold transition-all cursor-pointer shadow-2xs" title="คลิกเพื่อดูรูปขยาย">
+                                        <img src="{{ bi.initial_photo.url }}" class="w-8 h-8 object-cover rounded-lg border border-blue-300 group-hover:scale-105 transition-transform" alt="รูปหลักฐาน">
+                                        <span class="hidden sm:inline pr-1">📸 รูปตำหนิเดิม</span>
+                                    </button>
+                                    {% else %}<span class="text-[10px] text-gray-400 italic px-2 py-1 bg-gray-50 rounded-lg">ไม่มีตำหนิเดิม</span>{% endif %}
+                                </div>
+                            </div>
                         </div>
-                        {% if bi.initial_photo %}<a href="{{ bi.initial_photo.url }}" target="_blank" class="text-xs text-blue-600 hover:underline shrink-0" @click.stop>📷 รูปสภาพ</a>{% endif %}
-                    </label>
-                    {% endwith %}
-                    {% endfor %}
+                        {% endwith %}{% endfor %}
+                    </div>
                 </div>
 
                 {% if r.is_special %}
-                <div class="px-5 py-3 border-t border-gray-100 text-sm flex flex-wrap items-center gap-2">
-                    <label for="due-{{ r.pk }}" class="font-semibold text-indigo-800">วันที่อนุญาตคืน (กรณีพิเศษ):</label>
-                    <input type="date" id="due-{{ r.pk }}" name="custom_due_date" value="{{ r.custom_due_date|date:'Y-m-d' }}" class="border border-gray-300 rounded-lg px-2 py-1 text-sm">
-                    <span class="text-xs text-gray-400">ปรับได้ก่อนปล่อยของ</span>
+                <div class="p-3.5 bg-amber-50/80 rounded-2xl border border-amber-200 text-xs mt-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                        <span class="font-bold text-amber-900 flex items-center gap-1.5"><span>⚡</span> คำขอยืมระยะยาวเป็นกรณีพิเศษ</span>
+                        <span class="bg-amber-200 text-amber-950 font-mono font-bold px-2.5 py-0.5 rounded-lg text-[11px]">ผู้ยืมขอส่งคืน: {{ r.custom_due_date|date:"Y-m-d"|default:"-" }}</span>
+                    </div>
+                    <div class="flex items-center gap-2 mt-2 pt-2 border-t border-amber-200/60">
+                        <label for="appr_due_{{ r.pk }}" class="text-gray-700 font-semibold text-xs">วันคืนที่เจ้าหน้าที่กำหนด:</label>
+                        <input type="date" id="appr_due_{{ r.pk }}" name="custom_due_date" value="{{ r.custom_due_date|date:'Y-m-d' }}" class="border border-amber-300 rounded-lg px-2.5 py-1 text-xs bg-white font-medium focus:ring-2 focus:ring-amber-400 focus:outline-none text-gray-800">
+                        <span class="text-[11px] text-gray-500">(ปรับลดวันคืนได้ตามความเหมาะสม)</span>
+                    </div>
                 </div>
                 {% endif %}
 
-                <div class="px-5 py-3 bg-gray-50 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2 rounded-b-2xl">
-                    <p class="text-xs text-gray-500" x-show="kept === 0">ไม่ได้เลือกชิ้นใดเลย ถ้าไม่ปล่อยของให้กด "ปฏิเสธคำขอ"</p>
-                    <p class="text-xs text-gray-500" x-show="kept > 0">ปล่อย <b x-text="kept"></b> รายการ · ชิ้นที่ติ๊กออกหรือจำนวนที่ลดจะคืนเข้าคลัง</p>
-                    <div class="flex gap-2">
-                        <button type="button" @click="rejecting = !rejecting" class="bg-white border border-red-300 text-red-600 hover:bg-red-50 text-sm font-semibold rounded-xl px-4 py-2">✕ ปฏิเสธคำขอ</button>
-                        <button type="submit" :disabled="kept === 0" class="bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white text-sm font-semibold rounded-xl px-4 py-2" data-approve>✓ ตรวจของครบแล้ว — ปล่อยของ</button>
-                    </div>
+                <div class="mt-5 pt-4 border-t border-gray-100 flex flex-col sm:flex-row items-center justify-between gap-3">
+                    <button type="button" @click="reject()" class="w-full sm:w-auto px-4 py-2.5 text-xs font-bold text-red-600 hover:bg-red-50 rounded-xl transition-colors border border-transparent hover:border-red-200">✕ ปฏิเสธคำขอ</button>
+                    <button type="submit" data-approve @click="confirmRelease($event)" :class="kept === 0 ? 'opacity-50' : ''" :disabled="kept === 0"
+                            class="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white text-xs font-bold rounded-xl px-6 py-3 transition-all shadow-sm shadow-emerald-200 flex items-center justify-center gap-2 cursor-pointer">
+                        <span>✓</span> ตรวจของครบแล้ว — ปล่อยของ <span>(<span x-text="kept"></span>/{{ r.items.all|length }} ชิ้น)</span> →
+                    </button>
                 </div>
             </form>
 
-            <form x-cloak x-show="rejecting" method="post" action="{% url 'staff:request_reject' r.pk %}" class="px-5 py-3 border-t border-red-100 bg-red-50 rounded-b-2xl flex flex-col sm:flex-row gap-2">
-                {% csrf_token %}
-                <input name="reject_reason" required placeholder="เหตุผลที่ไม่อนุมัติ (บังคับ)" class="flex-1 border border-red-300 rounded-xl px-3 py-2 text-sm">
-                <button type="submit" class="bg-red-600 hover:bg-red-700 text-white text-sm font-semibold rounded-xl px-4 py-2">ยืนยันปฏิเสธ</button>
+            <form x-ref="rejectForm" method="post" action="{% url 'staff:request_reject' r.pk %}" class="hidden">
+                {% csrf_token %}<input type="hidden" name="reject_reason" x-ref="reason">
             </form>
         </div>
         {% empty %}
-        <div id="p_pending_empty" class="bg-white rounded-2xl border border-dashed border-gray-300 p-10 text-center">
-            <div class="text-4xl mb-2">✅</div>
-            <p class="text-gray-600 font-semibold">{% if q %}ไม่พบคำขอที่ค้นหา{% else %}ไม่มีคำขอรอตรวจของในขณะนี้{% endif %}</p>
+        <div id="p_pending_empty" class="bg-white rounded-3xl border border-dashed border-gray-300 p-12 text-center shadow-xs">
+            <div class="text-5xl mb-3">✅</div>
+            <p class="text-gray-800 font-bold text-base">ไม่มีคำขอยืมที่รออนุมัติขณะนี้</p>
+            <p class="text-xs text-gray-400 mt-1">เมื่อผู้ยืมส่งคำขอยืม รายการจะแสดงที่นี่เพื่อให้เจ้าหน้าที่ตรวจของและปล่อยของ</p>
         </div>
         {% endfor %}
+    </div>
+
+    <!-- รูปตำหนิเดิมก่อนยืม -->
+    <div x-cloak x-show="photo" class="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4" @click="photo = null" @keydown.escape.window="photo = null">
+        <div class="bg-white rounded-3xl max-w-lg w-full p-5 shadow-2xl overflow-hidden" @click.stop>
+            <div class="flex items-center justify-between pb-3 border-b border-gray-100 mb-3">
+                <div class="flex items-center gap-2"><span class="text-lg">📸</span><h3 class="font-bold text-sm text-gray-800">รูปถ่ายหลักฐานสภาพเดิมก่อนยืม</h3></div>
+                <button type="button" @click="photo = null" class="w-7 h-7 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-500 hover:text-gray-800 flex items-center justify-center text-xs font-bold transition-colors">✕</button>
+            </div>
+            <div class="flex justify-center bg-gray-900/5 rounded-2xl p-2 border border-gray-200 overflow-hidden"><img :src="photo && photo.url" class="max-h-[60vh] object-contain rounded-xl" alt="รูปหลักฐานสภาพของ"></div>
+            <p class="text-[11px] text-gray-500 mt-2.5 text-center" x-text="photo && photo.title"></p>
+        </div>
     </div>
 </div>
 {% endblock %}

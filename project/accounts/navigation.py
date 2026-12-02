@@ -85,6 +85,7 @@ MENU = {
         NavItem("staff-dashboard", "แดชบอร์ด", "📊", "staff:dashboard"),
         NavItem("profile", "โปรไฟล์ส่วนตัว", "👤", "accounts:profile"),
         NavItem("pending-requests", "คำขอรออนุมัติ", "✅", "staff:pending_requests", _pending_requests, group="การยืม-คืน"),
+        NavItem("borrowing", "กำลังยืม", "📤", "staff:borrowing_list", group="การยืม-คืน"),
         NavItem("return-list", "รับคืนครุภัณฑ์", "↩️", "staff:return_list", _pending_returns, group="การยืม-คืน"),
         NavItem("all-history", "ประวัติทั้งระบบ", "📜", "staff:all_history", group="การยืม-คืน"),
         NavItem("fines", "ค่าปรับและค่าชดใช้", "💰", "staff:fines", _unpaid_rounds, group="การยืม-คืน"),

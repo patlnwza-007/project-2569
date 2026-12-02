@@ -101,28 +101,28 @@ class DamagedTests(ReturnFixture):
 class HistoryTests(ReturnFixture):
     """UC-19"""
 
-    def test_requests_tab_search_filter_dates(self):
+    def test_requests_tab_has_every_request_with_filter_data(self):
+        """ตาม mockup: ส่งทุกคำขอให้หน้าเว็บ แล้วกรองในหน้า (ค้นหา สถานะ ช่วงวันที่) · มี data-* ให้กรอง"""
         _, other = student(7)
         other_req = self.request_for(other, (self.paper, 1))
         r = self.client.get(HISTORY)
-        self.assertEqual({x.pk for x in r.context["page"]}, {self.req.pk, other_req.pk})
-        r = self.client.get(HISTORY + "?q=UBU-EQ-001-01")
-        self.assertEqual([x.pk for x in r.context["page"]], [self.req.pk])
-        r = self.client.get(HISTORY + "?status=PENDING")
-        self.assertEqual([x.pk for x in r.context["page"]], [other_req.pk])
-        tomorrow = (timezone.localdate() + timezone.timedelta(days=1)).isoformat()
-        r = self.client.get(HISTORY + f"?from={tomorrow}")
-        self.assertContains(r, "ไม่พบข้อมูล")
+        self.assertEqual({x["req"].pk for x in r.context["req_rows"]}, {self.req.pk, other_req.pk})
+        row = next(x for x in r.context["req_rows"] if x["req"].pk == self.req.pk)
+        self.assertIn("ubu-eq-001-01", row["search"])  # ค้นด้วยรหัสครุภัณฑ์ได้
+        self.assertContains(r, 'data-status="PENDING"')
+        self.assertContains(r, "ตามใบคำขอยืม")
+        self.assertContains(r, "ติดตามสิ่งของรายชิ้น")
+        # ตัวกรองเริ่มต้นจาก query string (ใช้ลิงก์มาจากหน้าอื่นได้)
+        self.assertContains(self.client.get(HISTORY + "?status=PENDING&q=abc"), "status: 'PENDING'")
 
-    def test_units_tab_shows_holder_and_location(self):
+    def test_items_tab_flattens_borrow_items_with_status_and_location(self):
         from borrow.models import BorrowItem
         borrow.relocate(self.st, BorrowItem.objects.get(pk=self.proj_bi.pk), "หอพักสุขใจ ห้อง 12")
-        r = self.client.get(HISTORY + "?tab=units")
-        row = next(x for x in r.context["rows"] if x["item"].pk == self.proj.pk)
-        self.assertEqual(row["loan"].borrow_request.student, self.st)
+        r = self.client.get(HISTORY)
+        rows = {x["bi"].pk: x for x in r.context["item_rows"]}
+        self.assertEqual(rows[self.proj_bi.pk]["key"], "BORROWING")
         self.assertContains(r, "หอพักสุขใจ ห้อง 12")
-        r = self.client.get(HISTORY + "?tab=units&status=AVAILABLE")
-        self.assertNotIn(self.proj.pk, [x["item"].pk for x in r.context["rows"]])
+        self.assertContains(r, "ผู้ถือครอง (ผู้ยืม)")
 
     def test_detail_shows_approver_inspector_and_fines(self):
         self.confirm([(self.proj_bi, 1, "NORMAL"), (self.hdmi_bi, 3, "LOST", "300")])
@@ -147,6 +147,38 @@ class AdminHistoryAccessTests(ReturnFixture):
         r = self.client.get(HISTORY)
         self.assertEqual(r.status_code, 200)
         self.assertEqual([m["key"] for m in r.context["nav_menu"]], ["staff-requests"])  # ซ่อนจากเมนูก่อน แต่ URL ยังเข้าได้
-        self.assertEqual(self.client.get(HISTORY + "?tab=units").status_code, 200)
         self.assertEqual(self.client.get(reverse("staff:history_detail", args=[self.req.pk])).status_code, 200)
         self.assertEqual(self.client.get(DAMAGED).status_code, 403)  # หน้าอื่นของเจ้าหน้าที่ยังเข้าไม่ได้
+
+
+class BorrowingListTests(ReturnFixture):
+    """UC-41: กำลังยืม รายชิ้น/รายบุคคล"""
+
+    def test_lists_outstanding_returnable_items_only(self):
+        r = self.client.get(reverse("staff:borrowing_list"))
+        self.assertEqual(r.status_code, 200)
+        names = {x["item"].name for x in r.context["rows"]}
+        self.assertEqual(names, {self.proj.name, self.hdmi.name})  # วัสดุสิ้นเปลืองไม่แสดง
+        self.assertEqual(r.context["counts"]["all"], 2)
+        self.assertEqual(len(r.context["people"]), 1)
+        self.assertContains(r, "ดูรายละเอียดคำขอ")
+
+    def test_announced_item_is_pending_not_overdue(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from borrow.models import BorrowItem
+        BorrowItem.objects.filter(pk=self.proj_bi.pk).update(due_date=timezone.localdate() - timedelta(days=2))
+        rows = {x["item"].pk: x for x in self.client.get(reverse("staff:borrowing_list")).context["rows"]}
+        self.assertTrue(rows[self.proj.pk]["late"])
+        borrow.notify_return(self.st, self.req, [(self.proj_bi.pk, 1, "NORMAL", "", None)])
+        rows = {x["item"].pk: x for x in self.client.get(reverse("staff:borrowing_list")).context["rows"]}
+        self.assertTrue(rows[self.proj.pk]["pending"])
+        self.assertFalse(rows[self.proj.pk]["late"])  # แจ้งคืนแล้วไม่นับว่าเกินกำหนด
+
+    def test_only_staff_and_in_menu(self):
+        r = self.client.get(reverse("staff:borrowing_list"))
+        self.assertIn("borrowing", [m["key"] for m in r.context["nav_menu"]])
+        self.client.force_login(self.s_auth)
+        self.assertEqual(self.client.get(reverse("staff:borrowing_list")).status_code, 403)
