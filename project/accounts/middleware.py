@@ -7,7 +7,7 @@ from .roles import ADMIN, SESSION_KEY, STUDENT, get_role, get_ubu_user
 # ไม่ต้องตรวจ: Django admin, ไฟล์ static/media, dev reload
 EXEMPT_PREFIXES = ("/admin/", "/static/", "/media/", "/__reload__/")
 # หน้าของ accounts ที่ผู้ใช้ทุกสถานะต้องเข้าได้ (หน้าอื่นของ accounts เช่น profile ยังถูกตรวจตามปกติ)
-OPEN_ACCOUNT_PAGES = {"login", "admin_login", "logout", "blocked", "onboarding", "switch_role", "staff_pending"}
+OPEN_ACCOUNT_PAGES = {"login", "admin_login", "logout", "blocked", "onboarding", "switch_role", "staff_pending", "staff_request_cancel"}
 
 
 def is_exempt(path):

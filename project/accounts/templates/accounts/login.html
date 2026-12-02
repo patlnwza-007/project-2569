@@ -31,14 +31,6 @@
     <div id="p_login_tab_admin">
         <div class="text-center mb-5">
             <h1 class="text-lg font-bold text-gray-800">เข้าสู่ระบบผู้ดูแลระบบ (Admin)</h1>
-            <p class="text-xs text-gray-500 mt-1">ใช้บัญชี Local Database บัญชีเดียวกับ <b>Django Admin Backend (/admin/)</b><br>ไม่ต้องใช้บัญชี Google</p>
-        </div>
-
-        <div class="bg-purple-50/90 border border-purple-200 text-purple-900 rounded-2xl p-3.5 mb-5 text-xs flex items-start gap-2.5 shadow-sm">
-            <div>
-                <strong class="font-bold block text-purple-950 mb-0.5">Django Superuser Authentication</strong>
-                <span>แอดมินสร้างบัญชีผ่านคำสั่ง <code class="font-mono bg-purple-100 text-purple-800 px-1.5 py-0.5 rounded">createsuperuser</code> เมื่อเข้าสู่ระบบแล้วเปิด <code class="font-mono bg-purple-100 text-purple-800 px-1.5 py-0.5 rounded">/admin/</code> ได้โดยไม่ต้องล็อกอินซ้ำ</span>
-            </div>
         </div>
 
         <form method="post" action="{% url 'accounts:admin_login' %}" class="space-y-4">

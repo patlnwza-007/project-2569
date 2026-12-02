@@ -12,7 +12,9 @@
     </div>
     <p class="text-xs text-gray-500 mt-4">เมื่อแอดมินอนุมัติ คุณจะเข้าใช้งานในฐานะเจ้าหน้าที่ได้ · หากไม่อนุมัติ จะกลับมาใช้งานในฐานะผู้ยืมตามปกติ ระหว่างนี้ยังใช้งานหน้าอื่นไม่ได้</p>
     <div class="mt-6 flex justify-center gap-2">
-        <a href="{% url 'accounts:staff_pending' %}" class="bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 text-sm font-semibold rounded-xl px-4 py-2">ตรวจสอบสถานะอีกครั้ง</a>
+        <form method="post" action="{% url 'accounts:staff_request_cancel' %}" onsubmit="return confirm('ยืนยันยกเลิกคำขอสิทธิ์เจ้าหน้าที่? คุณจะกลับมาใช้งานในฐานะผู้ยืมตามปกติ')">{% csrf_token %}
+            <button type="submit" id="p_staff_pending_cancel" class="bg-white border border-red-300 hover:bg-red-50 text-red-600 text-sm font-semibold rounded-xl px-4 py-2">ยกเลิกคำขอ</button>
+        </form>
         <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}
             <button type="submit" class="bg-gray-800 hover:bg-gray-900 text-white text-sm font-semibold rounded-xl px-4 py-2">ออกจากระบบ</button>
         </form>

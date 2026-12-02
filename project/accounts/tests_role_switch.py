@@ -130,3 +130,20 @@ class StaffPendingGateTests(TestCase):
         req.status = "REJECTED"
         req.save()
         self.assertEqual(self.client.get(reverse("accounts:profile")).status_code, 200)
+
+    def test_cancel_request_releases_user_and_allows_new_request(self):
+        from .models import StaffRequest
+        req = self._request()
+        self.assertContains(self.client.get(reverse("accounts:staff_pending")), "ยกเลิกคำขอ")
+        r = self.client.post(reverse("accounts:staff_request_cancel"))
+        self.assertRedirects(r, reverse("home"), fetch_redirect_response=False)
+        req.refresh_from_db()
+        self.assertEqual(req.status, StaffRequest.Status.CANCELLED)
+        self.assertEqual(self.client.get(reverse("accounts:profile")).status_code, 200)  # ใช้งานผู้ยืมได้ตามปกติ
+        self._request()  # ขอใหม่ได้
+        self.assertEqual(StaffRequest.objects.filter(status="PENDING").count(), 1)
+
+    def test_cancel_without_pending_request_is_harmless(self):
+        r = self.client.post(reverse("accounts:staff_request_cancel"))
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(self.client.get(reverse("accounts:staff_request_cancel")).status_code, 405)

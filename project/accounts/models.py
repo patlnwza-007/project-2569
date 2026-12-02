@@ -154,6 +154,7 @@ class StaffRequest(models.Model):
         PENDING = "PENDING", "รอพิจารณา"
         APPROVED = "APPROVED", "อนุมัติแล้ว"
         REJECTED = "REJECTED", "ปฏิเสธแล้ว"
+        CANCELLED = "CANCELLED", "ยกเลิกแล้ว"  # ผู้ขอยกเลิกเองขณะรอพิจารณา
 
     # ERD: user_id → BORROWER.user_id (ในโค้ดคือ Student)
     user = models.ForeignKey(

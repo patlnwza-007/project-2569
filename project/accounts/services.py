@@ -44,6 +44,17 @@ def pending_staff_request(student):
 
 
 @transaction.atomic
+def cancel_staff_request(student):
+    """UC-39 Alternative: ผู้ขอยกเลิกคำขอที่รอพิจารณา → CANCELLED · กลับมาใช้งานผู้ยืมได้ตามปกติ"""
+    req = StaffRequest.objects.select_for_update().filter(user=student, status=StaffRequest.Status.PENDING).first()
+    if not req:
+        raise ValidationError("ไม่มีคำขอที่รอพิจารณา หรือแอดมินพิจารณาไปแล้ว")
+    req.status = StaffRequest.Status.CANCELLED
+    req.save(update_fields=["status"])
+    return req
+
+
+@transaction.atomic
 def submit_staff_request(student, reason):
     reason = (reason or "").strip()
     Student.objects.select_for_update().get(pk=student.pk)  # กันกดส่งซ้ำพร้อมกัน
