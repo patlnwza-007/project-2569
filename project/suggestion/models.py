@@ -11,7 +11,7 @@ class Suggestion(models.Model):
         Student, on_delete=models.CASCADE, db_column="user_id", related_name="suggestions", verbose_name="ผู้เสนอแนะ",
     )
     name = models.CharField("ชื่อสิ่งของที่เสนอ", max_length=200)
-    detail = models.TextField("รายละเอียด/เหตุผล", blank=True)
+    detail = models.TextField("รายละเอียด/เหตุผล")
     created_at = models.DateTimeField("วันที่เสนอแนะ", auto_now_add=True)
 
     class Meta:

@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{# UC-12 เสนอแนะสิ่งของใหม่ · mockup page-suggestion.html #}
+
+{% block title %}เสนอแนะสิ่งของ · YuemDee{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto">
+    <h1 class="text-2xl font-bold text-gray-900 mb-1">💡 เสนอแนะสิ่งของใหม่</h1>
+    <p class="text-sm text-gray-500 mb-6">เสนอแนะสิ่งของที่อยากให้หน่วยงานจัดซื้อเพิ่ม เจ้าหน้าที่จะรวบรวมเพื่อพิจารณาจัดหาในลำดับถัดไป</p>
+
+    <form method="post" novalidate class="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 mb-6 space-y-4">
+        {% csrf_token %}
+        <div>
+            <label for="p_suggestion_f-name" class="text-sm font-semibold text-gray-700">ชื่อสิ่งของที่ต้องการเสนอแนะ <span class="text-red-500">*</span></label>
+            <input id="p_suggestion_f-name" name="name" value="{{ name }}" maxlength="200" placeholder="เช่น กล้องถ่ายภาพ DSLR, ขาตั้งกล้องทรงสูง..." class="w-full mt-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300">
+        </div>
+        <div>
+            <label for="p_suggestion_f-detail" class="text-sm font-semibold text-gray-700">รายละเอียด / เหตุผลที่ควรจัดซื้อ <span class="text-red-500">*</span></label>
+            <textarea id="p_suggestion_f-detail" name="detail" rows="3" placeholder="ระบุเหตุผล เช่น ใช้ในกิจกรรมชมรม, ของที่มีอยู่เดิมชำรุดไม่พอ..." class="w-full mt-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300 resize-none">{{ detail }}</textarea>
+        </div>
+        {% if error %}<p id="p_suggestion_err" class="text-xs text-red-600 font-medium">⚠️ กรุณากรอกชื่อสิ่งของและรายละเอียดก่อนส่งข้อเสนอแนะ</p>{% endif %}
+        <button type="submit" id="p_suggestion_submit" class="bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white text-sm font-semibold rounded-xl px-5 py-2.5 shadow-sm transition-all">ส่งข้อเสนอแนะ</button>
+    </form>
+
+    <h2 class="text-sm font-bold text-gray-700 mb-3 flex items-center gap-2"><span>📜</span> ประวัติข้อเสนอแนะของฉัน</h2>
+    <div class="space-y-2.5">
+        {% for s in mine %}
+        <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-4 hover:shadow-md transition-all flex items-start justify-between gap-4" data-suggestion="{{ s.pk }}">
+            <div>
+                <p class="text-sm font-bold text-gray-900">{{ s.name }}</p>
+                <p class="text-xs text-gray-500 mt-1 whitespace-pre-line">{{ s.detail }}</p>
+                <p class="text-[10px] text-gray-400 font-mono mt-1.5">ส่งเมื่อ {{ s.created_at|date:"Y-m-d H:i:s" }}</p>
+            </div>
+        </div>
+        {% empty %}
+        <div id="p_suggestion_empty" class="bg-white rounded-2xl border border-dashed border-gray-300 p-8 text-center text-gray-500">
+            <div class="text-3xl mb-2">💡</div>
+            <p class="font-medium text-sm">คุณยังไม่มีประวัติการเสนอแนะสิ่งของ</p>
+            <p class="text-xs text-gray-400 mt-0.5">กรอกฟอร์มด้านบนเพื่อส่งข้อเสนอแนะสิ่งของใหม่</p>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}
