@@ -562,35 +562,39 @@ def is_reviewable(borrow_item):
 
 
 # ---- UC-38 แจ้งชำรุด ---------------------------------------------------------
-ROOM, SYSTEM = "room", "system"
 
 
-def report_damage(student, kind, symptom, location="", item_name="", asset_tag="", photo=None):
-    """UC-38: แจ้งอุปกรณ์ชำรุด (ไม่ต้องมีประวัติการยืม)"""
+def report_damage(student, symptom, location, target="", other_item_name="", photo=None):
+    """UC-38: แจ้งอุปกรณ์ชำรุด (ไม่ต้องมีประวัติการยืม · mockup page-report-damage.html)
+
+    target = "EQ:<asset_tag>" (ครุภัณฑ์) หรือ "DM:<item_id>" (วัสดุคงทน) · ถ้าไม่เลือก (ไม่เห็นเลขครุภัณฑ์) ใช้ชื่อที่พิมพ์เอง
+    ชื่อที่พิมพ์ตรงกับวัสดุคงทนในระบบจะผูกกับสิ่งของนั้น
+    """
     symptom, location = (symptom or "").strip(), (location or "").strip()
     errors = {}
-    item = None
-    if not symptom:
-        errors["symptom"] = "กรุณาอธิบายอาการที่พบ"
-    if kind == ROOM:
-        item_name = (item_name or "").strip()
-        if not item_name:
-            errors["item_name"] = "กรุณาระบุชื่ออุปกรณ์"
-        if not location:
-            errors["location"] = "กรุณาระบุตึก/ห้องที่พบ"
-    elif kind == SYSTEM:
-        tag = (asset_tag or "").strip()
-        eq = Equipment.objects.select_related("item").filter(asset_tag__iexact=tag).first() if tag else None
-        if not eq:
-            errors["asset_tag"] = "ไม่พบรหัสครุภัณฑ์นี้ในระบบ" if tag else "กรุณาระบุรหัสครุภัณฑ์"
-        else:
+    item, item_name = None, ""
+    target = (target or "").strip()
+    if target.startswith("EQ:"):
+        eq = Equipment.objects.select_related("item").filter(asset_tag__iexact=target[3:]).first()
+        if eq:
             item, item_name = eq.item, eq.item.name
-    else:
-        errors["kind"] = "กรุณาเลือกประเภทที่จะแจ้ง"
+    elif target.startswith("DM:") and target[3:].isdigit():
+        dm = Item.objects.filter(pk=int(target[3:]), item_type=Item.ItemType.DURABLE_MATERIAL).first()
+        if dm:
+            item, item_name = dm, dm.name
+    elif not target:
+        item_name = (other_item_name or "").strip()
+        if item_name:
+            item = Item.objects.filter(item_type=Item.ItemType.DURABLE_MATERIAL, name__iexact=item_name).first()
+    if not item_name:
+        errors["item"] = "กรุณาเลือกหรือระบุสิ่งของที่ชำรุด"
+    if not location:
+        errors["location"] = "กรุณาเลือกหรือระบุสถานที่พบความชำรุด"
+    if not symptom:
+        errors["symptom"] = "กรุณาเลือกหรือระบุอาการชำรุด"
     if errors:
         raise ValidationError(errors)
     return DamageReport.objects.create(
-        student=student, item=item, item_name=item_name[:200],
-        location=(location or (item.location if item else ""))[:200] or "-",
+        student=student, item=item, item_name=item_name[:200], location=location[:200],
         symptom=symptom, photo=photo or "", status=DamageReport.Status.PENDING,
     )

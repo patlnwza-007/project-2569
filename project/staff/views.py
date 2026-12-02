@@ -1,5 +1,6 @@
 """M6 · staff รอบ 6a — UC-16 แดชบอร์ด, UC-17 ปล่อยของ, UC-18 รับคืน, UC-36 ค่าปรับ"""
 from datetime import date
+from decimal import Decimal
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
@@ -451,4 +452,26 @@ def history_detail_view(request, pk):
     rounds = req.return_requests.select_related("inspected_by__user") \
         .prefetch_related(Prefetch("items", queryset=ReturnItem.objects.select_related("borrow_item__item__equipment"))) \
         .order_by("created_at")
+    rounds = list(rounds)
+    announced = {ri.borrow_item_id for rr in rounds if rr.status == ReturnRequest.Status.RETURN_PENDING
+                 for ri in rr.items.all()}
+    for bi in items:  # สถานะรายชิ้น (ค่าคำนวณ ไม่มีคอลัมน์เก็บ · mockup)
+        out = bi.qty_outstanding
+        if req.status in (S.REJECTED, S.CANCELLED):
+            bi.state = ""
+        elif req.status == S.PENDING:
+            bi.state = "รอตรวจของ"
+        elif not bi.item.is_returnable:
+            bi.state = "เบิกแล้ว"
+        elif out == 0 or req.status == S.RETURNED:
+            bi.state = "คืนแล้ว"
+        elif bi.pk in announced:
+            bi.state = "รอตรวจรับคืน"
+        else:
+            bi.state = f"กำลังยืม (คืนแล้ว {bi.qty_returned}/{bi.qty})" if bi.qty_returned else "กำลังยืม"
+    for rr in rounds:
+        raw = sum((ri.fine + ri.lost_compensation for ri in rr.items.all()), Decimal("0.00"))
+        rr.has_charges = raw > 0 or (rr.custom_fine or 0) > 0
+        rr.waived = rr.has_charges and rr.total_charges == 0
+        rr.due = rr.total_charges
     return render(request, "staff/history_detail.html", {"req": req, "items": items, "rounds": rounds})

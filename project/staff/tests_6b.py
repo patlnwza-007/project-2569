@@ -74,7 +74,7 @@ class DamagedTests(ReturnFixture):
         self.assertContains(self.client.get(DAMAGED + "?tab=reports"), "ไม่มีรายการในขณะนี้")
 
     def test_student_reports_accept_and_close(self):
-        rep = borrow.report_damage(self.st, "room", "ไม่เย็น", "EN 304", "แอร์")
+        rep = borrow.report_damage(self.st, "ไม่เย็น", "EN 304", other_item_name="แอร์")
         r = self.client.get(DAMAGED + "?tab=reports")
         self.assertContains(r, "แอร์")
         self.assertContains(r, "รอตรวจสอบ")
@@ -87,7 +87,7 @@ class DamagedTests(ReturnFixture):
         r = self.client.post(reverse("staff:damage_report_action", args=[rep.pk, "accept"]), follow=True)
         self.assertContains(r, "ปิดงานไปแล้ว")
         self.client.force_login(self.s_auth)
-        self.assertContains(self.client.get(reverse("borrow:report_damage")), "แก้ไขแล้ว")
+        self.assertContains(self.client.get(reverse("borrow:report_damage")), "ซ่อมเสร็จสิ้น")
 
     def test_m7_status_change_to_available_also_notifies_queue(self):
         _, waiting = student(6)
@@ -129,7 +129,7 @@ class HistoryTests(ReturnFixture):
         r = self.client.get(reverse("staff:history_detail", args=[self.req.pk]))
         self.assertContains(r, self.staff.user.name or "")
         self.assertContains(r, "สูญหาย")
-        self.assertContains(r, "฿300.00")
+        self.assertContains(r, "฿300")
         self.assertContains(r, "ค้างชำระ")
 
     def test_student_cannot_access(self):

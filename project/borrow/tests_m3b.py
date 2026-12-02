@@ -292,7 +292,7 @@ class HistoryTests(Fixture):
         rows = {row["req"].status: row for row in r.context["rows"]}
         self.assertEqual(set(rows), {"RETURNED", "CANCELLED"})
         self.assertEqual((rows["RETURNED"]["reviewed"], rows["RETURNED"]["review_total"]), (0, 2))
-        self.assertContains(r, "ประเมินแล้ว 0/2 ชิ้น")
+        self.assertContains(r, "รีวิวรายชิ้น")  # ยังไม่ได้รีวิวชิ้นไหนเลย (ตาม mockup)
         self.assertNotContains(r, f"คำขอ #{req.pk + 99}")
         r = self.client.get(reverse("borrow:history") + "?status=CANCELLED")
         self.assertEqual([row["req"].status for row in r.context["rows"]], ["CANCELLED"])
@@ -304,30 +304,46 @@ class ReportDamageTests(Fixture):
 
     URL = reverse("borrow:report_damage")
 
-    def test_room_device(self):
-        r = self.client.post(self.URL, {"kind": "room", "item_name": "แอร์", "location": "ตึก EN ห้อง 304",
-                                        "symptom": "ไม่เย็น", "photo": png()}, follow=True)
+    def test_no_tag_free_text_device(self):
+        """ไม่เห็นเลขครุภัณฑ์: พิมพ์ชื่อเอง + เลือกสถานที่/อาการ (mockup)"""
+        r = self.client.post(self.URL, {"no_tag": "on", "other_item_name": "แอร์", "loc_select": "OTHER",
+                                        "loc_other": "ตึก EN ห้อง 304", "symptom_select": "OTHER",
+                                        "symptom_detail": "ไม่เย็น", "photo": png()}, follow=True)
         d = DamageReport.objects.get()
-        self.assertEqual((d.item, d.item_name, d.location, d.status), (None, "แอร์", "ตึก EN ห้อง 304", "PENDING"))
+        self.assertEqual((d.item, d.item_name, d.location, d.symptom, d.status), (None, "แอร์", "ตึก EN ห้อง 304", "ไม่เย็น", "PENDING"))
         self.assertTrue(d.photo)
-        self.assertContains(r, "รอตรวจสอบ")
+        self.assertContains(r, "รอเจ้าหน้าที่ตรวจสอบ")
+        self.assertContains(r, "ส่งเรื่องแจ้งอุปกรณ์ชำรุดเรียบร้อยแล้ว")
 
-    def test_system_equipment_by_tag_without_borrow_history(self):
-        self.client.post(self.URL, {"kind": "system", "asset_tag": "ubu-eq-001-01", "symptom": "เปิดไม่ติด"})
+    def test_pick_equipment_from_list_without_borrow_history(self):
+        self.client.post(self.URL, {"target": "EQ:UBU-EQ-001-01", "loc_select": "ห้องเรียน EN6-302",
+                                    "symptom_select": "เปิดไม่ติด / ไฟไม่เข้า", "symptom_detail": "ไฟไม่ติดเลย"})
         d = DamageReport.objects.get()
         self.assertEqual(d.item_id, self.proj.pk)
-        self.assertEqual(d.item_name, "โปรเจกเตอร์")
+        self.assertEqual((d.item_name, d.location), ("โปรเจกเตอร์", "ห้องเรียน EN6-302"))
+        self.assertEqual(d.symptom, "เปิดไม่ติด / ไฟไม่เข้า — ไฟไม่ติดเลย")  # อาการที่เลือก + รายละเอียด
+
+    def test_typed_name_matching_durable_links_item(self):
+        self.client.post(self.URL, {"no_tag": "on", "other_item_name": self.hdmi.name, "loc_select": "ห้องเรียน EN6-302",
+                                    "symptom_select": "สายไฟ / พอร์ตเชื่อมต่อชำรุดหรือหลวม"})
+        self.assertEqual(DamageReport.objects.get().item_id, self.hdmi.pk)
 
     def test_required_fields(self):
-        r = self.client.post(self.URL, {"kind": "room", "symptom": ""})
-        for k in ("item_name", "location", "symptom"):
+        r = self.client.post(self.URL, {"no_tag": "on", "other_item_name": "", "symptom_select": "OTHER", "symptom_detail": ""})
+        for k in ("item", "location", "symptom"):
             self.assertIn(k, r.context["errors"])
-        r = self.client.post(self.URL, {"kind": "system", "asset_tag": "NOPE", "symptom": "x"})
-        self.assertIn("ไม่พบรหัสครุภัณฑ์", r.context["errors"]["asset_tag"])
+        self.assertContains(r, "กรุณาเลือกสิ่งของ สถานที่ และอาการชำรุดให้ครบถ้วน")
         self.assertFalse(DamageReport.objects.exists())
 
+    def test_page_lists_catalog_entries_and_locations(self):
+        r = self.client.get(self.URL)
+        keys = {e["key"] for e in r.context["entries"]}
+        self.assertIn("EQ:UBU-EQ-001-01", keys)
+        self.assertIn(f"DM:{self.hdmi.pk}", keys)
+        self.assertIn("ห้องแล็บโปรเจกต์ EN6-304", r.context["locations"])
+
     def test_staff_damage_badge_counts_report(self):
-        self.client.post(self.URL, {"kind": "room", "item_name": "ปลั๊ก", "location": "EN-1", "symptom": "ไหม้"})
+        self.client.post(self.URL, {"no_tag": "on", "other_item_name": "ปลั๊ก", "loc_select": "OTHER", "loc_other": "EN-1", "symptom_select": "OTHER", "symptom_detail": "ไหม้"})
         from accounts.tests_shell import make_staff
         self.client.force_login(make_staff())
         r = self.client.get(reverse("staff_inventory:item_overview"))

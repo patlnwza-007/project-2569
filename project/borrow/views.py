@@ -449,7 +449,9 @@ def history_view(request):
         done = [bi for bi in reviewable if hasattr(bi, "review")]
         returned_at = r.return_requests.filter(status=ReturnRequest.Status.RETURNED).order_by("-returned_at") \
             .values_list("returned_at", flat=True).first()
+        todo = [bi for bi in reviewable if not hasattr(bi, "review")]
         rows.append({"req": r, "items": items, "reviewable": {bi.pk for bi in reviewable}, "unpaid": _unpaid(r),
+                     "next_review": todo[0].pk if todo else None,
                      "fine": r.total_fine,
                      "reviewed": len(done), "review_total": len(reviewable), "returned_at": returned_at})
     return render(request, "borrow/history.html", {
@@ -461,23 +463,42 @@ def history_view(request):
 
 @role_required(STUDENT)
 def report_damage_view(request):
-    """UC-38 (ReportDamageCreateView) · อุปกรณ์ประจำห้อง หรือครุภัณฑ์ในระบบ"""
+    """UC-38 (ReportDamageCreateView) · เลือกสิ่งของจากฐานข้อมูลหรือพิมพ์ชื่อเอง + สถานที่ + อาการ (mockup)"""
+    from catalog.models import Equipment, Item
     student = _student(request)
     errors = {}
     if request.method == "POST":
+        sym_sel, sym_detail = request.POST.get("symptom_select", ""), request.POST.get("symptom_detail", "").strip()
+        if sym_sel == "OTHER":
+            symptom = sym_detail
+        elif sym_sel:
+            symptom = f"{sym_sel} — {sym_detail}" if sym_detail else sym_sel
+        else:
+            symptom = ""
+        loc_sel = request.POST.get("loc_select", "")
+        location = request.POST.get("loc_other", "") if loc_sel == "OTHER" else loc_sel
         try:
-            r = services.report_damage(
-                student, request.POST.get("kind"), request.POST.get("symptom"), request.POST.get("location"),
-                request.POST.get("item_name"), request.POST.get("asset_tag"), request.FILES.get("photo"))
+            services.report_damage(student, symptom, location, request.POST.get("target", ""),
+                                   request.POST.get("other_item_name", "") if request.POST.get("no_tag") else "",
+                                   request.FILES.get("photo"))
         except ValidationError as err:
             errors = {k: v[0] for k, v in err.message_dict.items()}
         else:
-            messages.success(request, f"ส่งเรื่องแจ้งซ่อม #{r.pk} แล้ว เจ้าหน้าที่จะตรวจสอบโดยเร็ว")
+            messages.success(request, "ส่งเรื่องแจ้งอุปกรณ์ชำรุดเรียบร้อยแล้ว")
             return redirect("borrow:report_damage")
-    from catalog.models import Equipment
+    default_origin = "ห้องคลัง EN6-101"
+    entries = [{"key": f"EQ:{eq.asset_tag}", "name": eq.item.name, "tag": eq.asset_tag,
+                "origin": eq.item.location or default_origin,
+                "search": f"{eq.asset_tag} {eq.item.name} {eq.item.location or default_origin}".lower()}
+               for eq in Equipment.objects.select_related("item").order_by("asset_tag")]
+    entries += [{"key": f"DM:{it.pk}", "name": it.name, "tag": "", "origin": it.location or default_origin,
+                 "search": f"{it.name} วัสดุคงทน {it.location or default_origin}".lower()}
+                for it in Item.objects.filter(item_type=Item.ItemType.DURABLE_MATERIAL).order_by("name")]
     return render(request, "borrow/report_damage.html", {
-        "errors": errors, "post": request.POST, "kind": request.POST.get("kind", services.ROOM),
-        "reports": DamageReport.objects.filter(student=student).select_related("item")[:30],
-        "asset_tags": Equipment.objects.exclude(status__in=[Equipment.Status.RETIRED, Equipment.Status.LOST])
-                                       .select_related("item").order_by("asset_tag")[:500],
+        "errors": errors, "post": request.POST, "entries": entries, "default_origin": default_origin,
+        "item_names": [it.name for it in Item.objects.filter(
+            item_type__in=[Item.ItemType.EQUIPMENT, Item.ItemType.DURABLE_MATERIAL]).order_by("name")],
+        "locations": ["ห้องคลังพัสดุ EN6-101", "ห้องแล็บโปรเจกต์ EN6-304", "ห้องเรียน EN6-302",
+                      "ห้องปฏิบัติการคอมพิวเตอร์ EN6-204", "ห้องพักนักศึกษา / ห้องสาขา", "หอพักนักศึกษา (แจ้งย้ายชั่วคราว)"],
+        "reports": DamageReport.objects.filter(student=student).select_related("item", "item__equipment")[:30],
     })

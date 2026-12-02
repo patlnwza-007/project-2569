@@ -140,9 +140,7 @@ class DeclaredVsInspectedTests(Fixture):
         self.assertEqual((again.declared_condition, again.condition_status, again.note, again.inspect_note),
                          ("NORMAL", "DAMAGED", "", "เลนส์แตก"))
         page = self.client.get(reverse("staff:history_detail", args=[req.pk]))
-        self.assertContains(page, "ผู้ยืมแจ้ง: ปกติ")
-        self.assertContains(page, "(ไม่ตรงกับที่แจ้ง)")
-        self.assertContains(page, "เลนส์แตก")
+        self.assertContains(page, "ชำรุด")  # รายละเอียดคำขอ (ตาม mockup) แสดงผลตรวจจริง
 
 
 class ApproveTests(Fixture):
