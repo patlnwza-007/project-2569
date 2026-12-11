@@ -1,4 +1,4 @@
-"""M2 · catalog — UC-01, UC-02, UC-03, UC-37"""
+"""M2 · catalog — UC-01, UC-02, UC-03"""
 from decimal import Decimal
 
 from django.test import TestCase
@@ -6,7 +6,6 @@ from django.urls import reverse
 
 from accounts.tests_shell import make_staff, make_student
 from borrow.models import BorrowItem, BorrowRequest
-from evaluation.models import Review
 
 from .models import Equipment, Item
 from .selectors import AVAILABLE, EMPTY, UNAVAILABLE, student_items
@@ -125,54 +124,23 @@ class ItemListTests(CatalogFixture):
 
 
 class ItemDetailTests(CatalogFixture):
-    """UC-03, UC-37"""
-
-    def _review(self, item, rating, comment="", name="ผู้ยืม"):
-        s = make_student(f"r{Review.objects.count()}@ubu.ac.th", complete=False)
-        s.ubu_user.name = name
-        s.ubu_user.save()
-        req = BorrowRequest.objects.create(student=s.ubu_user.student, status=BorrowRequest.Status.RETURNED)
-        bi = BorrowItem.objects.create(borrow_request=req, item=item)
-        return Review.objects.create(borrow_item=bi, rating=rating, comment=comment)
+    """UC-03"""
 
     def test_material_detail(self):
         r = self.client.get(detail(self.paper))
         self.assertContains(r, "กระดาษ A4")
         self.assertContains(r, "คงเหลือ 10 / 10")
-        self.assertNotContains(r, 'id="p_item_detail_tab_reviews"')  # รีวิวเฉพาะครุภัณฑ์
 
-    def test_equipment_detail_shows_tag_price_tabs(self):
+    def test_equipment_detail_shows_tag_and_price(self):
         r = self.client.get(detail(self.proj))
         self.assertContains(r, "UBU-EQ-001-01")
         self.assertContains(r, "฿18,500.00")
-        self.assertContains(r, 'id="p_item_detail_tab_reviews"')
-        self.assertContains(r, "ยังไม่มีรีวิว")
 
     def test_hidden_item_404_for_student(self):
         """UC-03 Alternative: ปลดระวาง/สูญหาย → ไม่พบสิ่งของนี้"""
         self.assertEqual(self.client.get(detail(self.lost)).status_code, 404)
         self.assertEqual(self.client.get(detail(self.retired)).status_code, 404)
         self.assertEqual(self.client.get(reverse("catalog:item_detail", args=[99999])).status_code, 404)
-
-    def test_reviews_average_filter_and_names(self):
-        """UC-37 + ตัดสินใจ M2 ข้อ 8 (ชื่อเต็ม)"""
-        self._review(self.proj, 5, "สภาพดีมาก", name="สมชาย ใจดี")
-        self._review(self.proj, 3, "รีโมทหลวม", name="สมหญิง รักเรียน")
-        r = self.client.get(detail(self.proj, "?tab=reviews"))
-        self.assertEqual(r.context["tab"], "reviews")
-        self.assertContains(r, "4.0")
-        self.assertContains(r, "สมชาย ใจดี")
-        self.assertContains(r, "รีโมทหลวม")
-        r = self.client.get(detail(self.proj, "?tab=reviews&stars=5"))
-        self.assertEqual([x.rating for x in r.context["reviews"]], [5])
-        r = self.client.get(detail(self.proj, "?tab=reviews&stars=1"))
-        self.assertContains(r, "ไม่มีรีวิวระดับ 1 ดาว")
-
-    def test_reviews_are_per_asset_tag(self):
-        """UC-37: รีวิวผูกกับรหัสชิ้น ไม่รวมทั้งรุ่น"""
-        self._review(self.proj_out, 1, "ชิ้นอื่น")
-        r = self.client.get(detail(self.proj, "?tab=reviews"))
-        self.assertNotContains(r, "ชิ้นอื่น")
 
     def test_staff_sees_detail_without_cart_buttons_and_current_location(self):
         """ตัดสินใจ M2 ข้อ 5, 7"""

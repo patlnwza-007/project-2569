@@ -13,7 +13,6 @@
 | `catalog` (M2) | `Item`, `Material`, `DurableMaterial`, `Equipment` | ITEM + 3 subtype |
 | `borrow` (M3) | `Cart`, `CartItem`, `BorrowRequest`, `BorrowItem`, `ReturnRequest`, `ReturnItem`, `Queue`, `DamageReport` | 8 ตาราง (DAMAGE_REPORT อยู่ที่นี่เพราะ UC-38 อยู่ใน M3) |
 | `suggestion` (M4) | `Suggestion`, `PurchasePlan` | SUGGESTION, PURCHASE_PLAN |
-| `evaluation` (M5) | `Review` | REVIEW |
 | `staff`, `staff_inventory`, `staff_student`, `staff_report`, `admin_panel` (M6–M10) | — ไม่มี model ของตัวเอง | ใช้ model จาก app ข้างบน มีแค่ views |
 
 รวม 19 model = 19 ตารางตาม ERD (+ `auth_user` ของ Django สำหรับ login ซึ่งไม่อยู่ใน ERD)
@@ -86,7 +85,6 @@ Overlapping ISA: 1 `UbuUser` มีได้ทั้ง `Student` และ `St
 | `DamageReport` | `student` FK, `item` FK (null), `item_name`, `origin_location`, `location`, `symptom`, `photo`, `status` (PENDING / IN_PROGRESS / RESOLVED), `created_at` |
 | `Suggestion` | `student` FK, `name`, `detail`, `status` (SUBMITTED / ACKNOWLEDGED / REJECTED / PURCHASE_PLAN), `created_at` |
 | `PurchasePlan` | `suggestion = OneToOneField(Suggestion, null=True)` (ERD เป็น `|o--o|`), `name`, `detail`, `created_by` → Staff, `created_at` |
-| `Review` | `borrow_item = OneToOneField(BorrowItem)` (1 รายการรีวิวได้ 1 ครั้ง), `rating`, `comment`, `created_at` · ผู้รีวิวและสิ่งของหาผ่าน `BorrowItem` ตามหัวข้อ "REVIEW แบบ 3NF" |
 
 ทุก `status` ใช้ `TextChoices` ชื่อค่าตรงกับ ERD และ label ภาษาไทย
 
@@ -106,7 +104,6 @@ Overlapping ISA: 1 `UbuUser` มีได้ทั้ง `Student` และ `St
 | `ReturnItem` ใช้ได้เฉพาะของที่ต้องคืน | `ReturnItem.clean()` |
 | `Queue` ใช้ได้เฉพาะของที่ต้องคืน | `Queue.clean()` |
 | `qty_available` อยู่ระหว่าง 0 ถึง `qty_total` | `CheckConstraint` ใน `Material` / `DurableMaterial` |
-| `rating` 1–5 | `CheckConstraint` ใน `Review` |
 | Disjoint / Total ของ ITEM และ USER | `clean()` + service function (หัวข้อ 3) |
 | Queue ไม่ยืนยันภายใน 1 วัน → EXPIRED | service `borrow/services.py → expire_queues()` เรียกตอนเปิดหน้าคิว (ไม่ใช่กฎใน model) |
 

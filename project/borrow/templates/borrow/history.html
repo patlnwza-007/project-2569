@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load borrow_tags %}
-{# UC-11 ประวัติการยืม · mockup page-history.html · ตารางคำขอทั้งหมด + สถานะรีวิวรายชิ้น (UC-14) #}
+{# UC-11 ประวัติการยืม · mockup page-history.html · ตารางคำขอทั้งหมด #}
 
 {% block title %}ประวัติการยืม · YuemDee{% endblock %}
 
@@ -9,7 +9,7 @@
     <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
         <div>
             <h1 class="text-2xl font-bold text-gray-800 mb-1">📜 ประวัติการยืม</h1>
-            <p class="text-sm text-gray-500">คำขอยืมทั้งหมดของคุณ ทั้งที่กำลังดำเนินการและที่จบแล้ว พร้อมสถานะการรีวิวการใช้งานรายชิ้น</p>
+            <p class="text-sm text-gray-500">คำขอยืมทั้งหมดของคุณ ทั้งที่กำลังดำเนินการและที่จบแล้ว</p>
         </div>
         <form method="get">
             <select id="p_history_status_filter" name="status" onchange="this.form.submit()" class="border border-gray-300 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-400">
@@ -31,7 +31,6 @@
                     <th class="text-left px-4 py-3">รายการ</th>
                     <th class="text-left px-4 py-3">วันที่ส่งคำขอ</th>
                     <th class="text-left px-4 py-3">สถานะ</th>
-                    <th class="text-left px-4 py-3">รีวิวการใช้งาน</th>
                 </tr>
             </thead>
             <tbody>
@@ -41,17 +40,6 @@
                     <td class="px-4 py-3 font-medium text-gray-800">{% for bi in row.items %}{{ bi.item.name }}{% if bi.item.is_equipment %} <span class="font-mono text-[11px] font-bold text-blue-900 bg-blue-100 px-1.5 py-0.5 rounded">🏷️ {{ bi.item.equipment.asset_tag }}</span>{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
                     <td class="px-4 py-3 text-xs text-gray-500 font-mono">{{ r.created_at|date:"Y-m-d H:i" }}</td>
                     <td class="px-4 py-3">{% request_badge r.status %}{% if row.unpaid %} <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-red-50 text-red-700 border border-red-200" data-unpaid>ค้างชำระ ฿{{ row.fine|floatformat:2 }}</span>{% endif %}</td>
-                    <td class="px-4 py-3">
-                        {% if row.review_total and row.reviewed == row.review_total %}
-                        <span class="text-emerald-600 font-bold text-xs flex items-center gap-1"><span>✓</span> รีวิวครบแล้ว</span>
-                        {% elif row.review_total %}
-                            {% if evaluate_ready %}
-                            <a href="{% url 'evaluation:evaluate' %}?item={{ row.next_review }}" class="{% if row.reviewed %}text-amber-600{% else %}text-blue-600{% endif %} font-bold text-xs hover:underline flex items-center gap-1"><span>⭐</span> {% if row.reviewed %}รีวิวต่อ ({{ row.reviewed }}/{{ row.review_total }}){% else %}รีวิวรายชิ้น{% endif %}</a>
-                            {% else %}
-                            <span class="text-gray-400 font-bold text-xs flex items-center gap-1"><span>⭐</span> {% if row.reviewed %}รีวิวต่อ ({{ row.reviewed }}/{{ row.review_total }}){% else %}รีวิวรายชิ้น{% endif %} · เปิดใช้เร็ว ๆ นี้</span>
-                            {% endif %}
-                        {% else %}<span class="text-gray-300">-</span>{% endif %}
-                    </td>
                 </tr>
                 {% endwith %}{% endfor %}
             </tbody>

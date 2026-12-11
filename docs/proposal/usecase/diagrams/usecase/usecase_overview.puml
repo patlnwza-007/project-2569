@@ -31,7 +31,6 @@ rectangle "ระบบยืม-คืนพัสดุออนไลน์ (
   usecase "โมดูล 2\nค้นหาและแสดงสิ่งของ" as M2
   usecase "โมดูล 3\nตะกร้า ยืม คืน คิว ประวัติ" as M3
   usecase "โมดูล 4\nการเสนอแนะสิ่งของ" as M4
-  usecase "โมดูล 5\nการประเมินความพึงพอใจ" as M5
   usecase "โมดูล 6\nแดชบอร์ดและจัดการคำขอยืม-คืน" as M6
   usecase "โมดูล 7\nจัดการคลังสิ่งของและตั้งค่า" as M7
   usecase "โมดูล 8\nจัดการผู้ใช้และระงับสิทธิ์" as M8
@@ -49,9 +48,6 @@ Borrower -- M3
 
 Borrower -- M4
 Staff -- M4
-
-Borrower -- M5
-Staff -- M5
 
 Staff -- M6
 Staff -- M7

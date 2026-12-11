@@ -307,46 +307,16 @@ function p_request_list_renderCard(r, isHistory) {
     }
 
     const isPieceDone = it.returned === true || r.status === "RETURNED" || r.status === "ISSUED";
-    const pieceEval = isPieceEvaluated(r.id, itIdx, assignedTag);
-    const evalData = pieceEval ? getPieceEvaluation(r.id, itIdx, assignedTag) : null;
 
     let itemStatusBadge = "";
     if (it.condition === "lost") {
       itemStatusBadge = `<span class="bg-red-100 text-red-800 border border-red-200 text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">สูญหาย (${(it.lost_compensation || 0).toLocaleString()} บ.)<span class="map-tag">RETURN_ITEM.condition_status</span><span class="map-tag">RETURN_ITEM.lost_compensation</span></span>`;
     } else if (it.condition === "damaged") {
-      if (pieceEval) {
-        itemStatusBadge = `
-          <div class="flex items-center gap-1.5 flex-wrap justify-end">
-            <span class="bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">คืนแล้ว (ชำรุด)</span><span class="map-tag">RETURN_ITEM.condition_status</span>
-            <span class="bg-amber-50 text-amber-900 border border-amber-200 text-[10px] font-bold px-2 py-0.5 rounded-md flex items-center gap-0.5 shadow-2xs">${evalData?.rating || 5}★</span><span class="map-tag">REVIEW.rating</span>
-          </div>`;
-      } else {
-        itemStatusBadge = `
-          <div class="flex items-center gap-1.5 flex-wrap justify-end">
-            <span class="bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">คืนแล้ว (ชำรุด)</span><span class="map-tag">RETURN_ITEM.condition_status</span>
-            <a href="javascript:void(0)" onclick="navigate('evaluation', {rid: ${r.id}, item_idx: ${itIdx}})" class="bg-amber-400 hover:bg-amber-500 active:scale-95 text-amber-950 text-[10px] font-bold px-2 py-0.5 rounded-md flex items-center gap-1 shadow-2xs transition-all cursor-pointer">
-              รีวิว
-            </a>
-          </div>`;
-      }
+      itemStatusBadge = `<span class="bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">คืนแล้ว (ชำรุด)</span><span class="map-tag">RETURN_ITEM.condition_status</span>`;
     } else if (isPieceDone && i.type === "material") {
       itemStatusBadge = `<span class="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-full">เบิกแล้ว</span>${mapCalc('BORROW_REQUEST.status, ITEM.item_type', 'วัสดุสิ้นเปลืองที่ปล่อยแล้ว')}`;
     } else if (isPieceDone) {
-      if (pieceEval) {
-        itemStatusBadge = `
-          <div class="flex items-center gap-1.5 flex-wrap justify-end">
-            <span class="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">คืนแล้ว</span>${mapCalc('RETURN_ITEM.borrow_item_id, RETURN_REQUEST.status', 'มีรายการในรอบคืนที่ตรวจรับแล้ว')}
-            <span class="bg-amber-50 text-amber-900 border border-amber-200 text-[10px] font-bold px-2 py-0.5 rounded-md flex items-center gap-0.5 shadow-2xs">${evalData?.rating || 5}★</span><span class="map-tag">REVIEW.rating</span>
-          </div>`;
-      } else {
-        itemStatusBadge = `
-          <div class="flex items-center gap-1.5 flex-wrap justify-end">
-            <span class="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">คืนแล้ว</span>${mapCalc('RETURN_ITEM.borrow_item_id, RETURN_REQUEST.status', 'มีรายการในรอบคืนที่ตรวจรับแล้ว')}
-            <a href="javascript:void(0)" onclick="navigate('evaluation', {rid: ${r.id}, item_idx: ${itIdx}})" class="bg-amber-400 hover:bg-amber-500 active:scale-95 text-amber-950 text-[10px] font-bold px-2 py-0.5 rounded-md flex items-center gap-1 shadow-2xs transition-all cursor-pointer">
-              รีวิวชิ้นนี้
-            </a>
-          </div>`;
-      }
+      itemStatusBadge = `<span class="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">คืนแล้ว</span>${mapCalc('RETURN_ITEM.borrow_item_id, RETURN_REQUEST.status', 'มีรายการในรอบคืนที่ตรวจรับแล้ว')}`;
     } else if (it.pending_return) {
       if (it.pending_condition === "lost") {
         itemStatusBadge = `<span class="bg-red-100 text-red-800 border border-red-300 text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">แจ้งสูญหาย (รอตรวจ)</span><span class="map-tag">RETURN_ITEM.declared_condition</span>`;
@@ -367,9 +337,6 @@ function p_request_list_renderCard(r, isHistory) {
     } else {
       itemStatusBadge = `<span class="bg-gray-100 text-gray-700 text-[10px] font-bold px-2 py-0.5 rounded-full">${r.status}</span>`;
     }
-
-    // รีวิวได้เฉพาะครุภัณฑ์: ตัดลิงก์รีวิวของชนิดอื่นออก
-    if (i.type !== "equipment") itemStatusBadge = itemStatusBadge.replace(/<a [\s\S]*?<\/a>/, "");
 
     const canRelocate = !isPieceDone && !it.pending_return && (r.status === "BORROWING" || r.status === "RETURN_PENDING") && (i.type === "equipment" || i.type === "durable_material");
     const locText = it.current_location || "ยังไม่ได้ระบุที่ตั้งปัจจุบัน";

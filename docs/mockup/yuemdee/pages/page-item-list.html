@@ -131,7 +131,6 @@
         <!-- Equipment Asset Tag box -->
         <div id="p_modal_unit_wrap" class="hidden flex items-center gap-2 mb-1 flex-wrap">
           <span id="p_modal_tag_badge" class="font-mono font-bold text-xs bg-blue-100 text-blue-900 border border-blue-300 px-2 py-0.5 rounded-md">🏷️ UBU-EQ-001-01</span><span class="map-tag">EQUIPMENT.asset_tag</span>
-          <span id="p_modal_unit_rating" class="text-xs text-amber-500 font-bold">⭐ 5.0</span>
         </div>
         <h3 id="p_modal_name" class="font-bold text-gray-900 text-sm leading-snug line-clamp-2 mb-1">
           ชื่อวัสดุ
@@ -271,8 +270,6 @@ function p_item_list_render() {
             is_unit: true,
             asset_tag: u.asset_tag,
             unit_status: u.status, // "AVAILABLE", "BORROWED", "DAMAGED", "MAINTENANCE"
-            rating: u.rating || 5,
-            reviews: u.reviews || [],
             unit_note: u.note || "",
             qty_available: u.status === "AVAILABLE" ? 1 : 0,
             qty_total: 1
@@ -292,8 +289,6 @@ function p_item_list_render() {
           is_unit: false,
           asset_tag: null,
           unit_status: i.base_status,
-          rating: 5,
-          reviews: [],
           unit_note: "",
           qty_available: i.qty_available,
           qty_total: i.qty_total
@@ -450,11 +445,9 @@ function p_item_list_render() {
             </div>
           </div>
 
-          <!-- Asset Tag Badge & Rating -->
+          <!-- Asset Tag Badge -->
           <div class="flex items-center gap-2 mb-2 flex-wrap">
             <span class="font-mono font-bold text-xs bg-blue-100 text-blue-900 border border-blue-300 px-2 py-0.5 rounded-lg shadow-2xs">🏷️ ${e.asset_tag}<span class="map-tag">EQUIPMENT.asset_tag</span></span>
-            <span class="text-xs font-bold text-amber-500">⭐ ${(e.rating || 5).toFixed(1)}</span>${mapCalc('REVIEW.rating', 'ค่าเฉลี่ยดาวของชิ้นนี้')}
-            <span class="text-[10px] text-gray-400 font-medium">(${e.reviews ? e.reviews.length : 0} รีวิว)</span>${mapCalc('REVIEW.id', 'นับจำนวนรีวิว')}
           </div>
 
           <!-- Card Title -->
@@ -651,7 +644,6 @@ function p_item_list_openEquipmentModal(id, assetTag, event) {
   const stockWrap = document.getElementById("p_modal_stock_wrap");
   const unitWrap = document.getElementById("p_modal_unit_wrap");
   const tagBadge = document.getElementById("p_modal_tag_badge");
-  const unitRating = document.getElementById("p_modal_unit_rating");
   const qtyTitle = document.getElementById("p_modal_qty_title");
   const qtyHint = document.getElementById("p_modal_qty_hint");
   const qtyInput = document.getElementById("p_modal_qty_input");
@@ -671,8 +663,6 @@ function p_item_list_openEquipmentModal(id, assetTag, event) {
   if (unitWrap) {
     unitWrap.classList.remove("hidden");
     if (tagBadge) tagBadge.innerText = `🏷️ ${assetTag}`;
-    const revCount = unitRecord.reviews ? unitRecord.reviews.length : 0;
-    if (unitRating) unitRating.innerHTML = `⭐ ${(unitRecord.rating || 5).toFixed(1)} (${revCount} รีวิว)${mapCalc('REVIEW.rating, REVIEW.id', 'ค่าเฉลี่ยดาวและจำนวนรีวิว')}`;
   }
 
   if (qtyTitle) qtyTitle.innerText = "จำนวนที่ขอยืม";

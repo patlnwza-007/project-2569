@@ -28,7 +28,6 @@ urlpatterns = [
     path('catalog/', include('catalog.urls')),
     path('borrow/', include('borrow.urls')),
     path('suggestion/', include('suggestion.urls')),
-    path('evaluation/', include('evaluation.urls')),
     path('staff/', include('staff.urls')),
     path('staff/inventory/', include('staff_inventory.urls')),
     path('staff/students/', include('staff_student.urls')),

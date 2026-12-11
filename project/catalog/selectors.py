@@ -1,8 +1,8 @@
 """
-คำค้นสิ่งของสำหรับหน้ารายการ / รายละเอียด (M2 · UC-01, UC-02, UC-03, UC-37)
+คำค้นสิ่งของสำหรับหน้ารายการ / รายละเอียด (M2 · UC-01, UC-02, UC-03)
 สูตรสถานะอยู่ที่ docs/generated_mapping/M2_catalog.md หัวข้อ 2
 """
-from django.db.models import Avg, Case, CharField, Count, F, IntegerField, Q, Value, When
+from django.db.models import Case, CharField, Count, F, IntegerField, Q, Value, When
 from django.db.models.functions import Coalesce
 
 from .models import Equipment, Item
@@ -46,7 +46,7 @@ def _held_map(student):
 
 
 def annotated_items(student=None):
-    """Item + subtype พร้อมค่า availability, qty_now, borrow_days, rating_avg, review_count
+    """Item + subtype พร้อมค่า availability, qty_now, borrow_days
 
     ส่ง student มาด้วย → ของที่ว่างแต่กันไว้ให้ผู้รอคิวคนอื่นทั้งหมด จะได้ availability = "held"
     """
@@ -64,8 +64,6 @@ def annotated_items(student=None):
             ),
             held_count=held_count,
             borrow_days=Coalesce("durablematerial__max_borrow_days", "equipment__max_borrow_days", Value(0)),
-            rating_avg=Avg("borrow_items__review__rating"),
-            review_count=Count("borrow_items__review", distinct=True),
         )
         .annotate(availability=Case(
             When(stock_status=AVAILABLE, qty_now__lte=F("held_count"), then=Value(HELD)),

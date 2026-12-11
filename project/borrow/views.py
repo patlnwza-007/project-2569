@@ -433,9 +433,9 @@ def queue_action_view(request, pk, action):
 
 @role_required(STUDENT)
 def history_view(request):
-    """UC-11 (BorrowHistoryListView) · คำขอทั้งหมด (รวมที่กำลังยืม) + สถานะการประเมินรายชิ้น"""
+    """UC-11 (BorrowHistoryListView) · คำขอทั้งหมด (รวมที่กำลังยืม)"""
     student = _student(request)
-    items_qs = BorrowItem.objects.select_related("item", "item__equipment", "review", "borrow_request")
+    items_qs = BorrowItem.objects.select_related("item", "item__equipment", "borrow_request")
     status = request.GET.get("status", "")
     # แสดงทุกคำขอ รวมที่กำลังยืม ตาม UC-11 "ประวัติการยืม-คืนทั้งหมด" (ผู้ใช้เลือก 2026-11-16)
     reqs = BorrowRequest.objects.filter(student=student) \
@@ -445,19 +445,13 @@ def history_view(request):
     rows = []
     for r in reqs:
         items = list(r.items.all())
-        reviewable = [bi for bi in items if services.is_reviewable(bi)]
-        done = [bi for bi in reviewable if hasattr(bi, "review")]
         returned_at = r.return_requests.filter(status=ReturnRequest.Status.RETURNED).order_by("-returned_at") \
             .values_list("returned_at", flat=True).first()
-        todo = [bi for bi in reviewable if not hasattr(bi, "review")]
-        rows.append({"req": r, "items": items, "reviewable": {bi.pk for bi in reviewable}, "unpaid": _unpaid(r),
-                     "next_review": todo[0].pk if todo else None,
-                     "fine": r.total_fine,
-                     "reviewed": len(done), "review_total": len(reviewable), "returned_at": returned_at})
+        rows.append({"req": r, "items": items, "unpaid": _unpaid(r),
+                     "fine": r.total_fine, "returned_at": returned_at})
     return render(request, "borrow/history.html", {
         "rows": rows, "status": status, "has_any": BorrowRequest.objects.filter(student=student).exists(),
         "status_choices": BorrowRequest.Status.choices,
-        "evaluate_ready": url_ready("evaluation:evaluate"),
     })
 
 

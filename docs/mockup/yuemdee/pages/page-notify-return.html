@@ -412,8 +412,6 @@ function p_notify_return_render() {
     // Already returned pieces (from previous partial returns)
     // Already returned pieces (from previous partial returns)
     const returnedHtml = returnedPieces.map(p => {
-      const isEval = isPieceEvaluated(r.id, p.orig_item_idx, p.asset_tag);
-      const evalData = isEval ? getPieceEvaluation(r.id, p.orig_item_idx, p.asset_tag) : null;
       return `
         <div class="p-3 rounded-2xl bg-emerald-50/70 border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 opacity-95">
           <div class="flex items-center gap-2.5 min-w-0">
@@ -427,22 +425,9 @@ function p_notify_return_render() {
               <p class="text-[10px] text-emerald-700 mt-0.5">✓ คืนเข้าคลังแล้ว ${p.returned_at ? `เมื่อ ${p.returned_at}` : ''}${p.returned_at ? '<span class="map-tag">RETURN_REQUEST.returned_at</span>' : ''}</p>
             </div>
           </div>
-          <div class="flex items-center gap-2 shrink-0 self-end sm:self-center">
-            ${!p.is_equipment ? "" : isEval ? `
-              <span class="text-[11px] bg-emerald-100 text-emerald-900 border border-emerald-300 font-bold px-2.5 py-1 rounded-lg flex items-center gap-1 shadow-2xs">
-                ประเมินแล้ว (${evalData?.rating || 5}★)<span class="map-tag">REVIEW.rating</span>
-              </span>
-            ` : `
-              <a href="javascript:void(0)" onclick="navigate('evaluation', {rid: ${r.id}, item_idx: ${p.orig_item_idx}})" class="text-[11px] bg-amber-400 hover:bg-amber-500 active:scale-95 text-amber-950 font-bold px-2.5 py-1 rounded-lg flex items-center gap-1 shadow-2xs transition-all cursor-pointer">
-                ประเมินชิ้นนี้
-              </a>
-            `}
-          </div>
         </div>
       `;
     }).join("");
-
-    const evalProgress = getRequestEvaluationProgress(r.id);
 
     return `
       <div id="p_nr_card_${r.id}" class="bg-white rounded-3xl border ${highlightCls} shadow-sm p-5 md:p-6 space-y-4 hover:shadow-md transition-all">

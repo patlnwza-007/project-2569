@@ -54,7 +54,6 @@ INSTALLED_APPS = [
     'catalog',           # M2 catalog
     'borrow',            # M3 borrow
     'suggestion',        # M4 suggestion
-    'evaluation',        # M5 evaluation
     'staff',             # M6 staff
     'staff_inventory',   # M7 staff_inventory
     'staff_student',     # M8 staff_student

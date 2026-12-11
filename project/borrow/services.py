@@ -552,15 +552,6 @@ def expire_and_advance(now=None):
         notify_next(Item.objects.get(pk=item_id), now)
 
 
-# ---- UC-11 ประวัติ (ใช้ร่วมกับ UC-14 ใน M5) -------------------------------------
-def is_reviewable(borrow_item):
-    """ประเมินได้เมื่อ "คืนสำเร็จแล้ว" (ของที่ต้องคืน) หรือเบิกสำเร็จแล้ว (วัสดุสิ้นเปลือง)"""
-    if borrow_item.item.is_returnable:
-        return borrow_item.qty_returned > 0
-    return borrow_item.borrow_request.status in (BorrowRequest.Status.ISSUED, BorrowRequest.Status.BORROWING,
-                                                  BorrowRequest.Status.RETURN_PENDING, BorrowRequest.Status.RETURNED)
-
-
 # ---- UC-38 แจ้งชำรุด ---------------------------------------------------------
 
 

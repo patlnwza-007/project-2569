@@ -1,7 +1,6 @@
 from django.conf import settings
-"""M2 · catalog — UC-01, UC-02, UC-03, UC-37"""
+"""M2 · catalog — UC-01, UC-02, UC-03"""
 from django.core.paginator import Paginator
-from django.db.models import Count
 from django.shortcuts import get_object_or_404, render
 
 from accounts.navigation import NAV_BY_KEY, _cart_qty, item_url, url_ready
@@ -9,7 +8,6 @@ from accounts.permissions import role_required
 from accounts.roles import ADMIN, STAFF, STUDENT, get_role, get_ubu_user
 from borrow.models import BorrowItem, BorrowRequest
 from borrow.services import cart_qty_map, own_item_ids
-from evaluation.models import Review
 
 from .models import Item
 from .selectors import DEFAULT_SORT, SORTS, STATUS_CHOICES, annotated_items, search_items, student_items
@@ -70,7 +68,7 @@ def item_list_view(request):
 
 @role_required(STUDENT, STAFF, ADMIN)
 def item_detail_view(request, pk):
-    """UC-03 รายละเอียด + UC-37 แท็บรีวิว (ItemDetailView / UnitReviewListView) · ?tab=reviews&stars=N"""
+    """UC-03 รายละเอียดสิ่งของ (ItemDetailView)"""
     role = get_role(request.user)
     if role == STUDENT:  # นักศึกษาไม่เห็นของที่ซ่อน (ข้อ 3) + เห็นของที่กันไว้ให้ผู้รอคิว (M6 ข้อ 6)
         qs = student_items(get_ubu_user(request.user).student)
@@ -78,20 +76,7 @@ def item_detail_view(request, pk):
         qs = annotated_items()
     item = get_object_or_404(qs, pk=pk)
 
-    ctx = {"item": item, "role": role, "tab": "details"}
-    if item.is_equipment:
-        reviews = Review.objects.filter(borrow_item__item=item).select_related(
-            "borrow_item__borrow_request__student__user")
-        counts = dict(reviews.values_list("rating").annotate(n=Count("id")))
-        total = sum(counts.values())
-        stars = request.GET.get("stars", "")
-        shown = reviews.filter(rating=int(stars)) if stars in {"1", "2", "3", "4", "5"} else reviews
-        ctx.update({
-            "tab": "reviews" if request.GET.get("tab") == "reviews" else "details",
-            "reviews": shown, "stars": stars, "review_total": total,
-            "star_rows": [(n, counts.get(n, 0), round(counts.get(n, 0) * 100 / total) if total else 0)
-                          for n in range(5, 0, -1)],
-        })
+    ctx = {"item": item, "role": role}
     if role == STAFF and item.is_returnable:  # ที่ตั้งปัจจุบัน: เจ้าหน้าที่เท่านั้น (ข้อ 7)
         ctx["active_loan"] = (
             BorrowItem.objects.filter(

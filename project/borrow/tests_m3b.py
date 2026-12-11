@@ -279,7 +279,7 @@ class HistoryTests(Fixture):
         self.assertEqual([row["req"].pk for row in r.context["rows"]], [borrowing.pk])
 
     @override_settings(MEDIA_ROOT=MEDIA)
-    def test_finished_requests_with_review_progress(self):
+    def test_finished_requests(self):
         services.cart_add(self.student, self.proj, 1)
         services.cart_add(self.student, self.hdmi, 1)
         req = services.submit_request(self.student)
@@ -291,8 +291,6 @@ class HistoryTests(Fixture):
         r = self.client.get(reverse("borrow:history"))
         rows = {row["req"].status: row for row in r.context["rows"]}
         self.assertEqual(set(rows), {"RETURNED", "CANCELLED"})
-        self.assertEqual((rows["RETURNED"]["reviewed"], rows["RETURNED"]["review_total"]), (0, 2))
-        self.assertContains(r, "รีวิวรายชิ้น")  # ยังไม่ได้รีวิวชิ้นไหนเลย (ตาม mockup)
         self.assertNotContains(r, f"คำขอ #{req.pk + 99}")
         r = self.client.get(reverse("borrow:history") + "?status=CANCELLED")
         self.assertEqual([row["req"].status for row in r.context["rows"]], ["CANCELLED"])

@@ -2,7 +2,7 @@
 
 อ่านลูกศร `A --> B` ว่า **ต้องมี A ก่อนจึงทำ B ได้** · งานรายข้ออยู่ที่ [sprint_plan.md](sprint_plan.md)
 
-## 1. ฟังก์ชันของระบบ (37 Use Case)
+## 1. ฟังก์ชันของระบบ (35 Use Case)
 
 สีเขียว = ทำแล้ว · สีส้ม = ต้องแก้หรือเพิ่ม · สีแดง = ยังไม่เริ่ม
 
@@ -48,8 +48,6 @@ flowchart LR
     subgraph R4["ครั้งที่ 4 · งานเสริม"]
         UC38["UC-38 แจ้งชำรุด"]
         UC35["UC-35 ของเสียหายและงานซ่อม"]
-        UC14["UC-14 ให้ดาวและรีวิว"]
-        UC37["UC-37 ดูรีวิว"]
         UC12["UC-12 เสนอแนะสิ่งของ"]
         UC28["UC-28 ดูข้อเสนอแนะ"]
     end
@@ -67,19 +65,18 @@ flowchart LR
     UC17 --> UC08 & UC10 & UC41
     UC08 --> UC18 --> UC36
 
-    UC18 --> UC14 --> UC37
     UC18 & UC38 --> UC35
     UC12 --> UC28
 
     classDef done fill:#dcfce7,stroke:#16a34a,color:#14532d
     classDef fix fill:#ffedd5,stroke:#ea580c,color:#7c2d12
     classDef todo fill:#fee2e2,stroke:#dc2626,color:#7f1d1d
-    class UC42,UC13,UC39,UC40,UC43,UC01,UC02,UC03,UC05,UC06,UC07,UC17,UC09,UC11,UC16,UC41,UC35,UC37,UC12,UC28 done
+    class UC42,UC13,UC39,UC40,UC43,UC01,UC02,UC03,UC05,UC06,UC07,UC17,UC09,UC11,UC16,UC41,UC35,UC12,UC28 done
     class UC15,UC20,UC21,UC22,UC23,UC10,UC08,UC18,UC36,UC19,UC38 fix
-    class UC32,UC33,UC27,UC26,UC24,UC14 todo
+    class UC32,UC33,UC27,UC26,UC24 todo
 ```
 
-## 2. งานที่เหลือ (24 งาน)
+## 2. งานที่เหลือ (23 งาน)
 
 เส้นทึบ = ต้องรอ · เส้นประ = ควรทำต่อกันเพราะใช้โค้ดหรือรูปแบบร่วมกัน แต่ไม่บังคับ · สีฟ้า = เริ่มได้ทันที · สีเหลือง = รอตัดสินใจ
 
@@ -115,7 +112,6 @@ flowchart LR
         G306["G3-06 ทดสอบครั้งที่ 3"]
     end
     subgraph S4["ครั้งที่ 4"]
-        G401["G4-01 รีวิวครุภัณฑ์"]
         G404["G4-04 ข้อมูลตัวอย่าง"]
         G402["G4-02 ทดสอบทั้งระบบ"]
         G403["G4-03 ตรวจ NFR"]
@@ -136,14 +132,14 @@ flowchart LR
     G301 -.-> G302 -.-> G305
     G301 & G302 & G303 & G304 & G305 --> G306
 
-    G108 & G205 & G306 & G401 & G404 --> G402
+    G108 & G205 & G306 & G404 --> G402
     G404 --> G403
     G402 & G403 --> G405
 
     classDef ready fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
     classDef wait fill:#f3f4f6,stroke:#6b7280,color:#111827
     classDef decide fill:#fef9c3,stroke:#ca8a04,color:#713f12
-    class G101,G102,G103,G106,G107,G202,G203,G302,G303,G304,G401,G404 ready
+    class G101,G102,G103,G106,G107,G202,G203,G302,G303,G304,G404 ready
     class G104,G105,G108,G201,G204,G205,G301,G305,G306,G402,G403,G405 wait
     class D1,D3,D4 decide
 ```

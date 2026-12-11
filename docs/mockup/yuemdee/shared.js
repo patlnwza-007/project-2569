@@ -359,65 +359,23 @@ const SEED_DAMAGE_REPORTS = [
   }
 ];
 
-const SEED_EVAL_FORM = {
-  published: true,
-  questions: [
-    { id: 1, text: "ความพึงพอใจต่อสภาพของสิ่งของที่ยืม", type: "rating" },
-    { id: 2, text: "ความรวดเร็วในการยืม-คืน", type: "rating" },
-    { id: 3, text: "ข้อเสนอแนะเพิ่มเติม", type: "text" },
-  ],
-};
-
-const SEED_EVAL_RESPONSES = [];
-
 const SEED_SETTINGS = {
   fine_rate_per_day: 10, // อัตราค่าปรับยืมเกินกำหนด (บาท/วัน)
 };
 
 const SEED_UNITS = [
-  { 
-    asset_tag: "UBU-EQ-001-01", item_id: 1, status: "AVAILABLE", note: "", rating: 5, 
-    reviews: [
-      { student_name: "สมชาย ใจดี", rating: 5, comment: "สภาพดีเยี่ยม จอสว่างชัดเจนมาก พัดลมระบายอากาศเงียบ ใช้งานนำเสนอผ่านราบรื่น", created_at: "2026-06-12" },
-      { student_name: "กิตติศักดิ์ มั่นคง", rating: 5, comment: "สีสด คมชัดมากครับ ความสว่างสู้แสงห้องประชุมได้ดีเยี่ยม", created_at: "2026-07-05" }
-    ] 
-  },
-  { 
-    asset_tag: "UBU-EQ-001-03", item_id: 1, status: "DAMAGED", note: "หลอดภาพเสื่อมสภาพจากการยืม", rating: 2, 
-    reviews: [
-      { student_name: "สมหญิง มีดี", rating: 2, comment: "จอภาพสีเพี้ยนออกโทนเหลือง และหลอดภาพติดๆ ดับๆ แสงดรอปมาก", created_at: "2026-07-15" }
-    ] 
-  },
-  { 
-    asset_tag: "UBU-EQ-002-01", item_id: 2, status: "BORROWED", current_request_id: 103, note: "ยืมโดย S002", rating: 5, 
-    reviews: [
-      { student_name: "สมชาย ใจดี", rating: 5, comment: "เลนส์สะอาด ไร้ฝุ่น แบตเตอรี่อึดมาก ถ่ายภาพงานกิจกรรมได้ทั้งวัน", created_at: "2026-06-20" }
-    ] 
-  },
-  { 
-    asset_tag: "UBU-EQ-002-02", item_id: 2, status: "AVAILABLE", note: "", rating: 4, 
-    reviews: [
-      { student_name: "วิชัย ตั้งใจ", rating: 4, comment: "บอดี้มีรอยขีดข่วนตามการใช้งานเล็กน้อย แต่ระบบโฟกัสและชัตเตอร์ทำงานปกติทุกอย่าง", created_at: "2026-07-05" }
-    ] 
-  },
-  { 
-    asset_tag: "UBU-EQ-003-01", item_id: 3, status: "AVAILABLE", note: "", rating: 5, 
-    reviews: [
-      { student_name: "สมชาย ใจดี", rating: 5, comment: "ขาตั้งมั่นคง ล็อกขาแน่นดีมาก หมุนหัวเพลทได้นุ่มลื่นไม่ติดขัด", created_at: "2026-06-10" }
-    ] 
-  },
-  { asset_tag: "UBU-EQ-003-04", item_id: 3, status: "BORROWED", current_request_id: 106, note: "ยืมโดย S003 (รอตรวจรับคืน)", rating: 5, reviews: [] },
-  { 
-    asset_tag: "UBU-EQ-005-01", item_id: 5, status: "BORROWED", current_request_id: 104, note: "ยืมโดย S001", rating: 5, 
-    reviews: [
-      { student_name: "กิตติศักดิ์ มั่นคง", rating: 5, comment: "ใช้งานได้ดีมาก วัดค่ากระแสและแรงดันได้เสถียร", created_at: "2026-06-28" }
-    ] 
-  },
-  { asset_tag: "UBU-EQ-005-02", item_id: 5, status: "AVAILABLE", note: "", rating: 4, reviews: [{ student_name: "สมชาย ใจดี", rating: 4, comment: "วัดแรงดันไฟฟ้าแม่นยำ สายโพรบสภาพดี", created_at: "2026-06-15" }] },
-  { asset_tag: "UBU-EQ-010-01", item_id: 10, status: "BORROWED", current_request_id: 104, note: "ยืมโดย S001", rating: 4, reviews: [] },
-  { asset_tag: "UBU-EQ-010-02", item_id: 10, status: "AVAILABLE", note: "", rating: 5, reviews: [{ student_name: "สมชาย ใจดี", rating: 5, comment: "ลำโพงเสียงใส เบสแน่น เชื่อมต่อบลูทูธได้เร็วมาก", created_at: "2026-06-25" }] },
-  { asset_tag: "UBU-EQ-016-01", item_id: 16, status: "BORROWED", current_request_id: 105, note: "ยืมโดย S001", rating: 5, reviews: [{ student_name: "สมชาย ใจดี", rating: 5, comment: "จอภาพคมชัด สีตรง ใช้ทำโครงงานดีมาก", created_at: "2026-07-10" }] },
-  { asset_tag: "UBU-EQ-016-03", item_id: 16, status: "AVAILABLE", note: "", rating: 5, reviews: [] },
+  { asset_tag: "UBU-EQ-001-01", item_id: 1, status: "AVAILABLE", note: "" },
+  { asset_tag: "UBU-EQ-001-03", item_id: 1, status: "DAMAGED", note: "หลอดภาพเสื่อมสภาพจากการยืม" },
+  { asset_tag: "UBU-EQ-002-01", item_id: 2, status: "BORROWED", current_request_id: 103, note: "ยืมโดย S002" },
+  { asset_tag: "UBU-EQ-002-02", item_id: 2, status: "AVAILABLE", note: "" },
+  { asset_tag: "UBU-EQ-003-01", item_id: 3, status: "AVAILABLE", note: "" },
+  { asset_tag: "UBU-EQ-003-04", item_id: 3, status: "BORROWED", current_request_id: 106, note: "ยืมโดย S003 (รอตรวจรับคืน)" },
+  { asset_tag: "UBU-EQ-005-01", item_id: 5, status: "BORROWED", current_request_id: 104, note: "ยืมโดย S001" },
+  { asset_tag: "UBU-EQ-005-02", item_id: 5, status: "AVAILABLE", note: "" },
+  { asset_tag: "UBU-EQ-010-01", item_id: 10, status: "BORROWED", current_request_id: 104, note: "ยืมโดย S001" },
+  { asset_tag: "UBU-EQ-010-02", item_id: 10, status: "AVAILABLE", note: "" },
+  { asset_tag: "UBU-EQ-016-01", item_id: 16, status: "BORROWED", current_request_id: 105, note: "ยืมโดย S001" },
+  { asset_tag: "UBU-EQ-016-03", item_id: 16, status: "AVAILABLE", note: "" },
 ];
 
 /* ------------------------------ localStorage ----------------------------- */
@@ -455,10 +413,9 @@ function db(key) {
     whitelist_student: SEED_WHITELIST_STUDENT, whitelist_staff: SEED_WHITELIST_STAFF,
     role_overrides: SEED_ROLE_OVERRIDES, requests: SEED_REQUESTS, queue: SEED_QUEUE,
     suggestions: SEED_SUGGESTIONS,
-    eval_form: SEED_EVAL_FORM, eval_responses: SEED_EVAL_RESPONSES,
     cart: [], item_statuses: SEED_ITEM_STATUSES,    settings: SEED_SETTINGS,
     damage_reports: SEED_DAMAGE_REPORTS,
-    return_requests: SEED_RETURN_REQUESTS, return_items: [], reviews: [],
+    return_requests: SEED_RETURN_REQUESTS, return_items: [],
   };
   return loadData(key, map[key]);
 }
@@ -734,54 +691,6 @@ function getUnitsByItemId(itemId) {
 
 function getUnitByAssetTag(assetTag) {
   return db("units").find(u => u.asset_tag === assetTag);
-}
-
-function addUnitReview(assetTag, studentName, rating, comment) {
-  const units = db("units");
-  const unit = units.find(u => u.asset_tag === assetTag);
-  if (unit) {
-    unit.reviews = unit.reviews || [];
-    unit.reviews.unshift({ student_name: studentName, rating: Number(rating), comment: comment, created_at: "2026-07-23" });
-    // Recalculate average rating
-    const total = unit.reviews.reduce((acc, r) => acc + r.rating, 0);
-    unit.rating = Math.round(total / unit.reviews.length);
-    dbSave("units", units);
-  }
-}
-
-function isPieceEvaluated(requestId, origItemIdx, assetTag) {
-  const evals = db("eval_responses") || [];
-  return evals.some(e => {
-    if (e.request_id !== Number(requestId)) return false;
-    if (assetTag && e.asset_tag && e.asset_tag === assetTag) return true;
-    if (origItemIdx !== undefined && origItemIdx !== null && e.orig_item_idx === Number(origItemIdx)) return true;
-    return false;
-  });
-}
-
-function getPieceEvaluation(requestId, origItemIdx, assetTag) {
-  const evals = db("eval_responses") || [];
-  return evals.find(e => {
-    if (e.request_id !== Number(requestId)) return false;
-    if (assetTag && e.asset_tag && e.asset_tag === assetTag) return true;
-    if (origItemIdx !== undefined && origItemIdx !== null && e.orig_item_idx === Number(origItemIdx)) return true;
-    return false;
-  });
-}
-
-function getRequestEvaluationProgress(requestId) {
-  const reqs = db("requests") || [];
-  const r = reqs.find(x => x.id === Number(requestId));
-  if (!r) return { evaluated: 0, total: 0, allDone: false };
-  // รีวิวได้เฉพาะครุภัณฑ์
-  let total = 0;
-  let evaluated = 0;
-  (r.items || []).forEach((it, idx) => {
-    if (itemById(it.item_id)?.type !== "equipment") return;
-    total++;
-    if (isPieceEvaluated(r.id, idx, it.asset_tag)) evaluated++;
-  });
-  return { evaluated, total, allDone: total > 0 && evaluated >= total };
 }
 
 const STATUS_LABEL = {
