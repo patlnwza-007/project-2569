@@ -4,8 +4,6 @@
 
 ## ฟังก์ชันของระบบ (34 Use Case)
 
-สีเขียว = ทำแล้ว · สีส้ม = ต้องแก้หรือเพิ่ม · สีแดง = ยังไม่เริ่ม
-
 ```mermaid
 flowchart LR
     subgraph R1["ครั้งที่ 1 · บัญชีผู้ใช้"]
@@ -69,10 +67,7 @@ flowchart LR
     UC18 & UC38 --> UC35
     UC12 --> UC28
 
-    classDef done fill:#dcfce7,stroke:#16a34a,color:#14532d
-    classDef fix fill:#ffedd5,stroke:#ea580c,color:#7c2d12
-    classDef todo fill:#fee2e2,stroke:#dc2626,color:#7f1d1d
-    class UC42,UC13,UC39,UC40,UC43,UC01,UC02,UC03,UC05,UC06,UC07,UC17,UC09,UC11,UC16,UC41,UC35,UC12,UC28,UC18 done
-    class UC15,UC20,UC21,UC22,UC23,UC10,UC08,UC19,UC38 fix
-    class UC32,UC33,UC27,UC26,UC24 todo
+    classDef default fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
+    classDef group fill:#ffffff,stroke:#2563eb,color:#1e3a8a
+    class R1,R21,R22,R3,R4 group
 ```
