@@ -58,23 +58,9 @@
                     {{ ri.borrow_item.item.name }} ×{{ ri.qty_returned }} ·
                     {% if ri.condition_status == 'DAMAGED' %}<b class="text-amber-700">⚠️ ชำรุด</b>{% elif ri.condition_status == 'LOST' %}<b class="text-red-700">🔴 สูญหาย</b>{% elif ri.condition_status %}<b class="text-emerald-700">✅ ปกติ</b>{% else %}<b class="text-gray-600">รอตรวจ ({{ ri.get_declared_condition_display }})</b>{% endif %}
                     {% if ri.photo %}· <a href="{{ ri.photo.url }}" target="_blank" class="text-blue-600 hover:underline">📷 รูปตอนคืน</a>{% endif %}
-                    {% if ri.fine %} · ค่าปรับ ฿{{ ri.fine|floatformat:0|intcomma }}{% endif %}
-                    {% if ri.lost_compensation %} · ค่าชดใช้ ฿{{ ri.lost_compensation|floatformat:0|intcomma }}{% endif %}
                 </li>
                 {% endfor %}
             </ul>
-            {% if rr.status == 'RETURNED' %}
-            <p class="mt-2 text-xs">
-                ยอดค่าปรับที่เก็บ: <b>฿{{ rr.total_fine|floatformat:0|intcomma }}</b>
-                {% if rr.custom_fine is not None %} (แก้โดยเจ้าหน้าที่){% endif %}
-                {% if rr.fine_reason %} · เหตุผล: {{ rr.fine_reason }}{% endif %}
-                ·
-                {% if not rr.has_charges %}<span class="text-gray-500">ไม่มียอดต้องชำระ</span>
-                {% elif rr.waived %}<span class="text-gray-600 font-semibold">ยกเว้น ไม่ต้องชำระ</span>
-                {% elif rr.paid %}<span class="text-emerald-600 font-semibold">✅ ชำระแล้ว</span>
-                {% else %}<span class="text-red-600 font-semibold">💸 ค้างชำระ {{ rr.due|floatformat:0|intcomma }} บาท</span>{% endif %}
-            </p>
-            {% endif %}
         </div>
         {% endfor %}
     </div>

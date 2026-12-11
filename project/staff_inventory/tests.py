@@ -32,7 +32,7 @@ class Fixture(TestCase):
         self.client.force_login(self.staff)
         self.paper = create_item(Item.ItemType.MATERIAL, name="กระดาษ", qty_total=10)
         self.hdmi = create_item(Item.ItemType.DURABLE_MATERIAL, name="สาย HDMI", qty_total=5,
-                                max_borrow_days=7, fine_rate_per_day=Decimal("10"))
+                                max_borrow_days=7)
         self.p1 = create_item(Item.ItemType.EQUIPMENT, name="โปรเจกเตอร์", asset_tag="UBU-EQ-001-01")
         self.p2 = create_item(Item.ItemType.EQUIPMENT, name="โปรเจกเตอร์", asset_tag="UBU-EQ-001-02",
                               status=Equipment.Status.BORROWED)
@@ -117,7 +117,7 @@ class AddItemTests(Fixture):
 
     def post(self, **data):
         base = {"name": "ของใหม่", "unit": "ชิ้น", "location": "ตู้ A", "purchase_price": "100",
-                "description": "", "max_borrow_days": "7", "fine_rate_per_day": "5"}
+                "description": "", "max_borrow_days": "7"}
         return self.client.post(ADD, base | data)
 
     def test_add_material(self):
@@ -132,7 +132,7 @@ class AddItemTests(Fixture):
         r = self.client.get(ADD)
         self.assertContains(r, 'name="asset_tag"', count=1)
         r = self.client.post(ADD, {"item_type": "EQUIPMENT", "name": "กล้อง", "unit": "ตัว", "purchase_price": "30000",
-                                   "max_borrow_days": "3", "fine_rate_per_day": "150", "asset_tag": "UBU-EQ-003-01"})
+                                   "max_borrow_days": "3", "asset_tag": "UBU-EQ-003-01"})
         self.assertRedirects(r, OVERVIEW)
         cam = Item.objects.get(name="กล้อง")
         self.assertEqual((cam.equipment.asset_tag, cam.equipment.max_borrow_days, cam.equipment.status),
@@ -169,7 +169,7 @@ class EditItemTests(Fixture):
         r = self.client.get(url("item_edit", self.p1))
         self.assertNotContains(r, 'name="asset_tag"')
         r = self.client.post(url("item_edit", self.p1), {"name": "โปรเจกเตอร์ Epson", "unit": "เครื่อง", "purchase_price": "1",
-                                                         "max_borrow_days": "10", "fine_rate_per_day": "50",
+                                                         "max_borrow_days": "10",
                                                          "item_type": "MATERIAL"})  # ส่งประเภทมาก็ไม่เปลี่ยน
         self.assertRedirects(r, OVERVIEW)
         self.p1.refresh_from_db()
@@ -183,7 +183,7 @@ class EditItemTests(Fixture):
         """ตัดสินใจ M7 ข้อ 5"""
         self.hdmi.durablematerial.qty_available = 2  # ยืมไป 3
         self.hdmi.durablematerial.save()
-        data = {"name": "สาย HDMI", "unit": "เส้น", "purchase_price": "0", "max_borrow_days": "7", "fine_rate_per_day": "10"}
+        data = {"name": "สาย HDMI", "unit": "เส้น", "purchase_price": "0", "max_borrow_days": "7"}
         self.client.post(url("item_edit", self.hdmi), data | {"qty_total": "8"})
         self.hdmi.durablematerial.refresh_from_db()
         self.assertEqual((self.hdmi.durablematerial.qty_total, self.hdmi.durablematerial.qty_available), (8, 5))
@@ -280,14 +280,14 @@ class CustodianTests(Fixture):
 
     def test_add_and_edit_custodian(self):
         self.client.post(ADD, {"item_type": "EQUIPMENT", "name": "โน้ตบุ๊ก", "unit": "เครื่อง", "purchase_price": "0",
-                               "max_borrow_days": "7", "fine_rate_per_day": "0", "asset_tag": "UBU-EQ-010-01",
+                               "max_borrow_days": "7", "asset_tag": "UBU-EQ-010-01",
                                "custodian": "  อ.สมชาย ใจดี  "})
         nb = Item.objects.get(equipment__asset_tag="UBU-EQ-010-01")
         self.assertEqual(nb.equipment.custodian, "อ.สมชาย ใจดี")
         r = self.client.get(url("item_edit", nb))
         self.assertContains(r, 'value="อ.สมชาย ใจดี"')
         self.client.post(url("item_edit", nb), {"name": "โน้ตบุ๊ก", "unit": "เครื่อง", "purchase_price": "0",
-                                                "max_borrow_days": "7", "fine_rate_per_day": "0", "custodian": "คุณอรุณี"})
+                                                "max_borrow_days": "7", "custodian": "คุณอรุณี"})
         nb.equipment.refresh_from_db()
         self.assertEqual(nb.equipment.custodian, "คุณอรุณี")
 

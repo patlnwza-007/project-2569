@@ -87,14 +87,10 @@
                 </div>
                 {% endif %}
 
-                <div class="grid grid-cols-3 gap-2.5 text-center text-xs">
+                <div class="grid grid-cols-2 gap-2.5 text-center text-xs">
                     <div class="p-3 bg-white border border-gray-200 rounded-xl shadow-2xs">
                         <span class="text-gray-400 block text-[10px]">ยืมได้สูงสุด</span>
                         <span class="font-bold text-gray-900 mt-0.5 block">{% if item.is_material %}เบิกใช้{% else %}{{ item.borrow_days }} วัน{% endif %}</span>
-                    </div>
-                    <div class="p-3 bg-white border border-gray-200 rounded-xl shadow-2xs">
-                        <span class="text-gray-400 block text-[10px]">ค่าปรับต่อวัน</span>
-                        <span class="font-bold text-gray-900 mt-0.5 block">{% if item.is_material %}-{% else %}฿{{ item.detail.fine_rate_per_day|floatformat:2|intcomma }}{% endif %}</span>
                     </div>
                     <div class="p-3 bg-white border border-gray-200 rounded-xl shadow-2xs">
                         <span class="text-gray-400 block text-[10px]">ราคาจัดซื้อเดิม</span>

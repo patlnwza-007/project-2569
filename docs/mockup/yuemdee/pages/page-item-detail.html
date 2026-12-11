@@ -284,9 +284,6 @@ function p_item_detail_init() {
   const unifiedDescription = (item.description || `${item.name} อุปกรณ์ประจำห้องปฏิบัติการ สำหรับการเรียนการสอน การทำโครงงาน และงานวิจัย ได้รับการตรวจสอบสภาพการทำงานและความพร้อมใช้งานเรียบร้อยแล้ว`);
 
   const purchasePriceVal = item.purchase_price !== undefined ? item.purchase_price : item.price;
-  const fineRateVal = item.fine_rate_per_day !== undefined && item.fine_rate_per_day !== null
-    ? `${item.fine_rate_per_day} บาท/วัน`
-    : 'ไม่มีค่าปรับ (ไม่ต้องคืน)';
 
   const detailsTabContent = `
     <div class="space-y-6 pt-6 mt-8 border-t border-gray-200">
@@ -301,7 +298,7 @@ function p_item_detail_init() {
       <!-- Clean Specification Cards Grid -->
       <div>
         <h3 class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3">คุณลักษณะสำคัญและข้อกำหนด:</h3>
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
           ${isEquipment ? `
           <div class="p-4 bg-slate-50 border border-slate-200 rounded-2xl">
             <div class="text-[11px] font-semibold text-gray-400">🏷️ รหัสพัสดุเฉพาะชิ้น</div>
@@ -320,12 +317,6 @@ function p_item_detail_init() {
             <div class="text-[11px] font-semibold text-gray-400">⏱️ ระยะเวลายืมสูงสุด (max_borrow_days)</div>
             <div class="font-bold text-sm text-indigo-700 mt-1">${item.max_borrow_days ? item.max_borrow_days + ' วัน' : 'เบิกใช้แล้วหมดไป'}${ruleTag("max_borrow_days")}</div>
             <div class="text-[11px] text-gray-400 mt-0.5">${item.max_borrow_days ? 'กำหนดคืนอัตโนมัติ' : 'ไม่ต้องส่งคืน'}</div>
-          </div>
-
-          <div class="p-4 bg-slate-50 border border-slate-200 rounded-2xl">
-            <div class="text-[11px] font-semibold text-gray-400">💸 อัตราค่าปรับเกินกำหนด (fine_rate_per_day)</div>
-            <div class="font-bold text-sm text-gray-900 mt-1">${fineRateVal}${ruleTag("fine_rate_per_day")}</div>
-            <div class="text-[11px] text-gray-400 mt-0.5">${isEquipment || isDurable ? 'คิดเฉพาะกรณีคืนของล่าช้า' : 'ตัดจ่ายคลัง'}</div>
           </div>
 
           ${isEquipment ? `
@@ -461,7 +452,7 @@ function p_item_detail_init() {
           </div>
 
           <!-- Quick Metrics Bar -->
-          <div class="grid grid-cols-3 gap-2.5 text-center text-xs">
+          <div class="grid grid-cols-2 gap-2.5 text-center text-xs">
             <div class="p-3 bg-white border border-gray-200 rounded-xl shadow-2xs">
               <span class="text-gray-400 block text-[10px]">ยืมได้สูงสุด</span>
               <span class="font-bold text-gray-900 mt-0.5 block">${item.max_borrow_days ? item.max_borrow_days + ' วัน' : 'เบิกใช้'}${ruleTag("max_borrow_days")}</span>
@@ -469,10 +460,6 @@ function p_item_detail_init() {
             <div class="p-3 bg-white border border-gray-200 rounded-xl shadow-2xs">
               <span class="text-gray-400 block text-[10px]">หน่วยนับ</span>
               <span class="font-bold text-gray-900 mt-0.5 block">${item.unit || 'ชิ้น'}<span class="map-tag">ITEM.unit</span></span>
-            </div>
-            <div class="p-3 bg-white border border-gray-200 rounded-xl shadow-2xs">
-              <span class="text-gray-400 block text-[10px]">ค่าปรับเกินกำหนด</span>
-              <span class="font-bold ${item.fine_rate_per_day ? 'text-amber-700' : 'text-gray-500'} mt-0.5 block">${item.fine_rate_per_day ? item.fine_rate_per_day + ' บาท/วัน' : 'ไม่มีค่าปรับ'}${ruleTag("fine_rate_per_day")}</span>
             </div>
           </div>
 

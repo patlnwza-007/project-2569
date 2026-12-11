@@ -34,8 +34,6 @@ class ItemForm(forms.Form):
 
     qty_total = forms.IntegerField(label="จำนวนทั้งหมด", min_value=0, required=False)
     max_borrow_days = forms.IntegerField(label="จำนวนวันยืมสูงสุด", min_value=1, initial=7, required=False)
-    fine_rate_per_day = forms.DecimalField(label="อัตราค่าปรับต่อวัน (บาท)", max_digits=10, decimal_places=2,
-                                           min_value=Decimal("0"), initial=Decimal("0"), required=False)
     custodian = forms.CharField(label="ผู้รับผิดชอบครุภัณฑ์", max_length=150, required=False,
                                 widget=forms.TextInput(attrs={"placeholder": "เช่น อ.สมชาย ใจดี (สาขาวิศวกรรมคอมพิวเตอร์)"}))
 
@@ -68,8 +66,6 @@ class ItemForm(forms.Form):
                 self.add_error(f, "กรุณากรอกช่องนี้")
         if data.get("purchase_price") is None:
             data["purchase_price"] = Decimal("0")
-        if data.get("fine_rate_per_day") is None:
-            data["fine_rate_per_day"] = Decimal("0")
         return data
 
     def split(self):
@@ -86,7 +82,6 @@ class ItemForm(forms.Form):
             sub["qty_total"] = d["qty_total"]
         if t in (Item.ItemType.DURABLE_MATERIAL, Item.ItemType.EQUIPMENT):
             sub["max_borrow_days"] = d["max_borrow_days"]
-            sub["fine_rate_per_day"] = d["fine_rate_per_day"]
         if t == Item.ItemType.EQUIPMENT:
             sub["custodian"] = (d.get("custodian") or "").strip()
         return t, common, sub

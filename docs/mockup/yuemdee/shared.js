@@ -78,14 +78,14 @@ const SEED_ITEM_STATUSES = ["พร้อมให้ยืม", "ชำรุ�
 
 // type: "material" (วัสดุสิ้นเปลือง เบิกใช้แล้วหมดไป ไม่ต้องคืน) | "durable_material" (วัสดุคงทน ยืม-คืน นับจำนวนรวม) | "equipment" (ครุภัณฑ์ ยืม-คืน มีรหัสประจำชิ้น)
 const SEED_ITEMS = [
-  { id: 1, name: "โปรเจกเตอร์ Epson EB-X400", type: "equipment", position_id: 1, location: "ห้อง EN6-101 · ตู้ A1 ชั้น 2", custodian: "นายสมศักดิ์ รักงาน (เจ้าหน้าที่พัสดุ)", qty_total: 2, qty_available: 1, max_borrow_days: 7, fine_rate_per_day: 20, base_status: "พร้อมให้ยืม", image: "https://images.unsplash.com/photo-1535016120720-40c646be5580?w=400", price: 18500, unit: "เครื่อง" },
-  { id: 2, name: "กล้อง DSLR Canon EOS 200D", type: "equipment", position_id: 6, location: "ห้อง EN6-302 · ตู้ M1 ชั้น 3", custodian: "อ.สมหญิง ดูแลดี (อาจารย์ประจำสาขา)", qty_total: 2, qty_available: 1, max_borrow_days: 5, fine_rate_per_day: 20, base_status: "พร้อมให้ยืม", image: "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=400", price: 23900, unit: "เครื่อง" },
-  { id: 3, name: "ขาตั้งกล้อง Tripod", type: "equipment", position_id: 2, location: "ห้อง EN6-101 · ตู้ A2 ชั้น 2", custodian: "นายสมศักดิ์ รักงาน (เจ้าหน้าที่พัสดุ)", qty_total: 2, qty_available: 1, max_borrow_days: 5, fine_rate_per_day: 20, base_status: "พร้อมให้ยืม", image: "https://images.unsplash.com/photo-1584714268709-c3dd9c92b378?w=400", price: 2500, unit: "ตัว" },
-  { id: 4, name: "สาย HDMI 5 เมตร", type: "durable_material", position_id: 3, location: "ห้อง EN6-101 · ตู้ A1 ชั้น 1", custodian: "นายสมศักดิ์ รักงาน (เจ้าหน้าที่พัสดุ)", qty_total: 10, qty_available: 6, max_borrow_days: 7, fine_rate_per_day: 10, base_status: "พร้อมให้ยืม", image: "https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=400", price: 350, unit: "เส้น" },
-  { id: 5, name: "มัลติมิเตอร์ดิจิทัล", type: "equipment", position_id: 5, location: "ห้อง EN6-205 · ตู้ E1 ชั้น 2", custodian: "นายวิชาญ ช่างทอง (เจ้าหน้าที่ห้องแล็บ)", qty_total: 2, qty_available: 1, max_borrow_days: 3, fine_rate_per_day: 20, base_status: "พร้อมให้ยืม", image: "https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=400", price: 1200, unit: "เครื่อง" },
-  { id: 7, name: "กระดาษ A4 80 แกรม", type: "material", position_id: 4, location: "ห้อง EN6-101 · ตู้ B1 ชั้น 2", custodian: "นางสาวพัชรี พัสดุ (เจ้าหน้าที่คลัง)", qty_total: 50, qty_available: 35, max_borrow_days: null, fine_rate_per_day: null, base_status: "พร้อมให้ยืม", image: "https://images.unsplash.com/photo-1586075010923-2dd4570fb338?w=400", price: 135, unit: "รีม" },
-  { id: 10, name: "ลำโพงพกพา Bluetooth", type: "equipment", position_id: 7, location: "ห้อง EN6-302 · ตู้ M1 ชั้น 2", custodian: "อ.สมหญิง ดูแลดี (อาจารย์ประจำสาขา)", qty_total: 2, qty_available: 1, max_borrow_days: 5, fine_rate_per_day: 20, base_status: "พร้อมให้ยืม", image: "https://images.unsplash.com/photo-1545454675-3531b543be5d?w=400", price: 3200, unit: "ตัว" },
-  { id: 16, name: "จอคอมพิวเตอร์ Dell 24 นิ้ว (Full HD)", type: "equipment", position_id: 1, location: "ห้อง EN6-101 · ตู้ A1 ชั้น 2", custodian: "นายสมศักดิ์ รักงาน (เจ้าหน้าที่พัสดุ)", qty_total: 2, qty_available: 1, max_borrow_days: 14, fine_rate_per_day: 20, base_status: "พร้อมให้ยืม", image: "https://images.unsplash.com/photo-1527443224154-c4a3942d3acf?w=400", price: 6900, unit: "เครื่อง" },
+  { id: 1, name: "โปรเจกเตอร์ Epson EB-X400", type: "equipment", position_id: 1, location: "ห้อง EN6-101 · ตู้ A1 ชั้น 2", custodian: "นายสมศักดิ์ รักงาน (เจ้าหน้าที่พัสดุ)", qty_total: 2, qty_available: 1, max_borrow_days: 7, base_status: "พร้อมให้ยืม", image: "https://images.unsplash.com/photo-1535016120720-40c646be5580?w=400", price: 18500, unit: "เครื่อง" },
+  { id: 2, name: "กล้อง DSLR Canon EOS 200D", type: "equipment", position_id: 6, location: "ห้อง EN6-302 · ตู้ M1 ชั้น 3", custodian: "อ.สมหญิง ดูแลดี (อาจารย์ประจำสาขา)", qty_total: 2, qty_available: 1, max_borrow_days: 5, base_status: "พร้อมให้ยืม", image: "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=400", price: 23900, unit: "เครื่อง" },
+  { id: 3, name: "ขาตั้งกล้อง Tripod", type: "equipment", position_id: 2, location: "ห้อง EN6-101 · ตู้ A2 ชั้น 2", custodian: "นายสมศักดิ์ รักงาน (เจ้าหน้าที่พัสดุ)", qty_total: 2, qty_available: 1, max_borrow_days: 5, base_status: "พร้อมให้ยืม", image: "https://images.unsplash.com/photo-1584714268709-c3dd9c92b378?w=400", price: 2500, unit: "ตัว" },
+  { id: 4, name: "สาย HDMI 5 เมตร", type: "durable_material", position_id: 3, location: "ห้อง EN6-101 · ตู้ A1 ชั้น 1", custodian: "นายสมศักดิ์ รักงาน (เจ้าหน้าที่พัสดุ)", qty_total: 10, qty_available: 6, max_borrow_days: 7, base_status: "พร้อมให้ยืม", image: "https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=400", price: 350, unit: "เส้น" },
+  { id: 5, name: "มัลติมิเตอร์ดิจิทัล", type: "equipment", position_id: 5, location: "ห้อง EN6-205 · ตู้ E1 ชั้น 2", custodian: "นายวิชาญ ช่างทอง (เจ้าหน้าที่ห้องแล็บ)", qty_total: 2, qty_available: 1, max_borrow_days: 3, base_status: "พร้อมให้ยืม", image: "https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=400", price: 1200, unit: "เครื่อง" },
+  { id: 7, name: "กระดาษ A4 80 แกรม", type: "material", position_id: 4, location: "ห้อง EN6-101 · ตู้ B1 ชั้น 2", custodian: "นางสาวพัชรี พัสดุ (เจ้าหน้าที่คลัง)", qty_total: 50, qty_available: 35, max_borrow_days: null, base_status: "พร้อมให้ยืม", image: "https://images.unsplash.com/photo-1586075010923-2dd4570fb338?w=400", price: 135, unit: "รีม" },
+  { id: 10, name: "ลำโพงพกพา Bluetooth", type: "equipment", position_id: 7, location: "ห้อง EN6-302 · ตู้ M1 ชั้น 2", custodian: "อ.สมหญิง ดูแลดี (อาจารย์ประจำสาขา)", qty_total: 2, qty_available: 1, max_borrow_days: 5, base_status: "พร้อมให้ยืม", image: "https://images.unsplash.com/photo-1545454675-3531b543be5d?w=400", price: 3200, unit: "ตัว" },
+  { id: 16, name: "จอคอมพิวเตอร์ Dell 24 นิ้ว (Full HD)", type: "equipment", position_id: 1, location: "ห้อง EN6-101 · ตู้ A1 ชั้น 2", custodian: "นายสมศักดิ์ รักงาน (เจ้าหน้าที่พัสดุ)", qty_total: 2, qty_available: 1, max_borrow_days: 14, base_status: "พร้อมให้ยืม", image: "https://images.unsplash.com/photo-1527443224154-c4a3942d3acf?w=400", price: 6900, unit: "เครื่อง" },
 ];
 
 const SEED_STUDENTS = [
@@ -223,7 +223,7 @@ const SEED_REQUESTS = [
   },
   { id: 101, student_id: "S001", items: [{ item_id: 1, qty: 1, initial_photo: "https://images.unsplash.com/photo-1535016120720-40c646be5580?w=300" }, { item_id: 4, qty: 2 }, { item_id: 3, qty: 1 }], status: "PENDING", created_at: "2026-07-23 08:30", approved_at: null, reject_reason: "", pickup_photo: "https://images.unsplash.com/photo-1535016120720-40c646be5580?w=300" },
   { id: 103, student_id: "S002", items: [{ item_id: 2, qty: 1, asset_tag: "UBU-EQ-002-01", due_date: "2026-08-02", current_location: "ห้องสโมสรนักศึกษา ชั้น 1 ตึก EN6", moved_at: "2026-07-15 10:00" }], status: "BORROWING", created_at: "2026-07-12 09:00", approved_by: "T001", approved_at: "2026-07-13 09:00", due_date: "2026-08-02", reject_reason: "" },
-  // ตัวอย่างที่ 3: รายการที่คืนแล้วแต่ยังค้างชำระค่าปรับและค่าชดใช้ของสูญหาย (แสดงในแท็บ ค้างชำระ)
+  // ตัวอย่างที่ 3: รายการที่คืนแล้ว มีของสูญหาย 1 ชิ้น
   {
     id: 111,
     student_id: "S002",
@@ -242,20 +242,17 @@ const SEED_REQUESTS = [
   { id: 108, student_id: "S001", items: [{ item_id: 7, qty: 5 }], status: "ISSUED", created_at: "2026-06-01 09:00", approved_by: "T001", approved_at: "2026-06-01 13:00", reject_reason: "" },
 ];
 
-/* รอบคืน (RETURN_REQUEST + RETURN_ITEM): ค่าปรับและค่าชดใช้เก็บที่นี่ที่เดียว */
+/* รอบคืน (RETURN_REQUEST + RETURN_ITEM) */
 const SEED_RETURN_REQUESTS = [
   { id: 1, borrow_request_id: 104, inspected_by: "T001", status: "RETURNED", created_at: "2026-07-19 14:00", returned_at: "2026-07-19 14:00",
-    custom_fine: null, fine_reason: null, paid: false,
-    items: [{ item_id: 4, item: "สาย HDMI 5 เมตร", qty_returned: 1, condition_status: "NORMAL", fine: 0, lost_compensation: null }] },
+    items: [{ item_id: 4, item: "สาย HDMI 5 เมตร", qty_returned: 1, condition_status: "NORMAL" }] },
   { id: 2, borrow_request_id: 111, inspected_by: "T001", status: "RETURNED", created_at: "2026-07-18 15:00", returned_at: "2026-07-18 15:30",
-    custom_fine: null, fine_reason: null, paid: false,
     items: [
-      { item_id: 3, item: "ขาตั้งกล้อง Tripod", qty_returned: 1, condition_status: "NORMAL", fine: 40, late_days: 4, rate: 10, lost_compensation: null },
-      { item_id: 4, item: "สาย HDMI 5 เมตร", qty_returned: 1, condition_status: "LOST", fine: 0, lost_compensation: 350 }
+      { item_id: 3, item: "ขาตั้งกล้อง Tripod", qty_returned: 1, condition_status: "NORMAL" },
+      { item_id: 4, item: "สาย HDMI 5 เมตร", qty_returned: 1, condition_status: "LOST" }
     ] },
   { id: 3, borrow_request_id: 107, inspected_by: "T001", status: "RETURNED", created_at: "2026-06-12 14:50", returned_at: "2026-06-12 15:00",
-    custom_fine: null, fine_reason: null, paid: false,
-    items: [{ item_id: 3, item: "ขาตั้งกล้อง Tripod", qty_returned: 1, condition_status: "NORMAL", fine: 0, lost_compensation: null }] },
+    items: [{ item_id: 3, item: "ขาตั้งกล้อง Tripod", qty_returned: 1, condition_status: "NORMAL" }] },
 ];
 
 const _now_ts = Date.now();
@@ -359,9 +356,7 @@ const SEED_DAMAGE_REPORTS = [
   }
 ];
 
-const SEED_SETTINGS = {
-  fine_rate_per_day: 10, // อัตราค่าปรับยืมเกินกำหนด (บาท/วัน)
-};
+const SEED_SETTINGS = {};
 
 const SEED_UNITS = [
   { asset_tag: "UBU-EQ-001-01", item_id: 1, status: "AVAILABLE", note: "" },
@@ -564,108 +559,6 @@ function staffLabelHtml(userId) {
   const user = (db("staffs") || []).find(s => s.id === userId) || (db("students") || []).find(s => s.id === userId);
   if (!user) return userId;
   return `${user.name}<span class="map-tag">USER.name</span> (${userId}<span class="map-tag">USER.id</span>)`;
-}
-
-/* ---------------- ยอดค่าปรับและค่าชดใช้ต่อรอบคืน (UC-36) ----------------
- * ค่าปรับของรอบ = custom_fine ถ้าเจ้าหน้าที่แก้ ไม่เช่นนั้น SUM(RETURN_ITEM.fine) */
-function roundFine(rr) {
-  if (rr.custom_fine !== null && rr.custom_fine !== undefined) return Number(rr.custom_fine);
-  return (rr.items || []).reduce((sum, i) => sum + Number(i.fine || 0), 0);
-}
-function roundLost(rr) {
-  return (rr.items || []).reduce((sum, i) => sum + Number(i.lost_compensation || 0), 0);
-}
-function roundDue(rr) {
-  // ชำระพร้อมกันทั้งใบ (RETURN_REQUEST.paid)
-  return rr.paid ? 0 : roundFine(rr) + roundLost(rr);
-}
-/* รอบที่มีเงินเกี่ยวข้อง (รวมที่ยกเว้นให้) */
-function hasCharges(rr) {
-  return (rr.items || []).some(i => i.fine > 0 || i.lost_compensation > 0 || i.condition_status === "LOST") || roundFine(rr) > 0;
-}
-/* มีรายการค่าใช้จ่าย แต่ยกเว้นจนยอดเป็น 0 */
-function isWaived(rr) {
-  return hasCharges(rr) && roundFine(rr) + roundLost(rr) === 0;
-}
-function allRounds() {
-  return (db("return_requests") || []).filter(rr => rr.status === "RETURNED");
-}
-function roundOwnerId(rr) {
-  return (db("requests") || []).find(r => r.id === rr.borrow_request_id)?.student_id;
-}
-/* รอบที่ยังรอตรวจรับ (RETURN_PENDING) ยังไม่มีค่าใช้จ่าย */
-function unpaidRounds(userId) {
-  return allRounds().filter(rr => roundDue(rr) > 0 && (!userId || roundOwnerId(rr) === userId));
-}
-/* รายการค่าใช้จ่ายของรอบ ใช้ร่วมกันทั้งหน้าเจ้าหน้าที่และผู้ยืม */
-function roundLinesHtml(rr) {
-  const tag = c => `<span class="map-tag">${c}</span>`;
-  const line = (label, amount, tags) => `<div class="flex justify-between gap-3 py-0.5"><span>${label}</span><span class="font-mono">${amount.toLocaleString()} บาท${tags}</span></div>`;
-  const overridden = rr.custom_fine !== null && rr.custom_fine !== undefined;
-  let html = "";
-  (rr.items || []).forEach(i => {
-    if (!(i.fine > 0)) return;
-    const label = `ค่าปรับล่าช้า · ${i.item}${i.late_days ? ` (${i.late_days} วัน × ${i.rate})` : ""}`;
-    // เมื่อแก้ยอดแล้ว บรรทัดเดิมไม่ถูกนำมารวม จึงขีดฆ่า
-    html += overridden
-      ? `<div class="text-gray-400">${line(`ยอดคำนวณเดิม · <s>${label}</s>`, Number(i.fine), tag("RETURN_ITEM.fine"))}</div>`
-      : line(label, Number(i.fine), tag("RETURN_ITEM.fine"));
-  });
-  if (overridden) html += line("ค่าปรับที่เรียกเก็บจริง", Number(rr.custom_fine), tag("RETURN_REQUEST.custom_fine"));
-  (rr.items || []).forEach(i => {
-    if (i.lost_compensation > 0 || i.condition_status === "LOST") html += line(`ค่าชดใช้สูญหาย · ${i.item} × ${i.qty_returned}`, Number(i.lost_compensation || 0), tag("RETURN_ITEM.lost_compensation"));
-  });
-  if (rr.fine_reason) html += `<p class="text-xs text-amber-700 py-0.5">เหตุผลการปรับยอด: ${rr.fine_reason}${tag("RETURN_REQUEST.fine_reason")}</p>`;
-  return html;
-}
-
-function getFineRatePerDay(req) {
-  if (req && Array.isArray(req.items)) {
-    const allItems = db("items");
-    let totalRate = 0;
-    req.items.forEach(it => {
-      if (it.returned) return;
-      const itemObj = allItems.find(x => x.id === Number(it.item_id));
-      if (!itemObj || itemObj.type === "material") return;
-      const rate = itemObj.fine_rate_per_day !== undefined && itemObj.fine_rate_per_day !== null
-        ? Number(itemObj.fine_rate_per_day)
-        : (itemObj.type === "equipment" ? 20 : 10);
-      const unreturnedQty = Math.max(1, (Number(it.qty) || 1) - (Number(it.qty_returned) || Number(it.returned_qty) || 0));
-      totalRate += rate * unreturnedQty;
-    });
-    if (totalRate > 0) return totalRate;
-  }
-  return 20;
-}
-
-function calculateOverdueFine(req) {
-  if (!req) return 0;
-  if (req.status !== "BORROWING" && req.status !== "RETURN_PENDING") return 0; // ประมาณการเฉพาะของที่ยังไม่คืน
-  const items = Array.isArray(req.items) ? req.items : [];
-  if (items.length > 0) {
-    const allItems = db("items");
-    let totalFine = 0;
-    items.forEach(it => {
-      if (it.returned) return;
-      const itemObj = allItems.find(x => x.id === Number(it.item_id));
-      if (!itemObj || itemObj.type === "material") return;
-      const dueStr = getBorrowItemDueDate(req, it);
-      if (!dueStr) return;
-      const left = daysLeft(dueStr);
-      if (left < 0) {
-        const overdueDays = Math.abs(left);
-        const rate = itemObj.fine_rate_per_day !== undefined && itemObj.fine_rate_per_day !== null
-          ? Number(itemObj.fine_rate_per_day)
-          : (itemObj.type === "equipment" ? 20 : 10);
-        const unreturnedQty = Math.max(1, (Number(it.qty) || 1) - (Number(it.qty_returned) || Number(it.returned_qty) || 0));
-        totalFine += overdueDays * rate * unreturnedQty;
-      }
-    });
-    return totalFine;
-  }
-  if (!req.due_date) return 0;
-  const left = daysLeft(req.due_date);
-  return left < 0 ? Math.abs(left) * getFineRatePerDay(req) : 0;
 }
 
 function getOverdueDays(req) {
@@ -1070,7 +963,6 @@ const MENU = {
     { key: "borrowing", label: "กำลังยืม", icon: "📤" },
     { key: "return-list", label: "รับคืนครุภัณฑ์", icon: "↩️" },
     { key: "all-history", label: "ประวัติทั้งระบบ", icon: "📜" },
-    { key: "fines", label: "ค่าปรับและค่าชดใช้", icon: "💰" },
     { group: "คลังสิ่งของ" },
     { key: "item-overview", label: "จัดการคลังสิ่งของ", icon: "📦" },
     { key: "damaged-equipment", label: "ครุภัณฑ์เสียหาย", icon: "⚠️" },

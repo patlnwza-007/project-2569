@@ -91,10 +91,9 @@
 let p_rl_search_query = "";
 let p_rl_open_cards = {}; // key: reqId -> boolean
 
-// Per piece condition / notes / lost amount: key = reqId + "_" + itemIdx
+// Per piece condition / notes: key = reqId + "_" + itemIdx
 let p_rl_conditions = {};
 let p_rl_notes = {};
-let p_rl_lost_amts = {};
 
 function p_return_list_init() {
   notifyParentPage("return-list");
@@ -134,8 +133,6 @@ function p_return_list_getRows(r) {
     const dueStr = bi.due_date || r.due_date || null;
     const due = dueStr ? new Date(dueStr + "T00:00:00") : null;
     const lateDays = due ? Math.max(0, Math.round((today - due) / 86400000)) : 0;
-    const fineRate = bi.fine_rate_per_day !== undefined ? bi.fine_rate_per_day : (item?.fine_rate_per_day || 20);
-    const finePreview = lateDays * fineRate * left;
 
     rows.push({
       bi,
@@ -145,7 +142,6 @@ function p_return_list_getRows(r) {
       left: Math.max(1, left),
       due_date: dueStr,
       late_days: lateDays,
-      fine_preview: finePreview,
       declared: bi.pending_return ? {
         condition_status: bi.pending_condition === 'damaged' ? 'DAMAGED' : (bi.pending_condition === 'lost' ? 'LOST' : 'NORMAL'),
         qty_returned: bi.pending_qty || left,
@@ -206,7 +202,6 @@ function p_return_list_render() {
     const borrowerName = stu ? stu.name : (r.user_id || r.student_id || "-");
     const borrowerPhone = stu?.phone || "";
     const rows = p_return_list_getRows(r);
-    const totalFinePreview = rows.reduce((sum, rw) => sum + (rw.fine_preview || 0), 0);
     const isOverdue = rows.some(rw => rw.late_days > 0);
 
     const totalReturnable = (r.items || []).reduce((acc, bi) => {
@@ -228,10 +223,6 @@ function p_return_list_render() {
         p_rl_conditions[key] = rw.declared ? rw.declared.condition_status : "NORMAL";
       }
       // ช่องอาการของเจ้าหน้าที่เริ่มว่าง (เขียนหรือไม่เขียนก็ได้) · หมายเหตุของผู้ยืมแสดงแยกด้านบน ไม่คัดลอกมาใส่
-      if (p_rl_lost_amts[key] === undefined) {
-        p_rl_lost_amts[key] = rw.item.price || 0;
-      }
-
       const cond = p_rl_conditions[key] || "NORMAL";
 
       return `
@@ -249,7 +240,7 @@ function p_return_list_render() {
                   ${rw.is_equipment && rw.asset_tag ? `<span class="bg-blue-50 text-blue-800 border border-blue-200 font-mono text-xs px-2 py-0.5 rounded-md font-bold">🏷️ ${rw.asset_tag}</span><span class="map-tag">EQUIPMENT.asset_tag</span>` : ''}
                 </div>
                 <div class="text-xs mt-1 ${rw.late_days > 0 ? 'text-red-600 font-semibold' : 'text-gray-500'}">
-                  กำหนดคืน ${rw.due_date || '-'}<span class="map-tag">BORROW_ITEM.due_date</span> ${rw.late_days > 0 ? `(เกินกำหนด ${rw.late_days} วัน · ค่าปรับ ${rw.fine_preview.toLocaleString()} บาท)` : '(ตามกำหนด)'}${mapCalc('BORROW_ITEM.due_date, EQUIPMENT.fine_rate_per_day, DURABLE_MATERIAL.fine_rate_per_day', 'วันเกินกำหนดและค่าปรับประมาณ')}
+                  กำหนดคืน ${rw.due_date || '-'}<span class="map-tag">BORROW_ITEM.due_date</span> ${rw.late_days > 0 ? `(เกินกำหนด ${rw.late_days} วัน)` : '(ตามกำหนด)'}${mapCalc('BORROW_ITEM.due_date', 'วันเกินกำหนด')}
                 </div>
                 ${rw.declared ? `
                   <div class="text-xs text-gray-700 mt-1 flex items-center gap-1.5 flex-wrap">
@@ -307,15 +298,6 @@ function p_return_list_render() {
                    placeholder="ระบุอาการชำรุด / หมายเหตุ..."
                    class="${cond !== 'NORMAL' ? '' : 'hidden'} border border-gray-300 rounded-lg px-2.5 py-1 text-xs w-52 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500">
             <span class="${cond !== 'NORMAL' ? '' : 'hidden'}"><span class="map-tag">RETURN_ITEM.inspect_note</span></span>
-
-            <!-- Lost compensation input -->
-            <label id="p_lost_wrap_${r.id}_${rw.orig_item_idx}" class="${cond === 'LOST' ? '' : 'hidden'} text-xs text-red-700 font-semibold flex items-center gap-1.5">
-              ค่าชดใช้ (บาท):
-<span class="map-tag">RETURN_ITEM.lost_compensation</span>
-              <input type="number" id="p_lost_input_${r.id}_${rw.orig_item_idx}" value="${p_rl_lost_amts[key] || rw.item.price || 0}"
-                     oninput="p_rl_lost_amts['${key}'] = parseFloat(this.value) || 0; p_return_list_updateSummary(${r.id})"
-                     class="w-28 border border-red-300 rounded-lg px-2 py-1 text-xs bg-white font-mono text-gray-900">
-            </label>
           </div>
         </div>
       `;
@@ -365,22 +347,6 @@ function p_return_list_render() {
 
           <!-- 3. Summary & Action Footer -->
           <div class="mt-5 pt-4 border-t border-gray-100 space-y-4">
-            <div id="p_rl_fine_box_${r.id}" class="bg-gray-50/80 border border-gray-200/80 rounded-2xl p-4 space-y-3 text-xs">
-              <div id="p_rl_sum_${r.id}" class="bg-white border border-gray-200 rounded-xl p-3"></div>
-              <div class="flex flex-wrap items-end gap-3">
-                ${isOverdue ? `
-                  <label class="text-gray-700 font-semibold">แก้ยอดค่าปรับ (เว้นว่าง = ใช้ยอดคำนวณ)<span class="map-tag">RETURN_REQUEST.custom_fine</span>
-                    <input id="p_custom_fine_${r.id}" type="number" min="0" oninput="p_return_list_updateSummary(${r.id})" class="block mt-1 border border-gray-300 rounded-xl px-3 py-1.5 w-44 font-mono text-xs bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30">
-                  </label>
-                  <label class="text-gray-700 font-semibold">เหตุผลเมื่อลดหรือยกเว้น<span class="map-tag">RETURN_REQUEST.fine_reason</span>
-                    <input id="p_fine_reason_${r.id}" type="text" class="block mt-1 border border-gray-300 rounded-xl px-3 py-1.5 w-56 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30">
-                  </label>` : ""}
-                <label id="p_rl_paid_wrap_${r.id}" class="flex items-center gap-2 pb-1.5 text-gray-700 font-semibold cursor-pointer">
-                  <input id="p_fine_paid_${r.id}" type="checkbox" class="w-4 h-4 rounded border-gray-300 text-blue-600"> รับเงินครบแล้ว<span class="map-tag">RETURN_REQUEST.paid</span>
-                </label>
-              </div>
-            </div>
-
             <div class="flex items-center justify-end gap-2">
               <button type="button" onclick="p_return_list_confirm(${r.id}, 'notified')" class="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white text-xs font-bold rounded-xl px-6 py-3 transition-all shadow-sm shadow-emerald-200 flex items-center justify-center gap-2 cursor-pointer" data-confirm>
                 <span>✓</span> ยืนยันรับคืน →
@@ -391,61 +357,16 @@ function p_return_list_render() {
       </div>
     `;
   }).join("");
-  candidates.forEach(r => p_return_list_updateSummary(r.id));
-}
-
-/* ยอดของรอบนี้จากรายการที่ติ๊ก · ของสูญหายคิดเฉพาะค่าชดใช้ */
-function p_return_list_charges(reqId) {
-  const r = (db("requests") || []).find(x => x.id === reqId);
-  if (!r) return { lines: [], computedFine: 0, lost: 0 };
-  const lines = [];
-  let computedFine = 0, lost = 0;
-  p_return_list_getRows(r).forEach(rw => {
-    const chk = document.getElementById(`p_chk_${reqId}_${rw.orig_item_idx}`);
-    if (chk && chk.checked === false) return;
-    const key = `${reqId}_${rw.orig_item_idx}`;
-    if (p_rl_conditions[key] === "LOST") {
-      const amount = Number(p_rl_lost_amts[key] ?? rw.item.price ?? 0);
-      lost += amount;
-      lines.push({ label: `ค่าชดใช้สูญหาย · ${rw.item.name}`, amount });
-    } else if (rw.fine_preview > 0) {
-      computedFine += rw.fine_preview;
-      lines.push({ label: `ค่าปรับล่าช้า · ${rw.item.name} (${rw.late_days} วัน)`, amount: rw.fine_preview });
-    }
-  });
-  return { lines, computedFine, lost };
-}
-
-function p_return_list_updateSummary(reqId) {
-  const fineBox = document.getElementById(`p_rl_fine_box_${reqId}`);
-  const box = document.getElementById(`p_rl_sum_${reqId}`);
-  if (!box) return;
-  const { lines, computedFine, lost } = p_return_list_charges(reqId);
-  if (fineBox) fineBox.classList.toggle("hidden", lines.length === 0);
-  if (lines.length === 0) {
-    box.innerHTML = "";
-    document.getElementById(`p_rl_paid_wrap_${reqId}`)?.classList.add("hidden");
-    return;
-  }
-  const custom = document.getElementById(`p_custom_fine_${reqId}`)?.value ?? "";
-  const total = (custom !== "" ? Number(custom) : computedFine) + lost;
-  const row = (label, amount, cls = "") => `<div class="flex justify-between gap-3 py-0.5 ${cls}"><span>${label}</span><span class="font-mono">${amount.toLocaleString()} บาท</span></div>`;
-  box.innerHTML = lines.map(l => row(l.label, l.amount)).join("")
-    + (custom !== "" ? row("ปรับยอดค่าปรับเป็น", Number(custom), "text-amber-700") : "")
-    + row("รวมต้องชำระ" + mapCalc('BORROW_ITEM.due_date, EQUIPMENT.fine_rate_per_day, RETURN_REQUEST.custom_fine, RETURN_ITEM.lost_compensation', 'ยอดสดก่อนบันทึกรับคืน'), total, "border-t border-gray-200 mt-1 pt-1.5 font-bold text-sm text-gray-900");
-  document.getElementById(`p_rl_paid_wrap_${reqId}`)?.classList.toggle("hidden", total === 0);
 }
 
 function p_return_list_setCondition(reqId, itemIdx, cond) {
   const key = `${reqId}_${itemIdx}`;
   p_rl_conditions[key] = cond;
-  setTimeout(() => p_return_list_updateSummary(reqId), 0);
 
   const btnNorm = document.getElementById(`p_btn_norm_${reqId}_${itemIdx}`);
   const btnDmg = document.getElementById(`p_btn_dmg_${reqId}_${itemIdx}`);
   const btnLost = document.getElementById(`p_btn_lost_${reqId}_${itemIdx}`);
   const noteInput = document.getElementById(`p_note_${reqId}_${itemIdx}`);
-  const lostWrap = document.getElementById(`p_lost_wrap_${reqId}_${itemIdx}`);
 
   if (btnNorm) {
     btnNorm.className = `text-xs border rounded-lg px-3 py-1 cursor-pointer ${cond === 'NORMAL' ? 'border-blue-600 bg-blue-50 font-semibold text-blue-800' : 'border-gray-200 text-gray-600 bg-white hover:bg-gray-50'}`;
@@ -460,13 +381,9 @@ function p_return_list_setCondition(reqId, itemIdx, cond) {
   if (noteInput) {
     noteInput.classList.toggle("hidden", cond === "NORMAL");
   }
-  if (lostWrap) {
-    lostWrap.classList.toggle("hidden", cond !== "LOST");
-  }
 }
 
 function p_return_list_onRowCheck(reqId, itemIdx) {
-  p_return_list_updateSummary(reqId);
   const chk = document.getElementById(`p_chk_${reqId}_${itemIdx}`);
   const area = document.getElementById(`p_cond_area_${reqId}_${itemIdx}`);
   if (area) {
@@ -503,16 +420,6 @@ function p_return_list_confirm(reqId, source) {
     return;
   }
 
-  const customFineEl = document.getElementById(`p_custom_fine_${reqId}`);
-  const customFineInput = customFineEl ? customFineEl.value.trim() : "";
-  const fineReason = document.getElementById(`p_fine_reason_${reqId}`)?.value.trim() || "";
-  const finePaid = document.getElementById(`p_fine_paid_${reqId}`)?.checked || false;
-  const charges = p_return_list_charges(reqId);
-  if (customFineInput !== "" && Number(customFineInput) < charges.computedFine && !fineReason) {
-    toastBanner("กรุณาระบุเหตุผลเมื่อลดหรือยกเว้นค่าปรับ", "error");
-    return;
-  }
-
   let nowQty = 0;
   let damagedCount = 0;
   let lostCount = 0;
@@ -525,7 +432,6 @@ function p_return_list_confirm(reqId, source) {
     const cond = p_rl_conditions[key] || "NORMAL";
     const note = (p_rl_notes[key] || "").trim();
     const qtyReturned = Number(document.getElementById(`p_qty_${reqId}_${rw.orig_item_idx}`)?.value) || rw.left;
-    const compAmt = p_rl_lost_amts[key] !== undefined ? p_rl_lost_amts[key] : (rw.item.price || 0);
 
     nowQty += qtyReturned;
     bi.qty_returned = (bi.qty_returned || 0) + qtyReturned;
@@ -550,7 +456,6 @@ function p_return_list_confirm(reqId, source) {
     } else if (cond === "LOST") {
       lostCount++;
       bi.condition = "lost";
-      bi.lost_compensation = compAmt;
       bi.lost_note = note;
       cancelQueuesForItem(rw.item.id, rw.asset_tag, "สูญหายจากการตรวจรับคืน");
       if (rw.asset_tag) {
@@ -558,7 +463,7 @@ function p_return_list_confirm(reqId, source) {
         if (u) {
           u.status = "LOST";
           u.current_request_id = null;
-          u.note = `สูญหายจากการยืม (คำขอ #${r.id}): ${note || 'สูญหาย'} (ชดใช้ ฿${compAmt.toLocaleString()})`;
+          u.note = `สูญหายจากการยืม (คำขอ #${r.id}): ${note || 'สูญหาย'}`;
         }
       }
       // Deduct from total stock
@@ -600,22 +505,17 @@ function p_return_list_confirm(reqId, source) {
     r.return_summary = `คืนแล้วบางส่วน (ยังค้างส่งอีก ${totalLeft} ชิ้น)`;
   }
 
-  // บันทึกรอบคืน: ค่าปรับและค่าชดใช้อยู่ที่รอบนี้เท่านั้น
+  // บันทึกรอบคืน
   const roundItems = checkedRows.map(rw => {
     const key = `${reqId}_${rw.orig_item_idx}`;
     const condition = p_rl_conditions[key] || "NORMAL";
-    const isLost = condition === "LOST";
     return {
       item_id: rw.item.id,
       borrow_item_id: rw.bi.id || rw.orig_item_idx,
       item: rw.item.name,
       qty_returned: rw.left,
       condition_status: condition,
-      photo: rw.declared?.photo || null,
-      fine: isLost ? 0 : rw.fine_preview,
-      late_days: isLost ? 0 : rw.late_days,
-      rate: rw.late_days && rw.left ? rw.fine_preview / (rw.late_days * rw.left) : 0,
-      lost_compensation: isLost ? Number(p_rl_lost_amts[key] ?? rw.item.price ?? 0) : null
+      photo: rw.declared?.photo || null
     };
   });
   const newRR = {
@@ -623,14 +523,10 @@ function p_return_list_confirm(reqId, source) {
     borrow_request_id: r.id,
     inspected_by: currentUserId(),
     status: "RETURNED",
-    custom_fine: customFineInput !== "" ? Number(customFineInput) : null,
-    paid: finePaid,
-    fine_reason: fineReason || null,
     created_at: r.updated_at || nowIso,
     returned_at: nowIso,
     items: roundItems
   };
-  const finalFine = roundFine(newRR);
   // รอบที่ตรวจแล้วมาแทนใบแจ้งคืนที่รอตรวจของคำขอเดียวกัน
   for (let i = returnRequests.length - 1; i >= 0; i--) {
     if (returnRequests[i].borrow_request_id === r.id && returnRequests[i].status === "RETURN_PENDING") returnRequests.splice(i, 1);
@@ -643,13 +539,11 @@ function p_return_list_confirm(reqId, source) {
   dbSave("return_requests", returnRequests);
 
   const tail = totalLeft > 0 ? ` (ยังค้างส่งอีก ${totalLeft} ชิ้น)` : " — คืนครบแล้ว";
-  const fineMsg = finalFine > 0 ? ` · ค่าปรับ ฿${finalFine.toLocaleString()}` : "";
-  toastBanner(`รับคืนคำขอ #${reqId} แล้ว ${nowQty} ชิ้น${tail}${fineMsg}`);
+  toastBanner(`รับคืนคำขอ #${reqId} แล้ว ${nowQty} ชิ้น${tail}`);
 
   // Clear conditions
   p_rl_conditions = {};
   p_rl_notes = {};
-  p_rl_lost_amts = {};
   delete p_rl_open_cards[reqId];
 
   p_return_list_render();

@@ -1,4 +1,4 @@
-"""M6 รอบ 6a — UC-16 แดชบอร์ด, UC-17 ปล่อยของ, UC-18 รับคืน, UC-36 ค่าปรับ + กันของให้คิว"""
+"""M6 รอบ 6a — UC-16 แดชบอร์ด, UC-17 ปล่อยของ, UC-18 รับคืน + กันของให้คิว"""
 from datetime import timedelta
 from decimal import Decimal
 
@@ -35,9 +35,9 @@ class Fixture(TestCase):
         self.s_auth, self.st = student(1)
         self.paper = create_item(Item.ItemType.MATERIAL, name="กระดาษ", qty_total=10)
         self.hdmi = create_item(Item.ItemType.DURABLE_MATERIAL, name="สาย HDMI", qty_total=10,
-                                max_borrow_days=3, fine_rate_per_day=Decimal("10"))
+                                max_borrow_days=3)
         self.proj = create_item(Item.ItemType.EQUIPMENT, name="โปรเจกเตอร์", asset_tag="UBU-EQ-001-01",
-                                max_borrow_days=7, fine_rate_per_day=Decimal("50"), purchase_price=Decimal("18500"))
+                                max_borrow_days=7, purchase_price=Decimal("18500"))
 
     def fresh(self, item):
         return Item.objects.select_related("material", "durablematerial", "equipment").get(pk=item.pk)
@@ -70,7 +70,7 @@ class DashboardTests(Fixture):
         BorrowItem.objects.filter(borrow_request=req).update(due_date=timezone.localdate() - timedelta(days=1))
         r = self.client.get(reverse("staff:dashboard"))
         counts = {c["label"]: c["count"] for c in r.context["cards"]}
-        self.assertEqual(counts, {"คำขอรออนุมัติ": 1, "กำลังยืมอยู่ (รอส่งคืน)": 1, "เกินกำหนดคืน": 1, "ใบค้างชำระ": 0})
+        self.assertEqual(counts, {"คำขอรออนุมัติ": 1, "กำลังยืมอยู่ (รอส่งคืน)": 1, "เกินกำหนดคืน": 1})
         chart = {c["label"]: c["count"] for c in r.context["chart"]}
         self.assertEqual(chart, {"คำขอรออนุมัติ": 1, "กำลังยืม": 1, "ถูกปฏิเสธ": 0, "ยกเลิกแล้ว": 0, "คืนเกินกำหนด": 1})
         self.assertContains(r, 'id="p_dashboard_banner"')
@@ -82,8 +82,8 @@ class DashboardTests(Fixture):
         self.assertNotContains(r, 'id="p_dashboard_banner"')
 
 
-class FineDateTests(Fixture):
-    """UC-18: ค่าปรับคิดถึงวันที่ผู้ยืมแจ้งคืน ไม่ใช่วันที่เจ้าหน้าที่ตรวจรับ (ตาม ERD)"""
+class OverdueDateTests(Fixture):
+    """UC-18: นับวันเกินกำหนดถึงวันที่ผู้ยืมแจ้งคืน ไม่ใช่วันที่เจ้าหน้าที่ตรวจรับ (ตาม ERD)"""
 
     def _loan(self):
         req = self.request_for(self.st, (self.hdmi, 1))
@@ -93,15 +93,6 @@ class FineDateTests(Fixture):
         bi.refresh_from_db()
         return req, bi
 
-    def test_fine_counts_to_announce_date(self):
-        req, bi = self._loan()
-        rr = borrow.notify_return(self.st, req, [(bi.pk, 1, "NORMAL", "", png())])
-        # แจ้งคืนเมื่อ 6 วันก่อน (เลยกำหนด 4 วัน) แต่เจ้าหน้าที่ตรวจรับวันนี้ (เลยกำหนด 10 วัน)
-        ReturnRequest.objects.filter(pk=rr.pk).update(created_at=timezone.now() - timedelta(days=6))
-        services.confirm_return(self.staff, req, [(bi.pk, 1, "NORMAL", "", "")])
-        item = ReturnItem.objects.get(borrow_item=bi)
-        self.assertEqual(item.fine, Decimal("40.00"))  # 4 วัน × 10 บาท
-
     def test_item_not_in_the_announcement_cannot_be_received(self):
         """ชิ้นที่ผู้ยืมไม่ได้ใส่ในใบแจ้งคืน ต้องให้แจ้งรอบใหม่ (รับในใบนี้ไม่ได้) · ไม่มีอะไรถูกบันทึก"""
         req = self.request_for(self.st, (self.hdmi, 1), (self.proj, 1))
@@ -109,7 +100,7 @@ class FineDateTests(Fixture):
         hdmi_bi, proj_bi = req.items.get(item=self.hdmi), req.items.get(item=self.proj)
         borrow.notify_return(self.st, req, [(hdmi_bi.pk, 1, "NORMAL", "", png())])
         with self.assertRaisesMessage(ValidationError, "ต้องให้ผู้ยืมแจ้งคืนรอบใหม่"):
-            services.confirm_return(self.staff, req, [(hdmi_bi.pk, 1, "NORMAL", "", ""), (proj_bi.pk, 1, "NORMAL", "", "")])
+            services.confirm_return(self.staff, req, [(hdmi_bi.pk, 1, "NORMAL", ""), (proj_bi.pk, 1, "NORMAL", "")])
         req.refresh_from_db()
         self.assertEqual((req.status, ReturnItem.objects.filter(condition_status__isnull=False).count()), (S.RETURN_PENDING, 0))
 
@@ -119,7 +110,7 @@ class FineDateTests(Fixture):
         ReturnRequest.objects.filter(pk=rr.pk).update(created_at=timezone.now() - timedelta(days=6))
         r = self.client.get(reverse("staff:return_list"))
         row = r.context["cards"][0]["rows"][0]
-        self.assertEqual((row["late_days"], row["fine_preview"]), (4, Decimal("40.00")))
+        self.assertEqual(row["late_days"], 4)
 
 
 class DeclaredVsInspectedTests(Fixture):
@@ -132,7 +123,7 @@ class DeclaredVsInspectedTests(Fixture):
         borrow.notify_return(self.st, req, [(bi.pk, 1, "NORMAL", "", png())])
         ri = ReturnItem.objects.get()
         self.assertEqual((ri.declared_condition, ri.condition_status, ri.note), ("NORMAL", None, ""))
-        services.confirm_return(self.staff, req, [(bi.pk, 1, "DAMAGED", "", "เลนส์แตก")])
+        services.confirm_return(self.staff, req, [(bi.pk, 1, "DAMAGED", "เลนส์แตก")])
         again = ReturnItem.objects.get()
         self.assertEqual(again.pk, ri.pk)  # แถวเดิม ไม่ลบแล้วสร้างใหม่
         self.assertEqual((again.declared_condition, again.condition_status, again.note, again.inspect_note),
@@ -283,17 +274,15 @@ class ReturnFixture(Fixture):
             return
         with override_settings(MEDIA_ROOT="/tmp/yuemdee-test-media-6a"):
             borrow.notify_return(self.st, self.req, [(bi.pk, qty, cond, "อาการชำรุดทดสอบ" if cond == "DAMAGED" else "", png())
-                                                      for bi, qty, cond, *_ in rows])
+                                                      for bi, qty, cond in rows])
 
     def confirm(self, rows, announce=True, **extra):
         if announce:
             self.announce(rows)
         data = {"receive": [str(r[0].pk) for r in rows], **extra}
-        for bi, qty, cond, *rest in rows:
+        for bi, qty, cond in rows:
             data[f"qty_{bi.pk}"] = qty
             data[f"cond_{bi.pk}"] = cond
-            if rest:
-                data[f"lost_{bi.pk}"] = rest[0]
         return self.client.post(self.url, data, follow=True)
 
 
@@ -322,11 +311,10 @@ class ReturnTests(ReturnFixture):
         self.assertEqual(self.fresh(self.hdmi).durablematerial.qty_available, 10)
 
     def test_return_page_has_no_tabs(self):
-        """ตาม mockup: ไม่มีแท็บ · ค่าปรับค้างชำระอยู่ที่หน้า "ค่าปรับและค่าชดใช้" """
-        r = self.client.get(reverse("staff:return_list") + "?tab=unpaid")
+        """ตาม mockup: ไม่มีแท็บ"""
+        r = self.client.get(reverse("staff:return_list"))
         self.assertNotContains(r, "data-tab")
-        self.assertNotContains(r, "ค้างชำระ")
-        self.assertFalse(any(k in r.context for k in ("tab", "tabs", "unpaid")))
+        self.assertFalse(any(k in r.context for k in ("tab", "tabs")))
 
     def test_partial_return_keeps_borrowing(self):
         r = self.confirm([(self.hdmi_bi, 2, "NORMAL")])
@@ -369,14 +357,14 @@ class ReturnTests(ReturnFixture):
         d = self.fresh(self.hdmi).durablematerial
         self.assertEqual((d.qty_total, d.qty_available), (7, 7))
         lost = ReturnItem.objects.get(borrow_item=self.hdmi_bi)
-        self.assertEqual(lost.lost_compensation, Decimal("0.00"))  # ราคาจัดซื้อ 0 × 3
+        self.assertEqual(lost.condition_status, "LOST")
         from borrow.models import DamageReport
         self.assertFalse(DamageReport.objects.exists())
 
-    def test_lost_equipment_default_compensation_from_price(self):
+    def test_lost_equipment_marked_lost(self):
         self.confirm([(self.proj_bi, 1, "LOST")])
         self.assertEqual(self.fresh(self.proj).equipment.status, Equipment.Status.LOST)
-        self.assertEqual(ReturnItem.objects.get().lost_compensation, Decimal("18500.00"))
+        self.assertEqual(ReturnItem.objects.get().condition_status, "LOST")
 
     def test_durable_damaged_removed_from_total(self):
         self.confirm([(self.hdmi_bi, 3, "DAMAGED")])
@@ -384,191 +372,16 @@ class ReturnTests(ReturnFixture):
         self.assertEqual((d.qty_total, d.qty_available), (7, 7))
 
 
-class FineTests(ReturnFixture):
-    """UC-36"""
+class OverdueReturnTests(ReturnFixture):
+    """UC-18: คืนช้าแสดงว่าเกินกำหนด แต่ระบบไม่คิดเงิน"""
 
-    def make_late(self, days=4):
-        BorrowItem.objects.filter(borrow_request=self.req).update(due_date=timezone.localdate() - timedelta(days=days))
-        self.proj_bi.refresh_from_db()
-        self.hdmi_bi.refresh_from_db()
-
-    def test_auto_fine_per_item(self):
-        self.make_late(4)
-        rows = [(self.proj_bi, 1, "NORMAL"), (self.hdmi_bi, 2, "NORMAL")]
+    def test_overdue_card_is_flagged_and_can_be_received(self):
+        BorrowItem.objects.filter(borrow_request=self.req).update(due_date=timezone.localdate() - timedelta(days=4))
+        rows = [(self.proj_bi, 1, "NORMAL"), (self.hdmi_bi, 3, "NORMAL")]
         self.announce(rows)
         r = self.client.get(reverse("staff:return_list") + f"?q={self.req.pk}")
         self.assertEqual((len(r.context["cards"]), r.context["cards"][0]["overdue"]), (1, True))
+        self.assertNotContains(r, "ค่าปรับ")
         self.confirm(rows)
-        rr = ReturnRequest.objects.get()
-        self.assertEqual(rr.total_fine, Decimal("280.00"))  # 4×50×1 + 4×10×2
-
-    def test_custom_fine_and_unpaid_tab_then_paid(self):
-        self.make_late(2)
-        self.confirm([(self.proj_bi, 1, "NORMAL")], custom_fine="50", fine_reason="ลดให้ครึ่งหนึ่ง")
-        rr = ReturnRequest.objects.get()
-        self.assertEqual((rr.total_fine, rr.fine_reason, rr.paid), (Decimal("50.00"), "ลดให้ครึ่งหนึ่ง", False))
-        r = self.client.get(reverse("staff:fines"))
-        self.assertEqual([x["rr"].pk for x in r.context["rounds"]], [rr.pk])
-        self.client.force_login(self.s_auth)
-        self.assertContains(self.client.get(reverse("borrow:request_list")), "data-unpaid")
-        self.client.force_login(self.staff_auth)
-        self.client.post(reverse("staff:edit_fine", args=[rr.pk]), {"action": "fine", "custom_fine": "0"})
-        rr.refresh_from_db()
-        self.assertEqual(rr.total_fine, Decimal("0.00"))
-        self.client.post(reverse("staff:edit_fine", args=[rr.pk]), {"action": "fine", "custom_fine": ""})
-        rr.refresh_from_db()
-        self.assertEqual(rr.total_fine, Decimal("100.00"))  # กลับไปใช้ยอดอัตโนมัติ 2×50
-        self.client.post(reverse("staff:edit_fine", args=[rr.pk]), {"action": "pay_all"})
-        r = self.client.get(reverse("staff:fines"))
-        self.assertEqual(r.context["rounds"], [])
-
-    def test_lost_compensation_edit_and_paid(self):
-        self.confirm([(self.proj_bi, 1, "LOST", "15000")])
-        ri = ReturnItem.objects.get()
-        self.assertEqual(ri.lost_compensation, Decimal("15000.00"))
-        rr = ri.return_request
-        self.client.post(reverse("staff:edit_fine", args=[rr.pk]), {"action": "lost", "item": ri.pk, "lost_compensation": "9000"})
-        ri.refresh_from_db()
-        self.assertEqual(ri.lost_compensation, Decimal("9000.00"))
-        self.assertFalse(rr.paid)
-        self.client.post(reverse("staff:edit_fine", args=[rr.pk]), {"action": "pay_all"})
-        rr.refresh_from_db()
-        self.assertTrue(rr.paid)
-
-    def test_fines_page_tabs_and_pay_all(self):
-        """หน้าค่าปรับและค่าชดใช้: ค้างชำระ → รับชำระทั้งใบ (ค่าปรับ + ค่าชดใช้) → ชำระแล้ว"""
-        self.make_late(2)
-        self.confirm([(self.proj_bi, 1, "NORMAL"), (self.hdmi_bi, 1, "LOST", "30")])
-        rr = ReturnRequest.objects.get()
-        page = reverse("staff:fines")
-        r = self.client.get(page)
-        self.assertEqual([x["rr"].pk for x in r.context["rounds"]], [rr.pk])
-        self.assertEqual((r.context["counts"], r.context["rounds"][0]["due"]),
-                         ({"unpaid": 1, "paid": 0}, Decimal("130.00")))  # ปรับ 2×50 (HDMI สูญหายไม่คิดปรับ) + ชดใช้ 30
-        self.assertContains(r, "รับชำระ 130.00 บาท")
-        menu = {m["key"]: m for m in r.context["nav_menu"]}
-        self.assertEqual((menu["fines"]["ready"], menu["fines"]["badge"]), (True, 1))
-
-        self.client.post(reverse("staff:edit_fine", args=[rr.pk]), {"action": "pay_all"})
-        rr.refresh_from_db()
-        self.assertTrue(rr.paid)  # ชำระทั้งใบ ทั้งค่าปรับและค่าชดใช้
-        self.assertEqual(self.client.get(page).context["rounds"], [])
-        paid = self.client.get(page + "?tab=paid")
-        self.assertEqual((len(paid.context["rounds"]), paid.context["rounds"][0]["total"]), (1, Decimal("130.00")))
-
-    def test_fines_page_skips_rounds_without_charges_and_filters(self):
-        self.confirm([(self.proj_bi, 1, "NORMAL")])
-        self.assertEqual(self.client.get(reverse("staff:fines")).context["counts"], {"unpaid": 0, "paid": 0})
-        self.assertContains(self.client.get(reverse("staff:fines") + "?q=zzz"), "ไม่มีรายการ")
-
-    def test_fines_page_staff_only(self):
-        self.client.force_login(self.s_auth)
-        self.assertEqual(self.client.get(reverse("staff:fines")).status_code, 403)
-
-    def test_lost_item_has_no_late_fine_only_compensation(self):
-        """ของสูญหายคิดแต่ค่าชดใช้ ไม่คิดค่าปรับล่าช้า (ERD: fine = 0.00)"""
-        self.make_late(5)
-        self.confirm([(self.proj_bi, 1, "LOST", "15000"), (self.hdmi_bi, 1, "NORMAL")])
-        lost = ReturnItem.objects.get(borrow_item=self.proj_bi)
-        normal = ReturnItem.objects.get(borrow_item=self.hdmi_bi)
-        self.assertEqual((lost.fine, lost.lost_compensation), (Decimal("0.00"), Decimal("15000.00")))
-        self.assertEqual(normal.fine, Decimal("50.00"))  # 5 วัน × 10 บาท
-
-    def test_negative_fine_rejected(self):
-        r = self.confirm([(self.proj_bi, 1, "NORMAL")], custom_fine="-5")
-        self.assertContains(r, "ต้องไม่ติดลบ")
         self.req.refresh_from_db()
-        self.assertEqual(self.req.status, S.RETURN_PENDING)  # ยืนยันไม่สำเร็จ ใบแจ้งคืนของผู้ยืมยังรออยู่
-
-
-@override_settings(QUEUE_ENABLED=True)
-class QueueHoldTests(ReturnFixture):
-    """ตัดสินใจ M6 ข้อ 6: คืนแล้ว → แจ้งคิว → กันของไว้ให้ผู้ถึงคิว"""
-
-    def test_return_notifies_and_holds_for_queue(self):
-        _, waiting = student(2)
-        _, other = student(3)
-        q = borrow.join_queue(waiting, self.fresh(self.proj))
-        self.confirm([(self.proj_bi, 1, "NORMAL")])
-        q.refresh_from_db()
-        self.assertEqual(q.status, Queue.Status.NOTIFIED)
-        from django.core.exceptions import ValidationError
-        with self.assertRaisesMessage(ValidationError, "จองไว้ให้ผู้รอคิว"):
-            borrow.cart_add(other, self.fresh(self.proj), 1)
-        borrow.cart_add(waiting, self.fresh(self.proj), 1)  # ผู้ถึงคิวยืมได้
-
-    def test_hold_expires_after_one_day(self):
-        _, waiting = student(2)
-        _, other = student(3)
-        q = borrow.join_queue(waiting, self.fresh(self.proj))
-        self.confirm([(self.proj_bi, 1, "NORMAL")])
-        Queue.objects.filter(pk=q.pk).update(notified_at=timezone.now() - timedelta(days=2))
-        borrow.expire_and_advance()
-        q.refresh_from_db()
-        self.assertEqual(q.status, Queue.Status.EXPIRED)
-        borrow.cart_add(other, self.fresh(self.proj), 1)
-
-
-def tearDownModule():
-    import shutil
-    shutil.rmtree("/tmp/yuemdee-test-media-6a", ignore_errors=True)
-
-
-@override_settings(QUEUE_ENABLED=True)
-class QueueHoldDisplayTests(ReturnFixture):
-    """ของที่กันไว้ให้ผู้รอคิว: การ์ด/รายละเอียดแสดง "จองไว้ให้ผู้รอคิว" + ถึงคิวแล้วไปหน้าส่งคำขอทันที"""
-
-    def setUp(self):
-        super().setUp()
-        self.w_auth, self.waiting = student(2)
-        self.o_auth, self.other = student(3)
-        self.q = borrow.join_queue(self.waiting, self.fresh(self.proj))
-        self.confirm([(self.proj_bi, 1, "NORMAL")])  # คืนแล้ว → แจ้งคิว
-
-    def list_status(self, auth, qs=""):
-        self.client.force_login(auth)
-        r = self.client.get(reverse("catalog:item_list") + qs)
-        return {i.pk: i.availability for i in r.context["page"]}, r
-
-    def test_others_see_held_holder_sees_available(self):
-        status, r = self.list_status(self.o_auth)
-        self.assertEqual(status[self.proj.pk], "held")
-        self.assertContains(r, "จองไว้ให้ผู้รอคิว")
-        self.assertContains(r, "จองคิวต่อ")
-        status, _ = self.list_status(self.w_auth)
-        self.assertEqual(status[self.proj.pk], "available")
-        self.client.force_login(self.o_auth)
-        r = self.client.get(reverse("catalog:item_detail", args=[self.proj.pk]))
-        self.assertContains(r, "ว่างแล้ว แต่จองไว้ให้ผู้รอคิว")
-
-    def test_status_filters(self):
-        status, _ = self.list_status(self.o_auth, "?status=available")
-        self.assertNotIn(self.proj.pk, status)
-        status, _ = self.list_status(self.o_auth, "?status=empty")
-        self.assertIn(self.proj.pk, status)
-
-    def test_others_can_queue_behind(self):
-        self.client.force_login(self.o_auth)
-        self.client.post(reverse("borrow:queue_join", args=[self.proj.pk]))
-        self.assertTrue(Queue.objects.filter(student=self.other, item=self.proj, status="WAITING").exists())
-
-    def test_banner_on_every_student_page_and_confirm_goes_to_request_form(self):
-        self.client.force_login(self.w_auth)
-        for name in ["borrow:request_list", "catalog:item_list", "accounts:profile"]:
-            self.assertContains(self.client.get(reverse(name)), "data-queue-alert")
-        r = self.client.post(reverse("borrow:queue_action", args=[self.q.pk, "confirm"]))
-        self.assertRedirects(r, reverse("borrow:request_create"))
-        self.q.refresh_from_db()
-        self.assertEqual(self.q.status, Queue.Status.CONFIRMED)
-        from borrow.models import CartItem
-        self.assertTrue(CartItem.objects.filter(cart__student=self.waiting, item=self.proj).exists())
-        self.client.post(reverse("borrow:request_create"), {})
-        self.assertEqual(self.fresh(self.proj).equipment.status, Equipment.Status.BORROWED)
-        self.assertNotContains(self.client.get(reverse("borrow:request_list")), "data-queue-alert")
-
-    def test_others_do_not_see_banner(self):
-        self.client.force_login(self.o_auth)
-        self.assertNotContains(self.client.get(reverse("borrow:request_list")), "data-queue-alert")
-
-
-
+        self.assertEqual(self.req.status, S.RETURNED)

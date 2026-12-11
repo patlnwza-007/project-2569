@@ -2,7 +2,7 @@
 
 อ่านลูกศร `A --> B` ว่า **ต้องมี A ก่อนจึงทำ B ได้** · งานรายข้ออยู่ที่ [sprint_plan.md](sprint_plan.md)
 
-## 1. ฟังก์ชันของระบบ (35 Use Case)
+## 1. ฟังก์ชันของระบบ (34 Use Case)
 
 สีเขียว = ทำแล้ว · สีส้ม = ต้องแก้หรือเพิ่ม · สีแดง = ยังไม่เริ่ม
 
@@ -40,7 +40,6 @@ flowchart LR
         UC10["UC-10 จองคิว"]
         UC08["UC-08 แจ้งคืน"]
         UC18["UC-18 ตรวจรับคืน"]
-        UC36["UC-36 ค่าปรับและชำระ"]
         UC09["UC-09 สถานะการยืม"]
         UC11["UC-11 ประวัติของตนเอง"]
         UC16["UC-16 แดชบอร์ด"]
@@ -65,7 +64,7 @@ flowchart LR
     UC13 --> UC06
     UC05 --> UC06 --> UC07 & UC17 & UC09 & UC11 & UC16 & UC19
     UC17 --> UC08 & UC10 & UC41
-    UC08 --> UC18 --> UC36
+    UC08 --> UC18
 
     UC18 & UC38 --> UC35
     UC12 --> UC28
@@ -73,18 +72,17 @@ flowchart LR
     classDef done fill:#dcfce7,stroke:#16a34a,color:#14532d
     classDef fix fill:#ffedd5,stroke:#ea580c,color:#7c2d12
     classDef todo fill:#fee2e2,stroke:#dc2626,color:#7f1d1d
-    class UC42,UC13,UC39,UC40,UC43,UC01,UC02,UC03,UC05,UC06,UC07,UC17,UC09,UC11,UC16,UC41,UC35,UC12,UC28 done
-    class UC15,UC20,UC21,UC22,UC23,UC10,UC08,UC18,UC36,UC19,UC38 fix
+    class UC42,UC13,UC39,UC40,UC43,UC01,UC02,UC03,UC05,UC06,UC07,UC17,UC09,UC11,UC16,UC41,UC35,UC12,UC28,UC18 done
+    class UC15,UC20,UC21,UC22,UC23,UC10,UC08,UC19,UC38 fix
     class UC32,UC33,UC27,UC26,UC24 todo
 ```
 
-## 2. งานที่เหลือ (24 งาน)
+## 2. งานที่เหลือ (22 งาน)
 
 เส้นทึบ = ต้องรอ · เส้นประ = ควรทำต่อกันเพราะใช้โค้ดหรือรูปแบบร่วมกัน แต่ไม่บังคับ · สีฟ้า = เริ่มได้ทันที · สีเหลือง = รอตัดสินใจ
 
 ```mermaid
 flowchart LR
-    D1{{"D1 วันแจ้งคืนรายชิ้น"}}
     D3{{"D3 เปิดระบบคิว"}}
     D4{{"D4 รูปสิ่งของ"}}
 
@@ -109,8 +107,6 @@ flowchart LR
         G205["G2-05 ทดสอบ CSV"]
     end
     subgraph S3["ครั้งที่ 3"]
-        G301["G3-01 แก้ค่าปรับ"]
-        G302["G3-02 เหตุผลและล็อกใบชำระ"]
         G303["G3-03 ตรวจไฟล์รูป"]
         G304["G3-04 วันที่เวลาไทย"]
         G305["G3-05 ระบบคิว"]
@@ -133,10 +129,8 @@ flowchart LR
     G201 & G202 --> G206
     G203 & G204 --> G205
 
-    D1 --> G301
     D3 --> G305
-    G301 -.-> G302 -.-> G305
-    G301 & G302 & G303 & G304 & G305 --> G306
+    G303 & G304 & G305 --> G306
 
     G108 & G206 & G205 & G306 & G404 --> G402
     G404 --> G403
@@ -145,7 +139,7 @@ flowchart LR
     classDef ready fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
     classDef wait fill:#f3f4f6,stroke:#6b7280,color:#111827
     classDef decide fill:#fef9c3,stroke:#ca8a04,color:#713f12
-    class G101,G102,G103,G106,G107,G202,G203,G302,G303,G304,G404 ready
-    class G104,G105,G108,G201,G204,G205,G206,G301,G305,G306,G402,G403,G405 wait
-    class D1,D3,D4 decide
+    class G101,G102,G103,G106,G107,G202,G203,G303,G304,G404 ready
+    class G104,G105,G108,G201,G204,G205,G206,G305,G306,G402,G403,G405 wait
+    class D3,D4 decide
 ```

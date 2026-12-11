@@ -129,14 +129,13 @@ class Material(_Subtype):
 
 
 class DurableMaterial(_Subtype):
-    """ERD: DURABLE_MATERIAL — วัสดุคงทน นับจำนวน ต้องคืน มีค่าปรับ"""
+    """ERD: DURABLE_MATERIAL — วัสดุคงทน นับจำนวน ต้องคืน"""
 
     ITEM_TYPE = Item.ItemType.DURABLE_MATERIAL
 
     qty_total = models.PositiveIntegerField("จำนวนทั้งหมด", default=0)
     qty_available = models.PositiveIntegerField("จำนวนคงเหลือ", default=0)
     max_borrow_days = models.PositiveIntegerField("จำนวนวันยืมสูงสุด", default=7)
-    fine_rate_per_day = models.DecimalField("อัตราค่าปรับต่อวัน", **MONEY)
 
     class Meta:
         db_table = "durable_material"
@@ -161,7 +160,6 @@ class Equipment(_Subtype):
 
     asset_tag = models.CharField("เลขครุภัณฑ์ประจำชิ้น", max_length=50, unique=True)
     max_borrow_days = models.PositiveIntegerField("จำนวนวันยืมสูงสุด", default=7)
-    fine_rate_per_day = models.DecimalField("อัตราค่าปรับต่อวัน", **MONEY)
     status = models.CharField("สถานะรายชิ้น", max_length=20, choices=Status.choices, default=Status.AVAILABLE)
     custodian = models.CharField("ผู้รับผิดชอบครุภัณฑ์", max_length=150, blank=True)
 

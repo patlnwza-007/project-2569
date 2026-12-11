@@ -1,6 +1,5 @@
 """M3 · borrow รอบ 3a — UC-05 ตะกร้า, UC-06 ส่งคำขอ, UC-07 ยกเลิก, UC-09 หน้าหลัก, แจ้งย้ายที่ตั้ง"""
 from datetime import timedelta
-from decimal import Decimal
 
 from django.conf import settings
 from django.contrib import messages
@@ -40,16 +39,6 @@ def queue_enabled_only(view):
 
 def _student(request):
     return get_ubu_user(request.user).student
-
-
-def _unpaid(borrow_request):
-    """UC-36 Alternative: ยังไม่ชำระค่าปรับ/ค่าชดใช้ → แสดง "ค้างชำระ" ให้ผู้ยืมเห็น"""
-    for rr in borrow_request.return_requests.all():
-        if rr.status != ReturnRequest.Status.RETURNED:
-            continue
-        if rr.is_unpaid:
-            return True
-    return False
 
 
 def _first_error(err):
@@ -166,7 +155,7 @@ def _home_card(r, today):
             elif rr.status == ReturnRequest.Status.RETURNED:
                 done[ri.borrow_item_id] = ri
     loaned = r.status in (BorrowRequest.Status.BORROWING, BorrowRequest.Status.RETURN_PENDING)
-    rows, fine = [], Decimal("0.00")
+    rows = []
     waiting_due = []  # กำหนดคืนของชิ้นที่ยังไม่ได้แจ้งคืน
     for bi in r.items.all():
         item = bi.item
@@ -182,19 +171,16 @@ def _home_card(r, today):
         elif loaned and bi.due_date:
             row["kind"] = "due"
             waiting_due.append(bi)
-            if days_left < 0:
-                fine += services.compute_fine(bi, today, out)
         elif r.status == BorrowRequest.Status.PENDING:
             row["kind"] = "wait_check"
         row["selectable"] = loaned and item.is_returnable and out > 0 and not ann
         row["left"] = out
-        row["price"] = item.purchase_price * out if item.purchase_price else Decimal("0")
         row["can_relocate"] = (loaned and item.is_returnable and out > 0 and not ann)
         row["show_location"] = item.is_returnable and (loaned or bi.current_location)
         rows.append(row)
     returned_n = sum(1 for x in rows if x["returned"])
     return {
-        "req": r, "rows": rows, "fine": fine, "returned_n": returned_n, "total_n": len(rows),
+        "req": r, "rows": rows, "returned_n": returned_n, "total_n": len(rows),
         "partial": loaned and 0 < returned_n < len(rows), "left_n": len(rows) - returned_n,
         "overdue": any(x["kind"] == "due" and x["days_left"] < 0 for x in rows),
         "near": any(x["kind"] == "due" and 0 <= x["days_left"] <= 2 for x in rows),
@@ -234,14 +220,6 @@ def _home_alerts(student, cards, today):
     return alerts, overdue
 
 
-def _home_debt(student):
-    """ยอดค้างชำระ: รอบคืนที่ตรวจรับแล้วแต่ยังไม่ชำระ (แสดงจนกว่าจะชำระ แม้คำขอคืนครบแล้ว)"""
-    rounds = [rr for rr in ReturnRequest.objects.filter(borrow_request__student=student,
-                                                       status=ReturnRequest.Status.RETURNED, paid=False)
-              .select_related("borrow_request").prefetch_related("items__borrow_item__item") if rr.is_unpaid]
-    return {"rounds": rounds, "total": sum((rr.total_charges for rr in rounds), Decimal("0.00"))}
-
-
 @role_required(STUDENT)
 def request_list_view(request):
     """UC-09 (StudentDashboardView) · คำขอที่ยังดำเนินการอยู่ (รายการเก่าดูที่เมนูประวัติการยืม)"""
@@ -256,7 +234,7 @@ def request_list_view(request):
     alerts, has_overdue = _home_alerts(student, cards, today)
     return render(request, "borrow/request_list.html", {
         "student": student, "summary": services.home_summary(student, today), "cards": cards,
-        "alerts": alerts, "has_overdue": has_overdue, "debt": _home_debt(student),
+        "alerts": alerts, "has_overdue": has_overdue,
         "staff_pending": student.staff_requests.filter(status="PENDING").exists(),
     })
 
@@ -447,8 +425,7 @@ def history_view(request):
         items = list(r.items.all())
         returned_at = r.return_requests.filter(status=ReturnRequest.Status.RETURNED).order_by("-returned_at") \
             .values_list("returned_at", flat=True).first()
-        rows.append({"req": r, "items": items, "unpaid": _unpaid(r),
-                     "fine": r.total_fine, "returned_at": returned_at})
+        rows.append({"req": r, "items": items, "returned_at": returned_at})
     return render(request, "borrow/history.html", {
         "rows": rows, "status": status, "has_any": BorrowRequest.objects.filter(student=student).exists(),
         "status_choices": BorrowRequest.Status.choices,

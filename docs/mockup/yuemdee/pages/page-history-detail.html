@@ -149,29 +149,13 @@ function p_history_detail_init() {
         ? `<b class="text-amber-700">⚠️ ชำรุด</b>` 
         : (ri.condition_status === "LOST" ? `<b class="text-red-700">🔴 สูญหาย</b>` : `<b class="text-emerald-700">✅ ปกติ</b>`);
       
-      const compText = ri.lost_compensation 
-        ? ` · ค่าชดใช้ ฿${Number(ri.lost_compensation).toLocaleString()}<span class="map-tag">RETURN_ITEM.lost_compensation</span>` 
-        : '';
-      const fineText = ri.fine ? ` · ค่าปรับ ฿${Number(ri.fine).toLocaleString()}<span class="map-tag">RETURN_ITEM.fine</span>` : '';
-
       return `
         <li>
           ${ri.item || 'สิ่งของ'} ×${ri.qty_returned || 1}<span class="map-tag">ITEM.name</span><span class="map-tag">RETURN_ITEM.qty_returned</span> · ${condBadge}<span class="map-tag">RETURN_ITEM.condition_status</span>
           ${ri.photo ? `· <a href="${ri.photo}" target="_blank" class="text-blue-600 hover:underline">📷 รูปตอนคืน</a><span class="map-tag">RETURN_ITEM.photo</span>` : ''}
-          ${fineText}
-          ${compText}
         </li>
       `;
     }).join("");
-
-    const due = roundDue(rr);
-    const payStatus = !hasCharges(rr)
-      ? `<span class="text-gray-500">ไม่มียอดต้องชำระ</span>${mapCalc('RETURN_ITEM.fine, RETURN_ITEM.lost_compensation, RETURN_REQUEST.custom_fine', 'รอบนี้ไม่มีค่าปรับและค่าชดใช้')}`
-      : isWaived(rr)
-        ? `<span class="text-gray-600 font-semibold">ยกเว้น ไม่ต้องชำระ</span>${mapCalc('RETURN_ITEM.fine, RETURN_ITEM.lost_compensation, RETURN_REQUEST.custom_fine', 'ยอดรวมเป็น 0')}`
-      : rr.paid
-        ? `<span class="text-emerald-600 font-semibold">✅ ชำระแล้ว</span><span class="map-tag">RETURN_REQUEST.paid</span>`
-        : `<span class="text-red-600 font-semibold">💸 ค้างชำระ ${due.toLocaleString()} บาท</span>${mapCalc('RETURN_ITEM.fine, RETURN_ITEM.lost_compensation, RETURN_REQUEST.custom_fine', 'ค่าปรับบวกค่าชดใช้ของรอบนี้')}<span class="map-tag">RETURN_REQUEST.paid</span>`;
 
     return `
       <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-5 text-sm" data-round="${rr.id}">
@@ -182,14 +166,6 @@ function p_history_detail_init() {
         <ul class="space-y-1 text-xs">
           ${itemsListHtml}
         </ul>
-        ${isReturned ? `
-          <p class="mt-2 text-xs">
-            ยอดค่าปรับที่เก็บ: <b>฿${roundFine(rr).toLocaleString()}</b>${mapCalc('RETURN_ITEM.fine, RETURN_REQUEST.custom_fine', 'รวมค่าปรับรายชิ้น หรือยอดที่เจ้าหน้าที่แก้')}
-            ${rr.custom_fine !== null && rr.custom_fine !== undefined ? ` (แก้โดยเจ้าหน้าที่)<span class="map-tag">RETURN_REQUEST.custom_fine</span>` : ''}
-            ${rr.fine_reason ? ` · เหตุผล: ${rr.fine_reason}<span class="map-tag">RETURN_REQUEST.fine_reason</span>` : ''}
-            · ${payStatus}
-          </p>
-        ` : ''}
       </div>
     `;
   }).join("");

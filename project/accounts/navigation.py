@@ -48,13 +48,6 @@ def _damaged(_):
     )
 
 
-def _unpaid_rounds(_):
-    from borrow.models import ReturnRequest
-    from staff import services as staff_services
-    rrs = ReturnRequest.objects.filter(status=ReturnRequest.Status.RETURNED).prefetch_related("items")
-    return sum(1 for rr in rrs if staff_services.has_unpaid(rr))
-
-
 def _staff_requests(_):
     from accounts.models import StaffRequest
     return StaffRequest.objects.filter(status=StaffRequest.Status.PENDING).count()
@@ -88,7 +81,6 @@ MENU = {
         NavItem("borrowing", "กำลังยืม", "📤", "staff:borrowing_list", group="การยืม-คืน"),
         NavItem("return-list", "รับคืนครุภัณฑ์", "↩️", "staff:return_list", _pending_returns, group="การยืม-คืน"),
         NavItem("all-history", "ประวัติทั้งระบบ", "📜", "staff:all_history", group="การยืม-คืน"),
-        NavItem("fines", "ค่าปรับและค่าชดใช้", "💰", "staff:fines", _unpaid_rounds, group="การยืม-คืน"),
         NavItem("item-overview", "จัดการคลังสิ่งของ", "📦", "staff_inventory:item_overview", group="คลังสิ่งของ"),
         NavItem("damaged-equipment", "ครุภัณฑ์เสียหาย", "⚠️", "staff:damaged_equipment", _damaged, group="คลังสิ่งของ"),
         NavItem("suggestion-review", "คำเสนอแนะสิ่งของ", "💡", "suggestion:review", group="คลังสิ่งของ"),

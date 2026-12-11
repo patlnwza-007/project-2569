@@ -15,25 +15,6 @@
         <a href="{% url 'catalog:item_list' %}" class="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white text-sm font-semibold rounded-xl px-5 py-2.5 shadow-sm shadow-blue-200 transition-all"><span>+</span> ยืมสิ่งของใหม่</a>
     </div>
 
-    {% if debt.rounds %}
-    <div id="p_request_debt" data-unpaid class="mb-5 bg-red-50 border border-red-300 rounded-2xl p-4 text-xs text-red-900">
-        <p class="font-bold text-sm mb-2">ยอดค้างชำระ {{ debt.total|floatformat:0|intcomma }} บาท · ชำระกับเจ้าหน้าที่</p>
-        {% for rr in debt.rounds %}
-        <div class="bg-white border border-red-100 rounded-xl p-3 mt-2 text-gray-800">
-            <p class="font-semibold mb-1">คำขอ #{{ rr.borrow_request_id }} · ตรวจรับ {{ rr.returned_at|date:"Y-m-d H:i" }}</p>
-            {% for ri in rr.items.all %}{% if ri.fine > 0 %}
-            <div class="flex justify-between gap-3 py-0.5{% if rr.custom_fine is not None %} text-gray-400{% endif %}"><span>ค่าปรับล่าช้า · {% if rr.custom_fine is not None %}<s>{{ ri.borrow_item.item.name }}</s>{% else %}{{ ri.borrow_item.item.name }}{% endif %}</span><span class="font-mono">{{ ri.fine|floatformat:0|intcomma }} บาท</span></div>
-            {% endif %}{% endfor %}
-            {% if rr.custom_fine is not None %}<div class="flex justify-between gap-3 py-0.5"><span>ค่าปรับที่เรียกเก็บจริง</span><span class="font-mono">{{ rr.custom_fine|floatformat:0|intcomma }} บาท</span></div>{% endif %}
-            {% for ri in rr.items.all %}{% if ri.lost_compensation > 0 %}
-            <div class="flex justify-between gap-3 py-0.5"><span>ค่าชดใช้สูญหาย · {{ ri.borrow_item.item.name }} × {{ ri.qty_returned }}</span><span class="font-mono">{{ ri.lost_compensation|floatformat:0|intcomma }} บาท</span></div>
-            {% endif %}{% endfor %}
-            {% if rr.fine_reason %}<p class="text-xs text-amber-700 py-0.5">เหตุผลการปรับยอด: {{ rr.fine_reason }}</p>{% endif %}
-        </div>
-        {% endfor %}
-    </div>
-    {% endif %}
-
     {% if staff_pending %}
     <div id="p_request_staff_pending" class="mb-5 bg-amber-50 border border-amber-300 rounded-2xl p-4 text-xs text-amber-900">
         <p class="font-bold text-sm">คำขอสิทธิ์เจ้าหน้าที่ของคุณอยู่ระหว่างรอแอดมินพิจารณา</p>
@@ -116,7 +97,7 @@
                             </div>
                         </div>
                         <div class="shrink-0 flex items-center gap-2">
-                            {% if x.kind == 'lost' %}<span class="bg-red-100 text-red-800 border border-red-200 text-[10px] font-bold px-2 py-0.5 rounded-full">สูญหาย ({{ x.done.lost_compensation|floatformat:0|intcomma }} บ.)</span>
+                            {% if x.kind == 'lost' %}<span class="bg-red-100 text-red-800 border border-red-200 text-[10px] font-bold px-2 py-0.5 rounded-full">สูญหาย</span>
                             {% elif x.kind == 'damaged' %}<span class="bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-bold px-2 py-0.5 rounded-full">คืนแล้ว (ชำรุด)</span>
                             {% elif x.kind == 'returned' %}<span class="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-full">คืนแล้ว</span>
                             {% elif x.kind == 'ann_lost' %}<span class="bg-red-100 text-red-800 border border-red-300 text-[10px] font-bold px-2 py-0.5 rounded-full">แจ้งสูญหาย (รอตรวจ)</span>
@@ -144,7 +125,6 @@
             </div>
 
             {% if c.partial %}<div class="mt-2.5 p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 font-bold">ทยอยคืนแล้ว {{ c.returned_n }}/{{ c.total_n }} รายการ — ยังเหลือสิ่งของที่ยังไม่ส่งคืนอีก {{ c.left_n }} รายการ</div>{% endif %}
-            {% if c.fine > 0 and r.status == 'BORROWING' or c.fine > 0 and r.status == 'RETURN_PENDING' %}<p class="text-xs font-bold text-red-600 mt-1.5 bg-red-50 p-2 rounded-xl border border-red-100">ค่าปรับโดยประมาณ: {{ c.fine|floatformat:0|intcomma }} บาท</p>{% endif %}
 
             <div class="flex items-center gap-1 mt-2 flex-wrap">
                 {% for st in c.steps %}

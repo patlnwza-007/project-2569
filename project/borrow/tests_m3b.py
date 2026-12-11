@@ -413,7 +413,7 @@ class QueueDisabledTests(Fixture):
 
 
 class ErdConstraintTests(Fixture):
-    """RETURN_ITEM: ค่าชดใช้มีได้เฉพาะของสูญหาย · รายการยืมซ้ำในใบเดียวกันไม่ได้"""
+    """RETURN_ITEM: รายการยืมซ้ำในใบเดียวกันไม่ได้"""
 
     def _round(self):
         services.cart_add(self.student, self.hdmi, 2)
@@ -422,19 +422,6 @@ class ErdConstraintTests(Fixture):
         bi = req.items.get()
         rr = ReturnRequest.objects.create(borrow_request=req)
         return rr, bi
-
-    def test_lost_compensation_only_when_lost(self):
-        from decimal import Decimal
-
-        from django.db import IntegrityError, transaction
-
-        from .models import ReturnItem
-        rr, bi = self._round()
-        with self.assertRaises(IntegrityError), transaction.atomic():
-            ReturnItem.objects.create(return_request=rr, borrow_item=bi, qty_returned=1, condition_status="DAMAGED",
-                                      lost_compensation=Decimal("100"))
-        ReturnItem.objects.create(return_request=rr, borrow_item=bi, qty_returned=1, condition_status="LOST",
-                                  lost_compensation=Decimal("100"))
 
     def test_same_borrow_item_once_per_round(self):
         from django.db import IntegrityError, transaction

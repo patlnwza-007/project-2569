@@ -206,9 +206,9 @@ function p_notify_return_render() {
           มี ${overdueReqs.length} คำขอที่เกินกำหนดคืนแล้ว!${mapCalc('BORROW_ITEM.due_date', 'นับคำขอที่มีชิ้นเลยกำหนด')}
         </div>
         <ul class="list-disc list-inside space-y-0.5 text-xs text-red-700">
-          ${overdueReqs.map(r => `<li>คำขอ #${r.id} — เกินกำหนดสูงสุด <strong>${getDueSummary(r).overdueDays}</strong> วัน (ค่าปรับสะสม ${calculateOverdueFine(r).toLocaleString()} บ.)${mapCalc('BORROW_ITEM.due_date, EQUIPMENT.fine_rate_per_day, DURABLE_MATERIAL.fine_rate_per_day, BORROW_ITEM.qty', 'วันเกินกำหนด × อัตรา × จำนวน')}</li>`).join("")}
+          ${overdueReqs.map(r => `<li>คำขอ #${r.id} — เกินกำหนดสูงสุด <strong>${getDueSummary(r).overdueDays}</strong> วัน${mapCalc('BORROW_ITEM.due_date', 'วันเกินกำหนดของชิ้นที่ยังไม่คืน')}</li>`).join("")}
         </ul>
-        <p class="text-xs mt-2 text-red-600 font-semibold">กรุณานำสิ่งของมาส่งที่เคาน์เตอร์ EN6-101 โดยเร็วที่สุดเพื่อหยุดการสะสมค่าปรับ</p>`;
+        <p class="text-xs mt-2 text-red-600 font-semibold">กรุณานำสิ่งของมาส่งที่เคาน์เตอร์ EN6-101 โดยเร็วที่สุด</p>`;
       alertEl.classList.remove("hidden");
     } else {
       alertEl.classList.add("hidden");
@@ -221,7 +221,6 @@ function p_notify_return_render() {
     const dl = due.next ? daysLeft(due.next.due) : 0;
     const isOverdue = due.isOverdue;
     const isNear = !isOverdue && dl >= 0 && dl <= 2;
-    const fine = calculateOverdueFine(r);
     const isPendingConfirmation = r.status === "RETURN_PENDING" || (r.items && r.items.some(it => it.pending_return === true));
     
     const highlightCls = r.id === highlight ? "border-blue-400 ring-2 ring-blue-100" :
@@ -273,7 +272,6 @@ function p_notify_return_render() {
       if (p.pending_return) {
         const cond = p.pending_condition || "normal";
         const note = p.pending_note || "";
-        const itemPrice = p.price || 0;
 
         let badgeBg = "border-amber-300 bg-amber-50/70";
         let titleMsg = "<strong>แจ้งส่งคืนแล้ว</strong>";
@@ -282,7 +280,7 @@ function p_notify_return_render() {
           titleMsg = `<strong>แจ้งส่งคืน (สภาพชำรุด)</strong>: "${note || 'มีตำหนิ/ชำรุด'}" — นำของมาให้เจ้าหน้าที่ตรวจที่เคาน์เตอร์`;
         } else if (cond === "lost") {
           badgeBg = "border-red-300 bg-red-50/80";
-          titleMsg = `<strong>แจ้งสิ่งของ/ครุภัณฑ์สูญหาย</strong> (คิดค่าชดใช้ ${itemPrice.toLocaleString()} บ.): "${note || 'สูญหาย'}" — ติดต่อชำระเงินที่เคาน์เตอร์`;
+          titleMsg = `<strong>แจ้งสิ่งของ/ครุภัณฑ์สูญหาย</strong>: "${note || 'สูญหาย'}" — ติดต่อเจ้าหน้าที่ที่เคาน์เตอร์ EN6-101`;
         }
 
         return `
@@ -317,7 +315,6 @@ function p_notify_return_render() {
       const isDmg = cond === "damaged";
       const isLost = cond === "lost";
       const note = p_nr_notes[key] || "";
-      const itemPrice = p.price || 0;
 
       return `
         <div class="p-3.5 rounded-2xl border transition-all shadow-2xs ${isSelected ? 'border-blue-400 bg-blue-50/30 ring-1 ring-blue-200' : 'border-gray-200 bg-white opacity-70'}">
@@ -392,10 +389,9 @@ function p_notify_return_render() {
                 <div class="p-2.5 bg-red-50/90 border border-red-200 rounded-xl space-y-1.5 text-xs">
                   <div class="font-bold text-red-900 flex items-center justify-between flex-wrap gap-1">
                     <span>แจ้งสิ่งของ/ครุภัณฑ์สูญหาย</span>
-                    <span class="bg-white px-2 py-0.5 rounded border border-red-200 font-mono text-red-700">ราคาจัดซื้อเดิม: <strong>${itemPrice.toLocaleString()} บาท</strong><span class="map-tag">ITEM.purchase_price</span></span>
                   </div>
                   <p class="text-[11px] text-red-700">
-                    กรณีสูญหาย ผู้ยืมต้องชำระค่าชดใช้ตามระเบียบพัสดุ กรุณานำเงินมาชำระที่เคาน์เตอร์ EN6-101 ตอนมาติดต่อ
+                    กรณีสูญหาย กรุณาติดต่อเจ้าหน้าที่ที่เคาน์เตอร์ EN6-101
                   </p>
                   <input type="text" value="${note}" oninput="p_nr_notes['${key}'] = this.value"
                     placeholder="ระบุสาเหตุการสูญหาย เช่น ทำหล่นหายระหว่างจัดกิจกรรม, โดนขโมย (มีใบแจ้งความ)..."
@@ -446,14 +442,6 @@ function p_notify_return_render() {
 <span class="map-tag">BORROW_REQUEST.status</span>
           </div>
         </div>
-
-        <!-- Overdue Fine Note (if any) -->
-        ${fine > 0 ? `
-          <div class="p-2.5 bg-red-50 border border-red-200 rounded-xl text-xs text-red-800 flex items-center justify-between gap-2">
-            <span><strong>ค่าปรับโดยประมาณ:</strong> ${fine.toLocaleString()} บาท</span>${mapCalc('BORROW_ITEM.due_date, EQUIPMENT.fine_rate_per_day, DURABLE_MATERIAL.fine_rate_per_day, BORROW_ITEM.qty', 'ค่าปรับโดยประมาณของชิ้นที่ยังไม่คืน')}
-            <span class="text-[11px] text-red-600 font-bold">ชำระที่เคาน์เตอร์ตอนคืน</span>
-          </div>
-        ` : ''}
 
         <!-- Checklist Header with Select All / Deselect All -->
         <div class="space-y-2">
@@ -570,14 +558,12 @@ function p_notify_return_submitPending(rid) {
       it.pending_condition = cond;
       it.pending_note = (cond !== "normal") ? (p_nr_notes[key] || "") : "";
 
-      const itemPrice = item?.purchase_price || item?.price || 0;
       newReturnItems.push({
         id: returnItems.length + newReturnItems.length + 1,
         return_request_id: newReturnReqId,
         borrow_item_id: it.id || (idx + 1),
         qty_returned: it.qty || 1,
-        condition_status: enumCond,
-        lost_compensation: enumCond === "LOST" ? itemPrice : 0
+        condition_status: enumCond
       });
       count++;
     }
@@ -597,9 +583,6 @@ function p_notify_return_submitPending(rid) {
     borrow_request_id: r.id,
     inspected_by: null,
     status: "RETURN_PENDING",
-    custom_fine: null, // ค่าปรับเกิดตอนตรวจรับเท่านั้น
-    paid: false,
-    fine_reason: null,
     created_at: new Date().toISOString().replace('T', ' ').slice(0, 19),
     returned_at: null
   });

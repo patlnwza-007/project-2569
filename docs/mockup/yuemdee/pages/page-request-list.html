@@ -49,9 +49,6 @@
       </a>
     </div>
 
-    <!-- ยอดค้างชำระ -->
-    <div id="p_request_list_debt"></div>
-
     <!-- ผู้ยืมที่ขอสิทธิ์เจ้าหน้าที่จากโปรไฟล์และยังรอแอดมินพิจารณา -->
     <div id="p_request_list_staff_pending"></div>
 
@@ -96,7 +93,6 @@ function p_request_list_render() {
 
   if (!stu) return;
   if (host) host.innerHTML = "";
-  p_request_list_renderDebt(stu.id);
   p_request_list_renderStaffPending(stu);
 
   const requests = db("requests")
@@ -197,22 +193,6 @@ function p_request_list_renderStaffPending(stu) {
     : "";
 }
 
-/* แสดงจนกว่าจะชำระ แม้คำขอจะคืนครบแล้ว */
-function p_request_list_renderDebt(userId) {
-  const box = document.getElementById("p_request_list_debt");
-  if (!box) return;
-  const rounds = unpaidRounds(userId);
-  if (rounds.length === 0) { box.innerHTML = ""; return; }
-  const total = rounds.reduce((s, rr) => s + roundDue(rr), 0);
-  box.innerHTML = `<div class="mb-5 bg-red-50 border border-red-300 rounded-2xl p-4 text-xs text-red-900">
-    <p class="font-bold text-sm mb-2">ยอดค้างชำระ ${total.toLocaleString()} บาท · ชำระกับเจ้าหน้าที่${mapCalc('RETURN_ITEM.fine, RETURN_ITEM.lost_compensation, RETURN_REQUEST.custom_fine, RETURN_REQUEST.paid', 'รวมยอดของรอบคืนที่ยังไม่ชำระ')}</p>
-    ${rounds.map(rr => `<div class="bg-white border border-red-100 rounded-xl p-3 mt-2 text-gray-800">
-      <p class="font-semibold mb-1">คำขอ #${rr.borrow_request_id} · ตรวจรับ ${rr.returned_at}<span class="map-tag">RETURN_REQUEST.returned_at</span></p>
-      ${roundLinesHtml(rr)}
-    </div>`).join("")}
-  </div>`;
-}
-
 function p_request_list_stepProgress(status) {
   // Steps: PENDING (รอตรวจของ) → BORROWING (กำลังยืม) → RETURN_PENDING (รอตรวจรับคืน) → RETURNED (คืนสำเร็จ)
   const steps = [
@@ -267,9 +247,7 @@ function p_request_list_renderCard(r, isHistory) {
     urgentCls = "border-amber-300 ring-2 ring-amber-100";
     actions = `<button onclick="p_request_list_cancelRequest(${r.id})" class="text-xs bg-white border border-gray-300 hover:bg-red-50 hover:text-red-600 text-gray-700 rounded-xl px-3.5 py-2 font-semibold transition-colors cursor-pointer">ยกเลิกคำขอ</button>`;
   } else if (r.status === "RETURN_PENDING") {
-    const fine = calculateOverdueFine(r);
     urgentCls = "border-amber-400 ring-2 ring-amber-100";
-    extraInfo = fine > 0 ? `<p class="text-xs font-bold text-red-600 mt-1.5 bg-red-50 p-2 rounded-xl border border-red-100">ค่าปรับโดยประมาณ: ${fine.toLocaleString()} บาท${mapCalc('BORROW_ITEM.due_date, EQUIPMENT.fine_rate_per_day, DURABLE_MATERIAL.fine_rate_per_day, BORROW_ITEM.qty', 'วันเกินกำหนด × อัตรา × จำนวน ของชิ้นที่ยังไม่คืน')}</p>` : "";
     actions = `<button onclick="navigate('notify-return', {rid: ${r.id}})" class="text-xs bg-amber-500 hover:bg-amber-600 active:scale-[0.98] text-white font-bold rounded-xl px-4 py-2 shadow-xs transition-all flex items-center gap-1.5 cursor-pointer">ดู/แก้ไขรายการส่งคืน</button>`;
   } else if (r.status === "BORROWING") {
     const due = getDueSummary(r);
@@ -277,13 +255,11 @@ function p_request_list_renderCard(r, isHistory) {
     const isOverdue = due.isOverdue;
     const dl = due.next ? daysLeft(due.next.due) : 0;
     const isNear = !isOverdue && dl >= 0 && dl <= 2;
-    const fine = calculateOverdueFine(r);
     const returnedItemsCount = (r.items || []).filter(it => it.returned).length;
     const totalItemsCount = (r.items || []).length;
     urgentCls = isOverdue ? "border-red-400 ring-2 ring-red-100" : isNear ? "border-amber-400 ring-2 ring-amber-100" : (isPartialReturned ? "border-amber-300" : "");
     extraInfo = `
-      ${isPartialReturned ? `<div class="mt-2.5 p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 font-bold flex items-center gap-1.5">ทยอยคืนแล้ว ${returnedItemsCount}/${totalItemsCount} รายการ — ยังเหลือสิ่งของที่ยังไม่ส่งคืนอีก ${totalItemsCount - returnedItemsCount} รายการ${mapCalc('RETURN_ITEM.borrow_item_id, RETURN_ITEM.qty_returned', 'จำนวนรายการที่รับคืนแล้วเทียบกับทั้งคำขอ')}</div>` : ''}
-      ${fine > 0 ? `<p class="text-xs font-bold text-red-600 mt-1.5 bg-red-50 p-2 rounded-xl border border-red-100">ค่าปรับโดยประมาณ: ${fine.toLocaleString()} บาท${mapCalc('BORROW_ITEM.due_date, EQUIPMENT.fine_rate_per_day, DURABLE_MATERIAL.fine_rate_per_day, BORROW_ITEM.qty', 'วันเกินกำหนด × อัตรา × จำนวน ของชิ้นที่ยังไม่คืน')}</p>` : ""}`;
+      ${isPartialReturned ? `<div class="mt-2.5 p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 font-bold flex items-center gap-1.5">ทยอยคืนแล้ว ${returnedItemsCount}/${totalItemsCount} รายการ — ยังเหลือสิ่งของที่ยังไม่ส่งคืนอีก ${totalItemsCount - returnedItemsCount} รายการ${mapCalc('RETURN_ITEM.borrow_item_id, RETURN_ITEM.qty_returned', 'จำนวนรายการที่รับคืนแล้วเทียบกับทั้งคำขอ')}</div>` : ''}`;
     actions = `<button onclick="navigate('notify-return', {rid: ${r.id}})" class="text-xs bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white font-bold rounded-xl px-4 py-2 shadow-xs hover:shadow transition-all flex items-center gap-1.5 cursor-pointer">ส่งคืน</button>`;
   } else if (r.status === "REJECTED") {
     extraInfo = `<p class="text-xs text-red-500 mt-1.5">เหตุผล: ${r.reject_reason || "-"}<span class="map-tag">BORROW_REQUEST.reject_reason</span></p>`;
@@ -310,7 +286,7 @@ function p_request_list_renderCard(r, isHistory) {
 
     let itemStatusBadge = "";
     if (it.condition === "lost") {
-      itemStatusBadge = `<span class="bg-red-100 text-red-800 border border-red-200 text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">สูญหาย (${(it.lost_compensation || 0).toLocaleString()} บ.)<span class="map-tag">RETURN_ITEM.condition_status</span><span class="map-tag">RETURN_ITEM.lost_compensation</span></span>`;
+      itemStatusBadge = `<span class="bg-red-100 text-red-800 border border-red-200 text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">สูญหาย<span class="map-tag">RETURN_ITEM.condition_status</span></span>`;
     } else if (it.condition === "damaged") {
       itemStatusBadge = `<span class="bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">คืนแล้ว (ชำรุด)</span><span class="map-tag">RETURN_ITEM.condition_status</span>`;
     } else if (isPieceDone && i.type === "material") {

@@ -25,7 +25,7 @@ class CatalogFixture(TestCase):
         self.paper = create_item(Item.ItemType.MATERIAL, name="กระดาษ A4", qty_total=10)
         self.pen = create_item(Item.ItemType.MATERIAL, name="ปากกา", qty_total=5, qty_available=0)
         self.hdmi = create_item(Item.ItemType.DURABLE_MATERIAL, name="สาย HDMI", qty_total=4,
-                                max_borrow_days=7, fine_rate_per_day=Decimal("10"))
+                                max_borrow_days=7)
         self.proj = create_item(Item.ItemType.EQUIPMENT, name="โปรเจกเตอร์", asset_tag="UBU-EQ-001-01",
                                 max_borrow_days=7, purchase_price=Decimal("18500"))
         self.proj_out = create_item(Item.ItemType.EQUIPMENT, name="โปรเจกเตอร์", asset_tag="UBU-EQ-001-02",

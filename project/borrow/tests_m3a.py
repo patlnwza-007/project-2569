@@ -1,6 +1,5 @@
 """M3 รอบ 3a — UC-05 ตะกร้า, UC-06 ส่งคำขอ, UC-07 ยกเลิก, UC-09 หน้าหลัก, แจ้งย้ายที่ตั้ง"""
 from datetime import timedelta
-from decimal import Decimal
 
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -30,7 +29,7 @@ class Fixture(TestCase):
         self.client.force_login(self.auth)
         self.paper = create_item(Item.ItemType.MATERIAL, name="กระดาษ", qty_total=10)
         self.hdmi = create_item(Item.ItemType.DURABLE_MATERIAL, name="สาย HDMI", qty_total=3,
-                                max_borrow_days=7, fine_rate_per_day=Decimal("10"))
+                                max_borrow_days=7)
         self.proj = create_item(Item.ItemType.EQUIPMENT, name="โปรเจกเตอร์", asset_tag="UBU-EQ-001-01", max_borrow_days=7)
 
     def other_student(self, n=2):

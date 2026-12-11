@@ -31,7 +31,7 @@
 | รหัสครุภัณฑ์ | `Equipment.asset_tag` | เฉพาะครุภัณฑ์ |
 | ที่ตั้ง / หน่วยนับ / ราคาจัดซื้อ | `Item.location` / `unit` / `purchase_price` | ราคาแสดงในมุมมอง List (UC-01 ข้อ 3) |
 | คงเหลือ / ทั้งหมด | `Material` / `DurableMaterial` `.qty_available` / `.qty_total` | |
-| ยืมได้สูงสุด / ค่าปรับต่อวัน | `.max_borrow_days` / `.fine_rate_per_day` | วัสดุคงทน + ครุภัณฑ์ |
+| ยืมได้สูงสุด | `.max_borrow_days` | วัสดุคงทน + ครุภัณฑ์ |
 | สถานะ (จุดสี) | คำนวณ (ด้านล่าง) | เขียว พร้อมให้ยืม · แดง ถูกยืมหมด (จองคิวได้) · เทา ไม่พร้อมใช้งาน |
 | ปุ่มตะกร้าในหัวหน้า + จำนวน | `SUM(CartItem.qty)` | ลิงก์ไปหน้าตะกร้า (M3) |
 
@@ -60,7 +60,7 @@
 | ซ้าย: รูป, ป้าย asset tag, ที่ตั้ง | `Item.image`, `Equipment.asset_tag`, `Item.location` | |
 | ขวา: ชื่อ, ประเภท, สถานะ, สเปก | `Item.name`, `item_type`, สถานะคำนวณ, `Item.description` | |
 | ราคาจัดซื้อ / หน่วย / คงเหลือ | `Item.purchase_price` / `unit` / `qty_*` | |
-| ยืมได้สูงสุด / ค่าปรับ | `max_borrow_days` / `fine_rate_per_day` | |
+| ยืมได้สูงสุด | `max_borrow_days` | |
 | หมายเหตุสภาพชิ้น | `Equipment.note` | เฉพาะครุภัณฑ์ |
 | ที่ตั้งปัจจุบันที่แจ้งย้าย | `BorrowItem.current_location`, `moved_at` ของรายการยืมที่ยังไม่คืน | ข้อ 7 |
 | ตัวกรองดาว | `?stars=1..5` | |

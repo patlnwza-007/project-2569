@@ -1,5 +1,7 @@
 # YuemDee เทียบกับ UBorrowU — ฟังก์ชันที่เพิ่ม / ลบ / แก้ไข
 
+> **11 ธ.ค. 2569:** ตัดค่าปรับ ค่าชดใช้ และการรับชำระเงิน (UC-36) ออกจากระบบแล้ว ส่วนที่พูดถึงเรื่องนี้ในเอกสารนี้เป็นบันทึกเดิม
+
 > จัดทำจากการอ่านโค้ดจริงของ UBorrowU (`github.com/ponchakridsrisuwan/MyProject-UBORROWU`) เทียบกับเอกสารสเปกปัจจุบันของ YuemDee (`yuemdee_functional_requirements.md`, `proposal/usecase/use_case_description.md`, `mockup/yuemdee/page_description.md`) ทุกข้อผ่านการตรวจสอบด้วย grep กับไฟล์จริงทั้งสองฝั่ง ไม่ใช่การเดา
 >
 > **รวมทั้งหมด 25 ข้อ** = เพิ่ม 11 + ลบ 9 + แก้ไข 5

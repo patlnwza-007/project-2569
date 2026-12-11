@@ -2,17 +2,14 @@
 M3 · borrow — ตะกร้า การยืม การคืน คิว และแจ้งชำรุด
 ERD: CART, CART_ITEM, BORROW_REQUEST, BORROW_ITEM, RETURN_REQUEST, RETURN_ITEM, QUEUE, DAMAGE_REPORT
 """
-from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models
-from django.db.models import Min, Q, Sum
+from django.db.models import Sum
 
 from accounts.models import Staff, Student
 from catalog.models import Item
-
-MONEY = dict(max_digits=10, decimal_places=2, validators=[MinValueValidator(0)])
 
 
 def _check_equipment_qty(item, qty):
@@ -106,11 +103,6 @@ class BorrowRequest(models.Model):
             raise ValidationError({"custom_due_date": "คำขอกรณีพิเศษต้องระบุวันที่คืน"})
 
     @property
-    def total_fine(self):
-        """ยอดค่าปรับรวมของใบยืม = SUM ยอดเรียกเก็บของทุกรอบคืน"""
-        return sum((r.total_fine for r in self.return_requests.all()), Decimal("0.00"))
-
-    @property
     def earliest_due_date(self):
         """กำหนดคืนบนการ์ดคำขอ (UC-09) = MIN(due_date) ของรายการที่ยังคืนไม่ครบ"""
         dates = [bi.due_date for bi in self.items.all() if bi.due_date and bi.qty_outstanding > 0]
@@ -171,9 +163,6 @@ class ReturnRequest(models.Model):
         related_name="inspected_returns", verbose_name="ผู้ตรวจรับคืน",
     )
     status = models.CharField("สถานะ", max_length=20, choices=Status.choices, default=Status.RETURN_PENDING)
-    custom_fine = models.DecimalField("ยอดค่าปรับที่เรียกเก็บจริง", null=True, blank=True, **MONEY)
-    paid = models.BooleanField("ชำระเงินแล้ว (ทั้งใบ: ค่าปรับ + ค่าชดใช้)", default=False)
-    fine_reason = models.TextField("เหตุผลการปรับ/ลดหย่อน", blank=True)
     created_at = models.DateTimeField("วันที่แจ้งคืน", auto_now_add=True)
     returned_at = models.DateTimeField("วันที่ตรวจรับคืนสำเร็จ", null=True, blank=True)
 
@@ -185,28 +174,6 @@ class ReturnRequest(models.Model):
 
     def __str__(self):
         return f"แจ้งคืน #{self.pk} · คำขอ #{self.borrow_request_id}"
-
-    @property
-    def total_fine(self):
-        """ยอดเรียกเก็บของรอบคืน (UC-36): custom_fine ถ้ามี ไม่อย่างนั้น SUM(RETURN_ITEM.fine)"""
-        if self.custom_fine is not None:
-            return self.custom_fine
-        return self.items.aggregate(s=Sum("fine"))["s"] or Decimal("0.00")
-
-    @property
-    def total_lost(self):
-        """ค่าชดใช้ของหายรวมของรอบคืน"""
-        return self.items.aggregate(s=Sum("lost_compensation"))["s"] or Decimal("0.00")
-
-    @property
-    def total_charges(self):
-        """ยอดทั้งใบ = ค่าปรับที่เรียกเก็บ + ค่าชดใช้ (ชำระพร้อมกันทั้งใบ — RETURN_REQUEST.paid)"""
-        return self.total_fine + self.total_lost
-
-    @property
-    def is_unpaid(self):
-        """ตรวจรับแล้ว มียอดต้องชำระ และยังไม่ชำระ (UC-36)"""
-        return self.status == self.Status.RETURNED and self.total_charges > 0 and not self.paid
 
 
 class ReturnItem(models.Model):
@@ -234,19 +201,13 @@ class ReturnItem(models.Model):
     note = models.TextField("หมายเหตุสภาพจากผู้ยืม", blank=True)
     inspect_note = models.TextField("หมายเหตุจากเจ้าหน้าที่ตอนตรวจรับ", blank=True)
     photo = models.ImageField("รูปสภาพชิ้นนี้ ณ วันคืน", upload_to="borrow/return/items/", blank=True)
-    fine = models.DecimalField("ค่าปรับเกินกำหนด", default=Decimal("0.00"), **MONEY)
-    lost_compensation = models.DecimalField("ค่าชดใช้กรณีสูญหาย", default=Decimal("0.00"), **MONEY)
 
     class Meta:
         db_table = "return_item"
         verbose_name = "รายการคืน (RETURN_ITEM)"
         verbose_name_plural = "รายการคืน (RETURN_ITEM)"
         constraints = [
-            # ERD: ค่าชดใช้มีค่าได้เฉพาะเมื่อผลตรวจคือสูญหาย · 1 รายการยืมอยู่ในใบแจ้งคืนใบหนึ่งได้ครั้งเดียว
-            models.CheckConstraint(
-                condition=Q(condition_status="LOST") | Q(lost_compensation=0),
-                name="return_item_lost_compensation_only_when_lost",
-            ),
+            # ERD: 1 รายการยืมอยู่ในใบแจ้งคืนใบหนึ่งได้ครั้งเดียว
             models.UniqueConstraint(fields=["return_request", "borrow_item"], name="return_item_unique_per_request"),
         ]
 

@@ -37,7 +37,7 @@ skinparam partition {
   BorderColor #424242
 }
 
-title UC-18 · ตรวจรับคืนสิ่งของหน้าเคาน์เตอร์ (Counter Return Terminal) — Activity Diagram\npartition หน้าจอ = frontend:ReturnList (ตรงกับ state diagram) · รองรับคืนบางส่วน + ค่าปรับ/ยอดชดใช้
+title UC-18 · ตรวจรับคืนสิ่งของหน้าเคาน์เตอร์ (Counter Return Terminal) — Activity Diagram\npartition หน้าจอ = frontend:ReturnList (ตรงกับ state diagram) · รองรับคืนบางส่วน
 
 note over
   **หมายเหตุ — asynchronous handoff จาก UC-08:** นักศึกษาแจ้งคืน (UC-08) เป็นคนละ actor
@@ -67,20 +67,11 @@ repeat
     :สร้างรายการแจ้งซ่อมอัตโนมัติ (เชื่อมต่อ UC-35 แท็บ 1);
   else (สูญหาย)
     :เปลี่ยนสถานะรหัสครุภัณฑ์เป็น "สูญหาย" (LOST) ตัดสต็อกรวมถาวร qty_total -= 1 (write);
-    :ตั้งยอดชดใช้เริ่มต้นจากราคาจัดซื้อเดิม (ปรับแก้ได้) พร้อมปุ่มบันทึกรับชำระเงิน;
   endif
   |frontend:ReturnList|
 repeat while (ยังมีชิ้นที่ต้องตรวจอีกหรือไม่?) is (มี) not (ตรวจครบทุกชิ้นที่เลือกแล้ว)
 
-|backend|
-:คำนวณค่าปรับเกินกำหนดอัตโนมัติ = จำนวนวันที่เกิน due_date × อัตราค่าปรับต่อวัน (ดู UC-36);
-
 |frontend:ReturnList|
-if (ต้องการแก้ไขยอดค่าปรับหรือไม่?) then (ต้องการ)
-  :กด "✏️ แก้ไขยอดเงิน" ปรับยอด (custom_fine) — ปรับลด/ยกเว้นเป็น 0 บาทได้;
-else (ใช้ยอดคำนวณอัตโนมัติ)
-endif
-:กดสลับสถานะ fine_paid เมื่อนักศึกษาชำระค่าปรับ/ยอดชดใช้แล้ว (ถ้ามี);
 :กดยืนยันรับคืน;
 
 |backend|
@@ -95,12 +86,12 @@ fork
   :แสดงผลการรับคืนให้เจ้าหน้าที่ (main flow);
 fork again
   |backend|
-  :เขียน audit log (ตรวจรับคืน/บันทึกค่าปรับ) ผ่าน signal;
+  :เขียน audit log (ตรวจรับคืน) ผ่าน signal;
 fork again
   |backend|
   :สร้างการแจ้งเตือนในระบบ (in-app) ให้นักศึกษา;
   |เซิร์ฟเวอร์อีเมล (external)|
-  :ส่งอีเมลยืนยันผลการรับคืน/ยอดค่าปรับ-ยอดชดใช้ให้นักศึกษา;
+  :ส่งอีเมลยืนยันผลการรับคืนให้นักศึกษา;
 end fork
 
 |frontend:ReturnList|

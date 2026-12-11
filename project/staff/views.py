@@ -1,11 +1,9 @@
-"""M6 · staff รอบ 6a — UC-16 แดชบอร์ด, UC-17 ปล่อยของ, UC-18 รับคืน, UC-36 ค่าปรับ"""
+"""M6 · staff รอบ 6a — UC-16 แดชบอร์ด, UC-17 ปล่อยของ, UC-18 รับคืน"""
 from datetime import date
-from decimal import Decimal
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.db.models import Prefetch, Q
-from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -48,20 +46,17 @@ def _overdue_items(today):
 # ---- UC-16 ------------------------------------------------------------------
 @role_required(STAFF)
 def dashboard_view(request):
-    """UC-16 (StaffDashboardView) · แถบรายการรอดำเนินการ + การ์ด 4 ใบ + กราฟสถานะ"""
+    """UC-16 (StaffDashboardView) · แถบรายการรอดำเนินการ + การ์ด 3 ใบ + กราฟสถานะ"""
     borrow.expire_and_advance()
     today = timezone.localdate()
     pending = BorrowRequest.objects.filter(status=S.PENDING).count()
     loans = borrow.active_loans()
     borrowing = len(loans)
     overdue = borrow.count_overdue_requests(loans, today)
-    unpaid = sum(1 for rr in ReturnRequest.objects.filter(status=ReturnRequest.Status.RETURNED)
-                 .prefetch_related("items") if services.has_unpaid(rr))
     cards = [
         {"label": "คำขอรออนุมัติ", "count": pending, "url": "staff:pending_requests", "suffix": "", "color": "amber"},
         {"label": "กำลังยืมอยู่ (รอส่งคืน)", "count": borrowing, "url": "staff:return_list", "suffix": "", "color": "indigo"},
         {"label": "เกินกำหนดคืน", "count": overdue, "url": "staff:return_list", "suffix": "", "color": "red"},
-        {"label": "ใบค้างชำระ", "count": unpaid, "url": "staff:fines", "suffix": "", "color": "rose"},
     ]
     for c in cards:
         c["url"] = c["url"] if url_ready(c["url"]) else ""
@@ -170,13 +165,10 @@ def borrowing_list_view(request):
     })
 
 
-# ---- UC-18 + UC-36 ----------------------------------------------------------
+# ---- UC-18 ----------------------------------------------------------
 @role_required(STAFF)
 def return_list_view(request):
-    """UC-18 (ReturnConfirmView) · แสดงเฉพาะคำขอที่ผู้ยืมแจ้งคืนแล้ว (ไม่มีแท็บ ไม่มีรับคืนที่เคาน์เตอร์ ตาม mockup)
-
-    ค่าปรับค้างชำระอยู่ที่หน้า "ค่าปรับและค่าชดใช้" (UC-36)
-    """
+    """UC-18 (ReturnConfirmView) · แสดงเฉพาะคำขอที่ผู้ยืมแจ้งคืนแล้ว (ไม่มีแท็บ ไม่มีรับคืนที่เคาน์เตอร์ ตาม mockup)"""
     borrow.expire_and_advance()
     q = request.GET.get("q", "").strip()
     today = timezone.localdate()
@@ -196,9 +188,8 @@ def return_list_view(request):
         partial = any(bi.qty_returned for bi in r.items.all())
         rows = []
         for bi, left, d in lines:
-            until = services.announce_date(pending) if d else today  # แจ้งคืนแล้วคิดถึงวันที่แจ้ง
-            rows.append({"bi": bi, "left": left, "declared": d, "price_total": (bi.item.purchase_price or 0) * left,
-                         "fine_preview": borrow.compute_fine(bi, until, left),
+            until = services.announce_date(pending) if d else today  # แจ้งคืนแล้วนับวันเกินกำหนดถึงวันที่แจ้ง
+            rows.append({"bi": bi, "left": left, "declared": d,
                          "late_days": max(0, (until - bi.due_date).days) if bi.due_date else 0})
         parts = [str(r.pk), r.student.user.name, r.student.user.email]
         for bi, _, _ in lines:
@@ -231,69 +222,15 @@ def return_confirm_view(request, pk):
     rows = []
     for bi_id in request.POST.getlist("receive"):
         rows.append((bi_id, request.POST.get(f"qty_{bi_id}", 1), request.POST.get(f"cond_{bi_id}", ""),
-                     request.POST.get(f"lost_{bi_id}"), request.POST.get(f"note_{bi_id}", "")))
+                     request.POST.get(f"note_{bi_id}", "")))
     try:
-        rr, now_qty, left = services.confirm_return(
-            _staff(request), req, rows, request.POST.get("custom_fine"), request.POST.get("fine_reason"),
-            request.POST.get("paid") == "on")
+        _, now_qty, left = services.confirm_return(_staff(request), req, rows)
     except (ValidationError, ValueError) as err:
         messages.error(request, f"คำขอ #{pk}: " + (_err(err) if isinstance(err, ValidationError) else "ข้อมูลไม่ถูกต้อง"))
     else:
         tail = f" (ยังค้างส่งอีก {left} ชิ้น)" if left else " — คืนครบแล้ว"
-        fine = f" · ค่าปรับ ฿{rr.total_fine:,.2f}" if rr.total_fine else ""
-        messages.success(request, f"รับคืนคำขอ #{pk} แล้ว {now_qty} ชิ้น{tail}{fine}")
+        messages.success(request, f"รับคืนคำขอ #{pk} แล้ว {now_qty} ชิ้น{tail}")
     return _back(request, "staff:return_list")
-
-
-@require_POST
-@role_required(STAFF)
-def edit_fine_view(request, pk):
-    """UC-36 (FineManagementView): แก้ยอดค่าปรับ / แก้ค่าชดใช้ของหาย / รับชำระทั้งใบ"""
-    rr = get_object_or_404(ReturnRequest, pk=pk, status=ReturnRequest.Status.RETURNED)
-    action = request.POST.get("action")
-    try:
-        if action == "fine":
-            services.update_fine(rr, request.POST.get("custom_fine"), request.POST.get("fine_reason"))
-            messages.success(request, f"บันทึกยอดค่าปรับรอบคืน #{rr.pk} แล้ว")
-        elif action == "pay_all":
-            services.pay_round(rr)
-            messages.success(request, f"รับชำระรอบคืน #{rr.pk} ครบแล้ว")
-        elif action == "lost":
-            ri = get_object_or_404(ReturnItem, pk=request.POST.get("item"), return_request=rr)
-            services.update_lost(ri, request.POST.get("lost_compensation"))
-            messages.success(request, "บันทึกค่าชดใช้แล้ว")
-        else:
-            raise Http404
-    except ValidationError as err:
-        messages.error(request, _err(err))
-    return _back(request, "staff:return_list")
-
-
-@role_required(STAFF)
-def fines_view(request):
-    """UC-36 (FineManagementView) · หน้า "ค่าปรับและค่าชดใช้" ตามรอบคืน · แท็บค้างชำระ / ชำระแล้ว"""
-    tab = request.GET.get("tab", "unpaid")
-    tab = tab if tab in ("unpaid", "paid") else "unpaid"
-    q = request.GET.get("q", "").strip()
-    rrs = ReturnRequest.objects.filter(status=ReturnRequest.Status.RETURNED) \
-        .select_related("borrow_request__student__user", "inspected_by__user") \
-        .prefetch_related(Prefetch("items", queryset=ReturnItem.objects.select_related("borrow_item__item__equipment"))) \
-        .order_by("-returned_at")
-    if q:
-        rrs = rrs.filter(_search(q, "borrow_request__")).distinct()
-    rounds = []
-    for rr in rrs:
-        total = services.round_total(rr)
-        if total <= 0:
-            continue
-        rounds.append({"rr": rr, "total": total, "due": services.round_due(rr), "unpaid": services.has_unpaid(rr),
-                       "fines": [ri for ri in rr.items.all() if ri.fine > 0],
-                       "lost": [ri for ri in rr.items.all() if ri.lost_compensation > 0]})
-    groups = {"unpaid": [r for r in rounds if r["unpaid"]], "paid": [r for r in rounds if not r["unpaid"]]}
-    return render(request, "staff/fines.html", {
-        "tab": tab, "q": q, "rounds": groups[tab],
-        "counts": {k: len(v) for k, v in groups.items()},
-    })
 
 
 # =============================================================================
@@ -459,9 +396,4 @@ def history_detail_view(request, pk):
             bi.state = "รอตรวจรับคืน"
         else:
             bi.state = f"กำลังยืม (คืนแล้ว {bi.qty_returned}/{bi.qty})" if bi.qty_returned else "กำลังยืม"
-    for rr in rounds:
-        raw = sum((ri.fine + ri.lost_compensation for ri in rr.items.all()), Decimal("0.00"))
-        rr.has_charges = raw > 0 or (rr.custom_fine or 0) > 0
-        rr.waived = rr.has_charges and rr.total_charges == 0
-        rr.due = rr.total_charges
     return render(request, "staff/history_detail.html", {"req": req, "items": items, "rounds": rounds})

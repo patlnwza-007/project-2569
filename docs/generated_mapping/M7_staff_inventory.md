@@ -34,7 +34,7 @@
 | ที่ตั้ง / หน่วย / ราคา | `Item.location`, `unit`, `purchase_price` | |
 | คงเหลือ / ทั้งหมด | `qty_available` / `qty_total` | **ครุภัณฑ์แสดง `—`** (UC-21 business rule) |
 | สถานะ | `Equipment.status` หรือ `Item.base_status` | ป้ายสีตามสถานะ |
-| ยืมได้ / ค่าปรับ | `max_borrow_days` / `fine_rate_per_day` | วัสดุสิ้นเปลืองแสดง `—` |
+| ยืมได้ | `max_borrow_days` | วัสดุสิ้นเปลืองแสดง `—` |
 | ปุ่ม | — | ✏️ แก้ไข (ทุกประเภท) · 🔄 เปลี่ยนสถานะ (ครุภัณฑ์, วัสดุคงทน) · 🗑️ ลบ (วัสดุสิ้นเปลือง) |
 
 ค้นหา: `Item.name`, `Equipment.asset_tag` · กรองประเภท: ปุ่มทางลัดแบบ M2 · กรองสถานะ: พร้อมให้ยืม / กำลังยืมหมด / ไม่พร้อมใช้งาน-ส่งซ่อม / ปลดระวาง (ตาม mockup) · แสดงทุกสถานะรวมของที่ปลดระวาง/สูญหาย
@@ -49,7 +49,7 @@
 | รูป | `Item.image` | ✅ (ไม่เกิน 5 MB, ข้อ 8) | ✅ เปลี่ยน/ลบได้ |
 | ประเภท | `Item.item_type` | ✅ เลือก 3 ประเภท → ช่องข้างล่างเปลี่ยนตาม | 🔒 เปลี่ยนไม่ได้ (ISA disjoint) |
 | จำนวนทั้งหมด (วัสดุ / วัสดุคงทน) | `qty_total` (+ `qty_available` เท่ากัน) | ✅ | ✅ ปรับได้ (ข้อ 5) |
-| วันยืมสูงสุด, ค่าปรับ/วัน | `max_borrow_days`, `fine_rate_per_day` | ✅ วัสดุคงทน + ครุภัณฑ์ | ✅ |
+| วันยืมสูงสุด | `max_borrow_days` | ✅ วัสดุคงทน + ครุภัณฑ์ | ✅ |
 | จำนวนชิ้น + กล่อง asset tag ทีละชิ้น (ครุภัณฑ์) | `Equipment.asset_tag` × N แถว | ✅ กรอกเองทุกชิ้น ไม่สร้างอัตโนมัติ | ❌ ซ่อน (UC-20 ข้อ 4) |
 | สถานะ | `base_status` / `Equipment.status` | ตั้ง `AVAILABLE` อัตโนมัติ | ❌ ไม่อยู่ในฟอร์ม → ใช้หน้าเปลี่ยนสถานะ (ข้อ 6) |
 
@@ -101,8 +101,8 @@
 
 ## 8. ต้องตัดสินใจ
 
-1. **คอลัมน์ CSV ขัดกัน** — UC-24: `name,type,qty_total,max_borrow_days,fine_rate_per_day` · mapping `24`: เพิ่ม `location, unit, purchase_price, description, asset_tag, status` · mockup: มี `category_id`
-   - **แนะนำ:** `name,type,location,unit,purchase_price,description,qty_total,max_borrow_days,fine_rate_per_day,asset_tag` — ครอบคลุม UC + mapping · ครุภัณฑ์ 1 แถว = 1 ชิ้น และ **บังคับมี asset_tag** (UC-20 ห้ามสร้างรหัสอัตโนมัติ) · ไม่มี `category_id` · สถานะเริ่มต้น `AVAILABLE` เสมอ (ไม่มีคอลัมน์ status)
+1. **คอลัมน์ CSV ขัดกัน** — UC-24: `name,type,qty_total,max_borrow_days` · mapping `24`: เพิ่ม `location, unit, purchase_price, description, asset_tag, status` · mockup: มี `category_id`
+   - **แนะนำ:** `name,type,location,unit,purchase_price,description,qty_total,max_borrow_days,asset_tag` — ครอบคลุม UC + mapping · ครุภัณฑ์ 1 แถว = 1 ชิ้น และ **บังคับมี asset_tag** (UC-20 ห้ามสร้างรหัสอัตโนมัติ) · ไม่มี `category_id` · สถานะเริ่มต้น `AVAILABLE` เสมอ (ไม่มีคอลัมน์ status)
 2. **ลบวัสดุที่เคยถูกเบิกแล้ว** — UC-22 บอกลบถาวร แต่ถ้าลบ ประวัติการเบิกเก่าจะเสีย (ฐานข้อมูลกันไว้ไม่ให้ลบอยู่แล้ว)
    - **แนะนำ:** ลบได้เฉพาะวัสดุที่ยังไม่เคยมีในคำขอยืมใด · ถ้าเคยถูกเบิก → แจ้งว่าลบไม่ได้ และมีปุ่ม "ปิดการใช้งาน" (`base_status = INACTIVE` นักศึกษามองไม่เห็นแต่ประวัติอยู่ครบ)
 3. **สถานะของวัสดุคงทน** — UC-23 บอกเปลี่ยนสถานะวัสดุคงทนได้ แต่ ERD เก็บแค่ `ITEM.base_status` (AVAILABLE / DAMAGED / INACTIVE / RETIRED) และปลดระวางสงวนไว้ให้ครุภัณฑ์

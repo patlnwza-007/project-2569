@@ -69,7 +69,7 @@
                     <th class="text-left px-4 py-2">สิ่งของ</th>
                     <th class="text-left px-4 py-2">ที่ตั้ง</th>
                     <th class="text-left px-4 py-2">คงเหลือ</th>
-                    <th class="text-left px-4 py-2">ยืมได้ / ค่าปรับ</th>
+                    <th class="text-left px-4 py-2">ยืมได้</th>
                     <th class="text-left px-4 py-2">สถานะ</th>
                     <th class="text-left px-4 py-2">จัดการ</th>
                 </tr>
@@ -103,7 +103,7 @@
                         {% else %}<strong class="text-gray-900">{{ item.detail.qty_available }}</strong>/{{ item.detail.qty_total }} {{ item.unit }}{% endif %}
                     </td>
                     <td class="px-4 py-3 text-xs text-gray-600">
-                        {% if item.is_material %}—{% else %}{{ item.detail.max_borrow_days }} วัน · ฿{{ item.detail.fine_rate_per_day|floatformat:2 }}/วัน{% endif %}
+                        {% if item.is_material %}—{% else %}{{ item.detail.max_borrow_days }} วัน{% endif %}
                     </td>
                     <td class="px-4 py-3">{% inventory_status item %}</td>
                     <td class="px-4 py-3">

@@ -44,7 +44,7 @@
     <!-- Urgent Action Banner -->
     <div id="p_staff_dashboard_action_banner" class="hidden mb-6"></div>
 
-    <div id="p_staff_dashboard_kpis" class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6"></div>
+    <div id="p_staff_dashboard_kpis" class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6"></div>
 
     <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-5">
       <p class="text-sm font-semibold text-gray-700 mb-3">สถานะการยืม</p>
@@ -97,7 +97,6 @@ function p_staff_dashboard_init() {
     { label: "คำขอรออนุมัติ", val: pending, map: mapCalc('BORROW_REQUEST.status', 'นับ PENDING'), bg: "bg-amber-50", text: "text-amber-700", border: "border-amber-200" },
     { label: "กำลังยืมอยู่ (รอส่งคืน)", val: borrowing, map: mapCalc('BORROW_REQUEST.status', 'นับ BORROWING และ RETURN_PENDING'), bg: "bg-indigo-50", text: "text-indigo-700", border: "border-indigo-200" },
     { label: "เกินกำหนดคืน", val: overdue, map: mapCalc('BORROW_ITEM.due_date', 'คำขอที่มีชิ้นยังไม่แจ้งคืนและเลยกำหนด'), bg: "bg-red-50", text: "text-red-700", border: "border-red-200" },
-    { label: "ใบค้างชำระ", val: unpaidRounds().length, map: mapCalc('RETURN_REQUEST.paid, RETURN_ITEM.fine, RETURN_ITEM.lost_compensation', 'นับรอบคืนที่ยังมียอดไม่ชำระ'), bg: "bg-rose-50", text: "text-rose-700", border: "border-rose-200" },
   ];
 
   document.getElementById("p_staff_dashboard_kpis").innerHTML = kpis.map(k => `

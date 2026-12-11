@@ -1,4 +1,3 @@
-from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
@@ -18,7 +17,7 @@ class CreateItemTests(TestCase):
 
     def test_durable(self):
         item = create_item(Item.ItemType.DURABLE_MATERIAL, name="สาย HDMI", qty_total=5,
-                           max_borrow_days=7, fine_rate_per_day=Decimal("10"))
+                           max_borrow_days=7)
         self.assertIsInstance(item.detail, DurableMaterial)
         self.assertTrue(item.is_returnable)
 

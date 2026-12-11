@@ -37,12 +37,12 @@ class MaterialAdmin(admin.ModelAdmin):
 
 @admin.register(DurableMaterial)
 class DurableMaterialAdmin(admin.ModelAdmin):
-    list_display = ("item", "qty_available", "qty_total", "max_borrow_days", "fine_rate_per_day")
+    list_display = ("item", "qty_available", "qty_total", "max_borrow_days")
     search_fields = ("item__name",)
 
 
 @admin.register(Equipment)
 class EquipmentAdmin(admin.ModelAdmin):
-    list_display = ("asset_tag", "item", "status", "custodian", "max_borrow_days", "fine_rate_per_day")
+    list_display = ("asset_tag", "item", "status", "custodian", "max_borrow_days")
     list_filter = ("status",)
     search_fields = ("asset_tag", "item__name", "custodian")
