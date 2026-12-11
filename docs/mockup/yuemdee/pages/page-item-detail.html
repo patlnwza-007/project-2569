@@ -65,20 +65,18 @@
         <div id="p_dt_modal_stock_wrap" class="flex items-baseline gap-1.5 mb-0.5">
           <span class="text-xs font-medium text-gray-500">คงเหลือ</span>
           <span id="p_dt_modal_stock" class="text-xl font-bold font-mono text-teal-700">12</span>
-          <span id="p_dt_modal_stock_unit" class="text-xs font-medium text-gray-600">ชิ้น</span>
+          <span id="p_dt_modal_stock_unit" class="text-xs font-medium text-gray-600">ชิ้น</span><span class="map-tag">MATERIAL.qty_available</span><span class="map-tag">DURABLE_MATERIAL.qty_available</span><span class="map-tag">ITEM.unit</span>
         </div>
         <!-- Equipment Asset Tag box -->
         <div id="p_dt_modal_unit_wrap" class="hidden flex items-center gap-2 mb-1 flex-wrap">
-          <span id="p_dt_modal_tag_badge" class="font-mono font-bold text-xs bg-blue-100 text-blue-900 border border-blue-300 px-2 py-0.5 rounded-md">🏷️ UBU-EQ-001-01</span>
+          <span id="p_dt_modal_tag_badge" class="font-mono font-bold text-xs bg-blue-100 text-blue-900 border border-blue-300 px-2 py-0.5 rounded-md">🏷️ UBU-EQ-001-01</span><span class="map-tag">EQUIPMENT.asset_tag</span>
           <span id="p_dt_modal_unit_rating" class="text-xs text-amber-500 font-bold">⭐ 5.0</span>
         </div>
         <h3 id="p_dt_modal_name" class="font-bold text-gray-900 text-sm leading-snug line-clamp-2 mb-1">
           ชื่อสิ่งของ
-        </h3>
+        </h3><span class="map-tag">ITEM.image</span><span class="map-tag">ITEM.name</span>
         <div class="text-[11px] text-gray-500 flex items-center gap-2 flex-wrap">
-          <span id="p_dt_modal_pos" class="text-gray-500 truncate">📍 ตู้จัดเก็บ</span>
-          <span>·</span>
-          <span id="p_dt_modal_cat" class="text-gray-400 truncate">หมวดทั่วไป</span>
+          <span id="p_dt_modal_pos" class="text-gray-500 truncate">📍 ตู้จัดเก็บ</span><span class="map-tag">ITEM.location</span>
         </div>
       </div>
       <!-- Close button -->
@@ -89,18 +87,10 @@
 
     <!-- Shopee Body -->
     <div class="p-4 space-y-4 overflow-y-auto">
-      <!-- Preset chips (hidden for equipment) -->
-      <div id="p_dt_modal_presets_wrap">
-        <div class="text-xs font-semibold text-gray-600 mb-2">เลือกจำนวนด่วน</div>
-        <div class="flex items-center gap-2 flex-wrap" id="p_dt_modal_presets">
-          <!-- Preset buttons injected here -->
-        </div>
-      </div>
-
-      <div class="border-t border-gray-100 pt-3">
+      <div>
         <div class="flex items-center justify-between">
           <div>
-            <span id="p_dt_modal_qty_title" class="text-sm font-semibold text-gray-800">จำนวนที่ต้องการเบิก</span>
+            <span id="p_dt_modal_qty_title" class="text-sm font-semibold text-gray-800">จำนวนที่ต้องการเบิก</span><span class="map-tag">CART_ITEM.qty</span>
             <span id="p_dt_modal_qty_hint" class="text-xs text-gray-400 block mt-0.5">เบิกใช้แล้วหมดไป ไม่ต้องส่งคืน</span>
           </div>
 
@@ -154,7 +144,7 @@ function p_item_detail_goBack() {
   const fromParam = qparam("from");
   if (fromParam) {
     navigate(fromParam);
-  } else if (getRole() === "staff") {
+  } else if (canManageItems()) {
     navigate("item-overview");
   } else {
     navigate("item-list");
@@ -171,11 +161,21 @@ function p_item_detail_setStarFilter(stars) {
   p_item_detail_init();
 }
 
+function p_render_item_img_large(img) {
+  if (img && (img.startsWith("http") || img.startsWith("/") || img.startsWith(".") || img.endsWith(".png") || img.endsWith(".jpg") || img.endsWith(".webp"))) {
+    return `<img src="${img}" alt="" class="w-full h-full object-cover">`;
+  }
+  return `<div class="flex flex-col items-center justify-center text-gray-400 select-none py-6">
+    <span class="text-4xl">📷</span>
+    <span class="text-xs font-semibold mt-1">ไม่มีรูปภาพ</span>
+  </div>`;
+}
+
 function p_item_detail_init() {
   notifyParentPage("item-detail");
 
   const fromParam = qparam("from");
-  const isFromOverview = fromParam === "item-overview" || (!fromParam && getRole() === "staff");
+  const isFromOverview = fromParam === "item-overview" || (!fromParam && canManageItems());
   const backTextEl = document.getElementById("p_item_detail_back_text");
   if (backTextEl) {
     backTextEl.textContent = isFromOverview ? "← กลับไปหน้าจัดการคลังสิ่งของ" : "← กลับไปหน้ารายการสิ่งของ";
@@ -215,11 +215,13 @@ function p_item_detail_init() {
   const isEquipment = item.type === "equipment";
   const isDurable = item.type === "durable_material";
   const isMaterial = item.type === "material";
-  if (isMaterial && p_item_detail_tab === "reviews") {
+  const custodianName = item.custodian || (isEquipment ? "นายสมศักดิ์ รักงาน (เจ้าหน้าที่พัสดุ)" : "");
+  if (!isEquipment && p_item_detail_tab === "reviews") {
     p_item_detail_tab = "details";
   }
   const unitStatus = isEquipment ? (activeUnit ? activeUnit.status : "AVAILABLE") : null;
-  const isAvailable = isEquipment ? (unitStatus === "AVAILABLE") : (item.base_status === "พร้อมให้ยืม" && item.qty_available > 0);
+  const isReserved = isEquipment && unitStatus === "AVAILABLE" && isReservedForOther(item.id, activeUnit.asset_tag);
+  const isAvailable = isEquipment ? (unitStatus === "AVAILABLE" && !isReserved) : (item.base_status === "พร้อมให้ยืม" && item.qty_available > 0);
   const isBorrowed = isEquipment ? (unitStatus === "BORROWED") : (item.base_status === "พร้อมให้ยืม" && item.qty_available === 0);
   const isDamaged = isEquipment ? (unitStatus === "DAMAGED" || unitStatus === "MAINTENANCE") : (item.base_status !== "พร้อมให้ยืม");
 
@@ -231,7 +233,7 @@ function p_item_detail_init() {
   const queue = db("queue").filter(q => q.item_id === id && (isEquipment ? q.asset_tag === activeUnit.asset_tag : true));
   const myPos = queue.findIndex(q => q.student_id === currentUserId()) + 1;
 
-  // Collect reviews only for equipment and durable_material (MATERIAL has no reviews in ERD)
+  // รีวิวมีเฉพาะครุภัณฑ์
   let allReviews = [];
   if (isEquipment && activeUnit) {
     if (activeUnit.reviews && activeUnit.reviews.length > 0) {
@@ -239,12 +241,7 @@ function p_item_detail_init() {
     } else {
       allReviews = units.flatMap(u => (u.reviews || []).map(r => ({ ...r, asset_tag: u.asset_tag })));
     }
-  } else if (isDurable) {
-    allReviews = item.reviews || [
-      { student_name: "สมชาย ใจดี", rating: 5, comment: "สายและอุปกรณ์สภาพดี ใช้งานได้เสถียรไม่มีปัญหา", created_at: "2026-06-20" },
-      { student_name: "วิชัย ตั้งใจ", rating: 4, comment: "สภาพพร้อมใช้งาน ยืมและส่งคืนสะดวก", created_at: "2026-07-02" }
-    ];
-  }
+  } 
 
   const avgRating = allReviews.length > 0 
     ? allReviews.reduce((sum, r) => sum + (r.rating || 5), 0) / allReviews.length 
@@ -259,7 +256,9 @@ function p_item_detail_init() {
     count: allReviews.filter(r => r.rating === st).length
   }));
 
-  let statusBadge = isAvailable
+  let statusBadge = isReserved
+    ? `<span class="bg-amber-100 text-amber-900 text-xs font-bold px-2.5 py-1 rounded-full">🔒 ${RESERVED_LABEL}</span>`
+    : isAvailable
     ? `<span class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-2xs">● พร้อมให้ยืม</span>`
     : isBorrowed
     ? `<span class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold bg-slate-800 text-white shadow-2xs">🔴 ${isEquipment ? 'ครุภัณฑ์นี้ถูกยืมไปแล้ว' : isDurable ? 'วัสดุคงทนถูกยืมหมดแล้ว' : 'วัสดุเบิกหมดแล้ว'}</span>`
@@ -271,8 +270,18 @@ function p_item_detail_init() {
     ? `<span class="bg-sky-50 text-sky-800 border border-sky-200 text-xs font-semibold px-2.5 py-1 rounded-lg">วัสดุคงทน (ต้องส่งคืน · สต็อกรวม)</span>`
     : `<span class="bg-teal-50 text-teal-700 border border-teal-200 text-xs font-semibold px-2.5 py-1 rounded-lg">วัสดุเบิกใช้ (ใช้แล้วหมดไป)</span>`;
 
+  // Data mapping: ป้ายที่ขึ้นกับประเภทสิ่งของ
+  const mapTag = (...cols) => cols.map(c => `<span class="map-tag">${c}</span>`).join("");
+  const subTable = isEquipment ? "EQUIPMENT" : (isDurable ? "DURABLE_MATERIAL" : "MATERIAL");
+  const ruleTag = (col) => isMaterial ? mapCalc('ITEM.item_type', 'วัสดุสิ้นเปลืองไม่ต้องคืน') : mapTag(`${subTable}.${col}`);
+  const statusTag = isEquipment ? mapTag("EQUIPMENT.status") : "";
+  const qtyTags = isEquipment ? "" : mapTag(`${subTable}.qty_available`, `${subTable}.qty_total`, "ITEM.unit");
+  const custodianTag = isEquipment ? mapTag("EQUIPMENT.custodian") : "";
+
   // Main Borrow Button
-  const borrowButtonHtml = isDamaged 
+  const borrowButtonHtml = isReserved
+    ? `<button onclick="p_item_detail_joinQueueForUnit(${item.id}, '${activeUnit.asset_tag}')" class="w-full bg-amber-500 hover:bg-amber-600 text-white text-sm font-bold py-3 rounded-xl cursor-pointer">⏳ ${RESERVED_LABEL} · จองคิวต่อ</button>`
+    : isDamaged 
     ? `<button disabled class="w-full bg-gray-100 text-gray-400 text-sm font-semibold rounded-2xl py-3.5 px-6 cursor-not-allowed">งดให้บริการชั่วคราว</button>`
     : isEquipment
     ? (isAvailable
@@ -289,7 +298,7 @@ function p_item_detail_init() {
               <span class="text-xl shrink-0">⚠️</span>
               <div>
                 <p class="font-bold text-slate-900">ครุภัณฑ์นี้ถูกยืมไปแล้ว (มีคนอื่นยืมตัดหน้า)</p>
-                <p class="text-[11px] text-slate-600 mt-0.5">รายการนี้อยู่ในตะกร้าของคุณแล้ว แต่มีผู้อื่นกดยืมตัดหน้าไปก่อน ท่านสามารถกดจองคิวแทนได้</p>
+                <p class="text-[11px] text-slate-600 mt-0.5">รายการนี้อยู่ในตะกร้าของคุณแล้ว แต่มีผู้อื่นกดยืมตัดหน้าไปก่อน ท่านสามารถกดจองคิวแทนได้${mapCalc('CART_ITEM.item_id, EQUIPMENT.status', 'ของอยู่ในตะกร้าแต่ถูกยืมไปแล้ว')}</p>
               </div>
             </div>
             <button onclick="p_item_detail_joinQueueForUnit(${item.id}, '${activeUnit.asset_tag}')" class="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 text-sm font-bold rounded-2xl py-3.5 px-6 shadow-md shadow-amber-200 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99]">
@@ -300,24 +309,7 @@ function p_item_detail_init() {
             <span>⏳</span> จองคิวครุภัณฑ์รหัสนี้
           </button>`))
     : (isBorrowed
-      ? (isDurable
-        ? (inCart
-          ? `<div class="space-y-2.5">
-              <div class="p-3.5 bg-slate-100 border-2 border-slate-300 text-slate-800 rounded-2xl text-xs font-semibold flex items-center gap-2.5">
-                <span class="text-xl shrink-0">⚠️</span>
-                <div>
-                  <p class="font-bold text-slate-900">วัสดุคงทนถูกยืมหมดแล้ว (มีคนอื่นยืมตัดหน้า)</p>
-                  <p class="text-[11px] text-slate-600 mt-0.5">รายการนี้อยู่ในตะกร้าของคุณแล้ว แต่สต็อกในคลังหมดแล้ว ท่านสามารถกดจองคิวแทนได้</p>
-                </div>
-              </div>
-              <button onclick="p_item_detail_joinQueue(${item.id})" class="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 text-sm font-bold rounded-2xl py-3.5 px-6 shadow-md shadow-amber-200 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99]">
-                <span>⏳</span> จองคิวล่วงหน้าแทน
-              </button>
-            </div>`
-          : `<button onclick="p_item_detail_joinQueue(${item.id})" class="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 text-sm font-bold rounded-2xl py-3.5 px-6 shadow-md shadow-amber-200 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99]">
-              <span>⏳</span> จองคิวล่วงหน้า (ยืมหมดสต็อก)
-            </button>`)
-        : `<button disabled class="w-full bg-gray-100 text-gray-400 text-sm font-semibold rounded-2xl py-3.5 px-6 cursor-not-allowed">วัสดุหมดคลัง (วัสดุสิ้นเปลืองไม่ต้องคืน จึงไม่สามารถจองคิวได้)</button>`)
+      ? `<button disabled class="w-full bg-gray-100 text-gray-400 text-sm font-semibold rounded-2xl py-3.5 px-6 cursor-not-allowed">${isDurable ? 'วัสดุคงทนถูกยืมหมด (จองคิวได้เฉพาะครุภัณฑ์)' : 'วัสดุหมดคลัง (วัสดุสิ้นเปลืองไม่ต้องคืน)'}</button>`
       : inCartMatQty > 0
       ? `<button onclick="p_item_detail_openMaterialModal(${item.id})" class="w-full bg-white border-2 border-gray-300 hover:border-gray-400 hover:bg-gray-50 text-gray-800 text-sm font-bold rounded-2xl py-3.5 px-6 shadow-2xs transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99]">
           <span>🛒</span> ในตะกร้า: ${inCartMatQty} ${item.unit || 'ชิ้น'}
@@ -341,23 +333,21 @@ function p_item_detail_init() {
         }">
         <span>📋</span> รายละเอียดและคุณลักษณะ
       </button>
-      ${!isMaterial ? `
+      ${isEquipment ? `
       <button type="button" onclick="p_item_detail_setTab('reviews')" 
         class="pb-3 px-3 transition-all flex items-center gap-2 cursor-pointer ${
           p_item_detail_tab === 'reviews' 
             ? 'border-b-2 border-blue-600 text-blue-600' 
             : 'border-b-2 border-transparent text-gray-400 hover:text-gray-700'
         }">
-        <span>⭐</span> รีวิวการใช้งานจริง (${allReviews.length})
+        <span>⭐</span> รีวิวการใช้งานจริง (${allReviews.length})${mapCalc('REVIEW.id', 'นับจำนวนรีวิว')}
       </button>
       ` : ''}
     </div>
   `;
 
   // Tab 1: Details Content (Clean, Flat, Elegant - No Box-in-Box)
-  const unifiedDescription = (isEquipment && activeUnit && activeUnit.note)
-    ? `${item.description ? item.description + ' · ' : ''}หมายเหตุสภาพเครื่อง: ${activeUnit.note}`
-    : (item.description || `${item.name} อุปกรณ์ประจำห้องปฏิบัติการ สำหรับการเรียนการสอน การทำโครงงาน และงานวิจัย ได้รับการตรวจสอบสภาพการทำงานและความพร้อมใช้งานเรียบร้อยแล้ว`);
+  const unifiedDescription = (item.description || `${item.name} อุปกรณ์ประจำห้องปฏิบัติการ สำหรับการเรียนการสอน การทำโครงงาน และงานวิจัย ได้รับการตรวจสอบสภาพการทำงานและความพร้อมใช้งานเรียบร้อยแล้ว`);
 
   const purchasePriceVal = item.purchase_price !== undefined ? item.purchase_price : item.price;
   const fineRateVal = item.fine_rate_per_day !== undefined && item.fine_rate_per_day !== null
@@ -370,48 +360,58 @@ function p_item_detail_init() {
       <div>
         <h3 class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">รายละเอียดและหมายเหตุสภาพสิ่งของ (description):</h3>
         <p class="text-sm text-gray-700 leading-relaxed">
-          ${unifiedDescription}
+          ${unifiedDescription}<span class="map-tag">ITEM.description</span>
         </p>
       </div>
 
       <!-- Clean Specification Cards Grid -->
       <div>
         <h3 class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3">คุณลักษณะสำคัญและข้อกำหนด:</h3>
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">
+          ${isEquipment ? `
           <div class="p-4 bg-slate-50 border border-slate-200 rounded-2xl">
             <div class="text-[11px] font-semibold text-gray-400">🏷️ รหัสพัสดุเฉพาะชิ้น</div>
-            <div class="font-mono font-bold text-sm text-gray-900 mt-1">${isEquipment ? activeUnit.asset_tag : (isDurable ? 'DUR-' + item.id : 'MAT-' + item.id)}</div>
-            <div class="text-[11px] text-gray-400 mt-0.5">${isEquipment ? 'ระบุบนตัวเครื่อง (asset_tag)' : (isDurable ? 'รหัสวัสดุคงทน (id)' : 'รหัสวัสดุสิ้นเปลือง (id)')}</div>
+            <div class="font-mono font-bold text-sm text-gray-900 mt-1">${activeUnit.asset_tag}${mapTag("EQUIPMENT.asset_tag")}</div>
+            <div class="text-[11px] text-gray-400 mt-0.5">ระบุบนตัวเครื่อง (asset_tag)</div>
           </div>
+          ` : ''}
 
           <div class="p-4 bg-slate-50 border border-slate-200 rounded-2xl">
             <div class="text-[11px] font-semibold text-gray-400">💰 ราคาจัดซื้อเดิม (purchase_price)</div>
-            <div class="font-bold text-sm text-emerald-700 mt-1">${purchasePriceVal ? '฿' + Number(purchasePriceVal).toLocaleString() : 'ไม่ระบุ'}</div>
+            <div class="font-bold text-sm text-emerald-700 mt-1">${purchasePriceVal ? '฿' + Number(purchasePriceVal).toLocaleString() : 'ไม่ระบุ'}<span class="map-tag">ITEM.purchase_price</span></div>
             <div class="text-[11px] text-gray-400 mt-0.5">มูลค่าทางบัญชีคลัง</div>
           </div>
 
           <div class="p-4 bg-slate-50 border border-slate-200 rounded-2xl">
             <div class="text-[11px] font-semibold text-gray-400">⏱️ ระยะเวลายืมสูงสุด (max_borrow_days)</div>
-            <div class="font-bold text-sm text-indigo-700 mt-1">${item.max_borrow_days ? item.max_borrow_days + ' วัน' : 'เบิกใช้แล้วหมดไป'}</div>
+            <div class="font-bold text-sm text-indigo-700 mt-1">${item.max_borrow_days ? item.max_borrow_days + ' วัน' : 'เบิกใช้แล้วหมดไป'}${ruleTag("max_borrow_days")}</div>
             <div class="text-[11px] text-gray-400 mt-0.5">${item.max_borrow_days ? 'กำหนดคืนอัตโนมัติ' : 'ไม่ต้องส่งคืน'}</div>
           </div>
 
           <div class="p-4 bg-slate-50 border border-slate-200 rounded-2xl">
             <div class="text-[11px] font-semibold text-gray-400">💸 อัตราค่าปรับเกินกำหนด (fine_rate_per_day)</div>
-            <div class="font-bold text-sm text-gray-900 mt-1">${fineRateVal}</div>
+            <div class="font-bold text-sm text-gray-900 mt-1">${fineRateVal}${ruleTag("fine_rate_per_day")}</div>
             <div class="text-[11px] text-gray-400 mt-0.5">${isEquipment || isDurable ? 'คิดเฉพาะกรณีคืนของล่าช้า' : 'ตัดจ่ายคลัง'}</div>
           </div>
+
+          ${isEquipment ? `
+          <div class="p-4 bg-slate-50 border border-slate-200 rounded-2xl">
+            <div class="text-[11px] font-semibold text-gray-400">👤 ผู้รับผิดชอบ (custodian)</div>
+            <div class="font-bold text-sm text-gray-900 mt-1 truncate" title="${custodianName || 'ไม่ระบุ'}">${custodianName || 'ไม่ระบุ'}${custodianTag}</div>
+            <div class="text-[11px] text-gray-400 mt-0.5">เจ้าหน้าที่กำกับดูแล</div>
+          </div>
+          ` : ''}
         </div>
       </div>
 
-      ${!isMaterial ? `
+      ${isEquipment ? `
       <!-- Rating Preview Snippet -->
       <div class="p-4 bg-gradient-to-r from-blue-50/50 via-white to-amber-50/30 border border-slate-200 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div class="flex items-center gap-3">
           <span class="text-2xl p-2 bg-white rounded-xl border border-gray-100 shadow-2xs">⭐</span>
           <div>
-            <div class="text-sm font-bold text-gray-900">คะแนนประเมินสภาพ: ${avgRating.toFixed(1)} / 5.0 จากผู้ยืมจริง</div>
-            <div class="text-xs text-gray-500 mt-0.5">มีรีวิวการใช้งานแล้ว ${allReviews.length} รายการ</div>
+            <div class="text-sm font-bold text-gray-900">คะแนนประเมินสภาพ: ${avgRating.toFixed(1)} / 5.0 จากผู้ยืมจริง${mapCalc('REVIEW.rating', 'ค่าเฉลี่ยดาว')}</div>
+            <div class="text-xs text-gray-500 mt-0.5">มีรีวิวการใช้งานแล้ว ${allReviews.length} รายการ${mapCalc('REVIEW.id', 'นับจำนวนรีวิว')}</div>
           </div>
         </div>
         <button type="button" onclick="p_item_detail_setTab('reviews')" 
@@ -433,7 +433,7 @@ function p_item_detail_init() {
             <div class="text-center bg-white px-5 py-3 rounded-2xl border border-amber-200 shadow-2xs">
               <div class="text-4xl font-black text-amber-500 font-mono leading-tight">${avgRating.toFixed(1)}</div>
               <div class="text-amber-400 text-sm mt-0.5">${"★".repeat(Math.round(avgRating))}${"☆".repeat(5 - Math.round(avgRating))}</div>
-              <div class="text-[11px] text-gray-400 font-medium mt-1">${allReviews.length} รีวิว</div>
+              <div class="text-[11px] text-gray-400 font-medium mt-1">${allReviews.length} รีวิว</div>${mapCalc('REVIEW.rating, REVIEW.id', 'ค่าเฉลี่ยดาวและจำนวนรีวิว')}
             </div>
             <div>
               <h3 class="font-bold text-gray-900 text-base">คะแนนความพึงพอใจและสภาพสิ่งของ</h3>
@@ -451,7 +451,7 @@ function p_item_detail_init() {
                 ? 'bg-amber-500 text-white border-amber-500 shadow-xs' 
                 : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'
             }">
-            ทั้งหมด (${allReviews.length})
+            ทั้งหมด (${allReviews.length})${mapCalc('REVIEW.id', 'นับรีวิวทั้งหมด')}
           </button>
           ${countStars.map(cs => `
             <button type="button" onclick="p_item_detail_setStarFilter(${cs.stars})" 
@@ -460,7 +460,7 @@ function p_item_detail_init() {
                   ? 'bg-amber-500 text-white border-amber-500 shadow-xs font-bold' 
                   : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'
               }">
-              ${cs.stars} ดาว (${cs.count})
+              ${cs.stars} ดาว (${cs.count})${mapCalc('REVIEW.rating', 'นับรีวิวตามจำนวนดาว')}
             </button>
           `).join("")}
         </div>
@@ -483,28 +483,28 @@ function p_item_detail_init() {
                 </div>
                 <div>
                   <div class="flex items-center gap-2">
-                    <span class="font-bold text-gray-900 text-sm">${r.student_name}</span>
+                    <span class="font-bold text-gray-900 text-sm">${r.student_name}<span class="map-tag">USER.name</span></span>
                     <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
                       ✓ ผู้ยืมจริงในระบบ
                     </span>
                   </div>
-                  <div class="text-[11px] text-gray-400 mt-0.5">วันที่รีวิว: ${r.created_at || '2026-07-10'}</div>
+                  <div class="text-[11px] text-gray-400 mt-0.5">วันที่รีวิว: ${r.created_at || '2026-07-10'}<span class="map-tag">REVIEW.created_at</span></div>
                 </div>
               </div>
               <div class="text-right">
                 <div class="text-amber-500 font-bold text-sm leading-none">${"★".repeat(r.rating)}${"☆".repeat(5 - r.rating)}</div>
-                <span class="text-[10px] text-gray-400 font-mono mt-1 block">(${r.rating}/5)</span>
+                <span class="text-[10px] text-gray-400 font-mono mt-1 block">(${r.rating}/5)<span class="map-tag">REVIEW.rating</span></span>
               </div>
             </div>
 
             <p class="text-gray-700 text-sm leading-relaxed bg-gray-50/70 rounded-xl p-3.5 border border-gray-100">
-              "${r.comment}"
+              ${r.comment ? `"${r.comment}"` : "ไม่มีความคิดเห็น"}<span class="map-tag">REVIEW.comment</span>
             </p>
 
             ${r.asset_tag ? `
               <div class="flex items-center gap-1.5 text-xs text-gray-500">
                 <span>รหัสครุภัณฑ์ที่ยืม:</span>
-                <span class="font-mono font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md">${r.asset_tag}</span>
+                <span class="font-mono font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md">${r.asset_tag}<span class="map-tag">EQUIPMENT.asset_tag</span></span>
               </div>
             ` : ''}
           </div>
@@ -514,7 +514,6 @@ function p_item_detail_init() {
   `;
 
   // Render Whole Page HTML (Modern 2-Column Showcase)
-  const catName = item.category || (cat ? cat.name : 'หมวดทั่วไป');
   const locName = item.location || (pos ? pos.name : '-');
 
   host.innerHTML = `
@@ -527,18 +526,18 @@ function p_item_detail_init() {
             <!-- Top Tag Badge -->
             <div class="absolute top-4 left-4">
               ${isEquipment ? `
-                <span class="font-mono font-bold text-xs ${isBorrowed ? 'bg-slate-700 text-slate-200' : 'bg-blue-600 text-white'} px-3 py-1 rounded-xl shadow-xs">🏷️ ${activeUnit.asset_tag}</span>
+                <span class="font-mono font-bold text-xs ${isBorrowed ? 'bg-slate-700 text-slate-200' : 'bg-blue-600 text-white'} px-3 py-1 rounded-xl shadow-xs">🏷️ ${activeUnit.asset_tag}<span class="map-tag">EQUIPMENT.asset_tag</span></span>
               ` : ''}
             </div>
 
             <!-- Top Status Badge -->
             <div class="absolute top-4 right-4">
-              ${statusBadge}
+              ${statusBadge}${statusTag}${mapCalc(isEquipment ? 'EQUIPMENT.status, QUEUE.status' : 'ITEM.base_status, DURABLE_MATERIAL.qty_available, MATERIAL.qty_available', 'ความพร้อมยืม')}
             </div>
 
-            <!-- Big Emoji / Photo Display -->
-            <div class="text-8xl select-none filter drop-shadow-md py-4 ${isBorrowed ? 'grayscale opacity-60' : ''}">
-              ${item.image}
+            <!-- Big Image / Photo Display -->
+            <div class="w-48 h-48 rounded-2xl bg-gray-50 border border-gray-200 flex items-center justify-center overflow-hidden my-4 shadow-sm ${isBorrowed ? 'grayscale opacity-60' : ''}">
+              ${p_render_item_img_large(item.image)}<span class="map-tag">ITEM.image</span>
             </div>
 
             <!-- Bottom Indicator -->
@@ -555,11 +554,11 @@ function p_item_detail_init() {
                 <div class="min-w-0">
                   <div class="text-gray-400 font-semibold text-[11px]">ตำแหน่งจัดเก็บในคลัง (location):</div>
                   <div class="font-bold text-gray-800 mt-0.5">
-                    ${locName}
+                    ${locName}<span class="map-tag">ITEM.location</span>
                   </div>
                 </div>
               </div>
-              ${getRole() === 'staff' ? `
+              ${canManageItems() ? `
                 <a href="javascript:void(0)" onclick="navigate('item-form', {id: ${item.id}})" class="text-blue-600 hover:text-blue-800 font-bold shrink-0 hover:underline">
                   ✏️ แก้ไขตำแหน่ง
                 </a>
@@ -568,38 +567,60 @@ function p_item_detail_init() {
             ${(() => {
               const activeLoc = isEquipment && activeUnit ? getActiveBorrowItemLocation(activeUnit.asset_tag, item.id) : null;
               if (!activeLoc || !activeLoc.current_location) return '';
+              // ใน Django (conflicts.md ข้อ 14): ที่ตั้งปัจจุบันของครุภัณฑ์ที่ถูกยืมแสดงให้เฉพาะเจ้าหน้าที่เท่านั้น เพื่อความเป็นส่วนตัวของผู้ยืม
+              if (getRole() !== 'staff') return '';
               return `
                 <div class="pt-2.5 border-t border-slate-200/80 flex items-start gap-2 text-amber-900 bg-amber-50/80 p-2.5 rounded-xl border border-amber-200">
-                  <span class="text-base shrink-0">🚨</span>
+                  <span class="text-base shrink-0">📍</span>
                   <div class="min-w-0">
-                    <div class="text-[11px] font-bold text-amber-800">ที่ตั้ง/ที่อยู่ปัจจุบัน (แจ้งย้ายโดยผู้ยืม ${activeLoc.student_id}):</div>
-                    <div class="font-bold text-xs text-gray-900 mt-0.5">${activeLoc.current_location}</div>
-                    ${activeLoc.moved_at ? `<div class="text-[10px] text-amber-700 font-mono mt-0.5">อัปเดตล่าสุดเมื่อ: ${activeLoc.moved_at}</div>` : ''}
+                    <div class="text-[11px] font-bold text-amber-800">ที่ตั้งปัจจุบัน (แสดงเฉพาะเจ้าหน้าที่ · แจ้งย้ายโดยผู้ยืม ${activeLoc.student_id}<span class="map-tag">USER.id</span>):</div>
+                    <div class="font-bold text-xs text-gray-900 mt-0.5">${activeLoc.current_location}<span class="map-tag">BORROW_ITEM.current_location</span></div>
+                    ${activeLoc.moved_at ? `<div class="text-[10px] text-amber-700 font-mono mt-0.5">อัปเดตล่าสุดเมื่อ: ${activeLoc.moved_at}<span class="map-tag">BORROW_ITEM.moved_at</span></div>` : ''}
                   </div>
                 </div>
               `;
             })()}
           </div>
+
+          <!-- Custodian Card -->
+          ${isEquipment ? `
+          <div class="p-4 bg-slate-50 border border-slate-200 rounded-2xl flex items-center justify-between gap-2.5 text-xs">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="text-xl shrink-0">👤</span>
+              <div class="min-w-0">
+                <div class="text-gray-400 font-semibold text-[11px]">ผู้รับผิดชอบพัสดุ (custodian):</div>
+                <div class="font-bold text-gray-800 mt-0.5 truncate" title="${custodianName || 'ไม่ระบุ'}">
+                  ${custodianName || 'ไม่ระบุ'}${custodianTag}
+                </div>
+              </div>
+            </div>
+            ${canManageItems() ? `
+              <a href="javascript:void(0)" onclick="navigate('item-form', {id: ${item.id}})" class="text-blue-600 hover:text-blue-800 font-bold shrink-0 hover:underline">
+                ✏️ แก้ไข
+              </a>
+            ` : ''}
+          </div>
+          ` : ''}
         </div>
 
         <!-- Right Column: Product Title, Badges, Price, and Action Button -->
         <div class="lg:col-span-7 space-y-5">
           <!-- Breadcrumb info -->
           <div class="flex items-center gap-2 flex-wrap text-xs text-gray-500">
-            <span class="font-semibold text-gray-700">📍 ${locName}</span>
+            <span class="font-semibold text-gray-700">📍 ${locName}<span class="map-tag">ITEM.location</span></span>
             <span>·</span>
-            ${typeTag}
+            ${typeTag}<span class="map-tag">ITEM.item_type</span>
           </div>
 
           <!-- Title -->
           <div>
             <h1 class="text-2xl md:text-3xl font-black text-gray-900 leading-snug">
-              ${item.name}
+              ${item.name}<span class="map-tag">ITEM.name</span>
             </h1>
-            ${!isMaterial ? `
+            ${isEquipment ? `
             <div class="flex items-center gap-3 mt-2 text-sm text-gray-500">
               <button type="button" onclick="p_item_detail_setTab('reviews')" class="text-amber-500 font-bold hover:underline flex items-center gap-1 cursor-pointer">
-                <span>⭐</span> ${avgRating.toFixed(1)} <span class="text-gray-400 font-normal">(${allReviews.length} รีวิวจากผู้ยืมจริง)</span>
+                <span>⭐</span> ${avgRating.toFixed(1)} <span class="text-gray-400 font-normal">(${allReviews.length} รีวิวจากผู้ยืมจริง)</span>${mapCalc('REVIEW.rating, REVIEW.id', 'ค่าเฉลี่ยดาวและจำนวนรีวิว')}
               </button>
             </div>
             ` : ''}
@@ -610,11 +631,11 @@ function p_item_detail_init() {
             <div>
               <span class="text-[11px] font-semibold text-gray-400 block">สถานะความพร้อมในระบบ</span>
               <span class="text-sm md:text-base font-bold ${isAvailable ? 'text-emerald-700' : isBorrowed ? 'text-slate-800' : 'text-red-700'}">
-                ${isAvailable ? (isEquipment ? 'พร้อมให้ยืม (1/1 ชิ้น)' : `พร้อมให้เบิก/ยืม (${item.qty_available}/${item.qty_total} ${item.unit || 'ชิ้น'})`) : isBorrowed ? (isEquipment ? '🔴 ถูกยืมไปแล้ว' : '🔴 หมดสต็อก') : 'งดให้บริการ'}
-              </span>
+                ${isReserved ? RESERVED_LABEL : isAvailable ? (isEquipment ? 'พร้อมให้ยืม (1/1 ชิ้น)' : `พร้อมให้เบิก/ยืม (${item.qty_available}/${item.qty_total} ${item.unit || 'ชิ้น'})`) : isBorrowed ? (isEquipment ? '🔴 ถูกยืมไปแล้ว' : '🔴 หมดสต็อก') : 'งดให้บริการ'}
+              ${statusTag}${qtyTags}${mapCalc(isEquipment ? 'EQUIPMENT.status, QUEUE.status' : 'ITEM.base_status, DURABLE_MATERIAL.qty_available, MATERIAL.qty_available', 'ความพร้อมยืม')}</span>
             </div>
             <div>
-              ${statusBadge}
+              ${statusBadge}${statusTag}${mapCalc(isEquipment ? 'EQUIPMENT.status, QUEUE.status' : 'ITEM.base_status, DURABLE_MATERIAL.qty_available, MATERIAL.qty_available', 'ความพร้อมยืม')}
             </div>
           </div>
 
@@ -622,20 +643,20 @@ function p_item_detail_init() {
           <div class="grid grid-cols-3 gap-2.5 text-center text-xs">
             <div class="p-3 bg-white border border-gray-200 rounded-xl shadow-2xs">
               <span class="text-gray-400 block text-[10px]">ยืมได้สูงสุด</span>
-              <span class="font-bold text-gray-900 mt-0.5 block">${item.max_borrow_days ? item.max_borrow_days + ' วัน' : 'เบิกใช้'}</span>
+              <span class="font-bold text-gray-900 mt-0.5 block">${item.max_borrow_days ? item.max_borrow_days + ' วัน' : 'เบิกใช้'}${ruleTag("max_borrow_days")}</span>
             </div>
             <div class="p-3 bg-white border border-gray-200 rounded-xl shadow-2xs">
               <span class="text-gray-400 block text-[10px]">หน่วยนับ</span>
-              <span class="font-bold text-gray-900 mt-0.5 block">${item.unit || 'ชิ้น'}</span>
+              <span class="font-bold text-gray-900 mt-0.5 block">${item.unit || 'ชิ้น'}<span class="map-tag">ITEM.unit</span></span>
             </div>
             <div class="p-3 bg-white border border-gray-200 rounded-xl shadow-2xs">
               <span class="text-gray-400 block text-[10px]">ค่าปรับเกินกำหนด</span>
-              <span class="font-bold ${item.fine_rate_per_day ? 'text-amber-700' : 'text-gray-500'} mt-0.5 block">${item.fine_rate_per_day ? item.fine_rate_per_day + ' บาท/วัน' : 'ไม่มีค่าปรับ'}</span>
+              <span class="font-bold ${item.fine_rate_per_day ? 'text-amber-700' : 'text-gray-500'} mt-0.5 block">${item.fine_rate_per_day ? item.fine_rate_per_day + ' บาท/วัน' : 'ไม่มีค่าปรับ'}${ruleTag("fine_rate_per_day")}</span>
             </div>
           </div>
 
           <!-- Primary Action Button (Only for Student) -->
-          ${getRole() !== 'staff' ? `
+          ${!canManageItems() ? `
             <div class="pt-2">
               ${borrowButtonHtml}
               <p class="text-[11px] text-gray-400 text-center mt-2">
@@ -673,24 +694,25 @@ function p_item_detail_openEquipmentModal(id, assetTag) {
     toastBanner("ครุภัณฑ์ชิ้นนี้ไม่พร้อมให้ยืมในขณะนี้", "error");
     return;
   }
+  if (isReservedForOther(id, assetTag)) {
+    toastBanner("ครุภัณฑ์ชิ้นนี้" + RESERVED_LABEL, "error");
+    return;
+  }
 
   p_dt_modal_item = item;
   p_dt_modal_asset_tag = assetTag;
   p_dt_modal_is_equipment = true;
   p_dt_modal_qty = 1;
 
-  const cat = categoryById(item.category_id);
   const pos = positionById(item.position_id);
 
   const imgEl = document.getElementById("p_dt_modal_img");
   const nameEl = document.getElementById("p_dt_modal_name");
-  const catEl = document.getElementById("p_dt_modal_cat");
   const posEl = document.getElementById("p_dt_modal_pos");
   const stockWrap = document.getElementById("p_dt_modal_stock_wrap");
   const unitWrap = document.getElementById("p_dt_modal_unit_wrap");
   const tagBadge = document.getElementById("p_dt_modal_tag_badge");
   const unitRating = document.getElementById("p_dt_modal_unit_rating");
-  const presetsWrap = document.getElementById("p_dt_modal_presets_wrap");
   const qtyTitle = document.getElementById("p_dt_modal_qty_title");
   const qtyHint = document.getElementById("p_dt_modal_qty_hint");
   const qtyInput = document.getElementById("p_dt_modal_qty_input");
@@ -701,9 +723,8 @@ function p_item_detail_openEquipmentModal(id, assetTag) {
   const removeWrap = document.getElementById("p_dt_modal_remove_wrap");
   const errMsg = document.getElementById("p_dt_modal_err_msg");
 
-  if (imgEl) imgEl.innerText = item.image || "📦";
+  if (imgEl) imgEl.innerHTML = itemThumbHtml(item.image, "w-full h-full object-cover rounded-xl");
   if (nameEl) nameEl.innerText = item.name;
-  if (catEl) catEl.innerText = cat ? cat.name : "หมวดทั่วไป";
   if (posEl) posEl.innerText = `📍 ${pos ? pos.name : 'ตู้จัดเก็บ'}`;
 
   if (stockWrap) stockWrap.classList.add("hidden");
@@ -711,9 +732,8 @@ function p_item_detail_openEquipmentModal(id, assetTag) {
     unitWrap.classList.remove("hidden");
     if (tagBadge) tagBadge.innerText = `🏷️ ${assetTag}`;
     const revCount = unitRecord.reviews ? unitRecord.reviews.length : 0;
-    if (unitRating) unitRating.innerText = `⭐ ${(unitRecord.rating || 5).toFixed(1)} (${revCount} รีวิว)`;
+    if (unitRating) unitRating.innerHTML = `⭐ ${(unitRecord.rating || 5).toFixed(1)} (${revCount} รีวิว)${mapCalc('REVIEW.rating, REVIEW.id', 'ค่าเฉลี่ยดาวและจำนวนรีวิว')}`;
   }
-  if (presetsWrap) presetsWrap.classList.add("hidden");
 
   if (qtyTitle) qtyTitle.innerText = "จำนวนที่ขอยืม";
   if (qtyHint) qtyHint.innerHTML = `<span class="text-amber-600 font-medium">🔒 ครุภัณฑ์จำกัดการยืม 1 ชิ้นต่อรหัสพัสดุ ไม่สามารถเพิ่มจำนวนได้</span>`;
@@ -767,31 +787,28 @@ function p_item_detail_openMaterialModal(id) {
   p_dt_modal_qty = inCartQty > 0 ? inCartQty : 1;
   if (p_dt_modal_qty > item.qty_available) p_dt_modal_qty = item.qty_available;
 
-  const cat = categoryById(item.category_id);
   const pos = positionById(item.position_id);
   const unit = item.unit || "ชิ้น";
 
   const imgEl = document.getElementById("p_dt_modal_img");
   const nameEl = document.getElementById("p_dt_modal_name");
-  const catEl = document.getElementById("p_dt_modal_cat");
   const posEl = document.getElementById("p_dt_modal_pos");
   const stockWrap = document.getElementById("p_dt_modal_stock_wrap");
   const unitWrap = document.getElementById("p_dt_modal_unit_wrap");
   const stockEl = document.getElementById("p_dt_modal_stock");
   const stockUnitEl = document.getElementById("p_dt_modal_stock_unit");
-  const presetsWrap = document.getElementById("p_dt_modal_presets_wrap");
   const qtyTitle = document.getElementById("p_dt_modal_qty_title");
   const qtyHint = document.getElementById("p_dt_modal_qty_hint");
   const qtyInput = document.getElementById("p_dt_modal_qty_input");
   const confirmBtn = document.getElementById("p_dt_modal_confirm_btn");
   const removeWrap = document.getElementById("p_dt_modal_remove_wrap");
 
-  if (imgEl) imgEl.innerText = item.image || "📦";
+  if (imgEl) imgEl.innerHTML = itemThumbHtml(item.image, "w-full h-full object-cover rounded-xl");
   if (nameEl) nameEl.innerText = item.name;
-  if (catEl) catEl.innerText = cat ? cat.name : "หมวดทั่วไป";
   if (posEl) posEl.innerText = `📍 ${pos ? pos.name : 'ตู้จัดเก็บ'}`;
 
   if (stockWrap) stockWrap.classList.remove("hidden");
+  if (unitWrap) unitWrap.classList.add("hidden");
   if (stockEl) stockEl.innerText = item.qty_available;
   if (stockUnitEl) stockUnitEl.innerText = unit;
 
@@ -927,43 +944,13 @@ function p_item_detail_modalUpdateUI(skipInputSet = false) {
   }
 
   const isDurable = p_dt_modal_item.type === "durable_material";
+  const cartItem = db("cart").find(c => c.item_id === p_dt_modal_item.id && !c.asset_tag);
   if (confirmLabel) {
     if (cartItem) {
       confirmLabel.innerText = `บันทึกจำนวนในตะกร้า (${p_dt_modal_qty} ${unit})`;
     } else {
       confirmLabel.innerText = isDurable ? `ใส่ตะกร้า (ยืม ${p_dt_modal_qty} ${unit})` : `ใส่ตะกร้า (${p_dt_modal_qty} ${unit})`;
     }
-  }
-
-  // Presets
-  const presetsHost = document.getElementById("p_dt_modal_presets");
-  if (presetsHost) {
-    const rawPresets = [1, 2, 5, 10];
-    const candidatePresets = rawPresets.filter(p => p < p_dt_modal_item.qty_available);
-    let html = candidatePresets.map(val => {
-      const active = p_dt_modal_qty === val;
-      const activeCls = isDurable 
-        ? 'bg-sky-50 text-sky-700 border-sky-500 shadow-2xs font-bold' 
-        : 'bg-teal-50 text-teal-700 border-teal-500 shadow-2xs font-bold';
-      return `<button type="button" onclick="p_item_detail_modalSetQty(${val})" class="px-3 py-1.5 rounded-lg border text-xs font-semibold transition-all cursor-pointer ${
-        active 
-          ? activeCls 
-          : 'bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100 hover:border-gray-300'
-      }">${val} ${unit}</button>`;
-    }).join("");
-
-    const isMax = p_dt_modal_qty === p_dt_modal_item.qty_available;
-    const maxActiveCls = isDurable 
-      ? 'bg-sky-50 text-sky-700 border-sky-500 shadow-2xs font-bold' 
-      : 'bg-teal-50 text-teal-700 border-teal-500 shadow-2xs font-bold';
-    const maxInactiveCls = isDurable
-      ? 'bg-gray-50 text-sky-700 border-sky-200 hover:bg-sky-100/60'
-      : 'bg-gray-50 text-teal-700 border-teal-200 hover:bg-teal-100/60';
-    html += `<button type="button" onclick="p_item_detail_modalSetQty(${p_dt_modal_item.qty_available})" class="px-3 py-1.5 rounded-lg border text-xs font-semibold transition-all cursor-pointer ${
-      isMax ? maxActiveCls : maxInactiveCls
-    }">ทั้งหมด (${p_dt_modal_item.qty_available} ${unit})</button>`;
-
-    presetsHost.innerHTML = html;
   }
 }
 
@@ -1026,47 +1013,21 @@ function p_item_detail_addToCartWithSerial(id, assetTag) {
   p_item_detail_openEquipmentModal(id, assetTag);
 }
 
-function p_item_detail_joinQueue(id) {
-  const targetItem = itemById(id);
-  if (targetItem && targetItem.type === "material") {
-    toastBanner("วัสดุสิ้นเปลืองไม่สามารถจองคิวได้", "error");
-    return;
-  }
-  const queue = db("queue");
-  const stu = currentUserId();
-  if (queue.some(q => q.item_id === id && q.student_id === stu)) { toastBanner("คุณอยู่ในคิวแล้ว", "error"); return; }
-  queue.push({ id: nextId(queue), item_id: id, durable_material_id: id, student_id: stu, status: "WAITING", joined_at: "2026-07-23 " + new Date().toTimeString().slice(0,5) });
-  dbSave("queue", queue);
-  // Also remove from cart if it was in cart
-  const cart = db("cart").filter(c => c.item_id !== id);
-  dbSave("cart", cart);
-
-  const myPos = queue.filter(q => q.item_id === id).findIndex(q => q.student_id === stu) + 1;
-  const est = getQueueEstimate(id, null, myPos);
-  showQueueSuccessModal({
-    item: targetItem,
-    assetTag: null,
-    position: myPos,
-    estimate: est,
-    onDone: () => p_item_detail_init()
-  });
-}
-
 function p_item_detail_joinQueueForUnit(id, assetTag) {
   const targetItem = itemById(id);
   const queue = db("queue");
   const stu = currentUserId();
-  if (queue.some(q => q.item_id === id && q.asset_tag === assetTag && q.student_id === stu)) {
+  if (queue.some(q => (isActiveQueue(q) || isHoldingQueue(q)) && q.item_id === id && q.asset_tag === assetTag && q.student_id === stu)) {
     toastBanner(`คุณอยู่ในคิวของรหัส ${assetTag} เรียบร้อยแล้ว`, "info");
     return;
   }
-  queue.push({ id: nextId(queue), item_id: id, asset_tag: assetTag, student_id: stu, joined_at: "2026-07-23 " + new Date().toTimeString().slice(0,5) });
+  queue.push({ id: nextId(queue), item_id: id, asset_tag: assetTag, student_id: stu, status: "WAITING", joined_at: "2026-07-23 " + new Date().toTimeString().slice(0,5) });
   dbSave("queue", queue);
   // Also remove from cart if it was in cart
   const cart = db("cart").filter(c => !(c.item_id === id && c.asset_tag === assetTag));
   dbSave("cart", cart);
 
-  const myPos = queue.filter(q => q.asset_tag === assetTag).findIndex(q => q.student_id === stu) + 1;
+  const myPos = queue.filter(q => isActiveQueue(q) && q.asset_tag === assetTag).findIndex(q => q.student_id === stu) + 1;
   const est = getQueueEstimate(id, assetTag, myPos);
   showQueueSuccessModal({
     item: targetItem,

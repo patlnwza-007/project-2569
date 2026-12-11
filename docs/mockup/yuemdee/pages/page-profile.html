@@ -33,9 +33,8 @@
 <body class="bg-gray-50" onload="p_profile_init()">
 
 <div id="view-profile" class="w-full h-full overflow-y-auto p-6">
-<div class="max-w-xl mx-auto">
-    <h1 class="text-2xl font-bold text-gray-800 mb-1">โปรไฟล์ส่วนตัว</h1>
-    <p class="text-sm text-gray-500 mb-6">แก้ไขข้อมูลติดต่อของคุณให้เป็นปัจจุบัน — ต้องกรอกเบอร์โทรศัพท์ให้ครบก่อนจึงจะส่งคำขอยืมได้</p>
+  <div class="max-w-xl mx-auto">
+    <h1 class="text-2xl font-bold text-gray-800 mb-6">โปรไฟล์ส่วนตัว</h1>
 
     <div id="p_profile_notice-return" class="hidden mb-4 bg-amber-50 border border-amber-300 text-amber-800 rounded-xl p-3 text-sm">
       กรุณากรอกเบอร์โทรศัพท์ให้ครบก่อน เพื่อกลับไปส่งคำขอยืมต่อ
@@ -45,75 +44,88 @@
       <div class="flex items-center justify-between pb-3 border-b border-gray-100">
         <div>
           <h2 class="text-base font-bold text-gray-800">ข้อมูลบัญชีผู้ใช้</h2>
-          <p class="text-xs text-gray-500">ข้อมูลที่ลงทะเบียนผ่านบัญชีมหาวิทยาลัย (@ubu.ac.th)</p>
         </div>
-        <div id="p_profile_btn_edit_container">
-          <button id="p_profile_btn_edit" onclick="p_profile_toggleEdit(true)" class="inline-flex items-center gap-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold px-3.5 py-2 rounded-xl transition-colors border border-blue-200">
-            <span>✏️</span> แก้ไขข้อมูลส่วนตัว
-          </button>
+        <div class="flex items-center gap-2">
+          <div id="p_profile_btn_edit_container">
+            <button id="p_profile_btn_edit" onclick="p_profile_toggleEdit(true)" class="inline-flex items-center gap-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold px-3.5 py-2 rounded-xl transition-colors border border-blue-200 cursor-pointer">
+              <span>✏️</span> แก้ไขข้อมูลส่วนตัว
+            </button>
+          </div>
+          <span id="p_profile_badge_edit" class="hidden text-[11px] font-semibold text-blue-700 bg-blue-50 px-2.5 py-1 rounded-full">โหมดแก้ไข</span>
         </div>
       </div>
 
-      <!-- รหัสนักศึกษา -->
+      <!-- ชื่อ-นามสกุล (แก้ไขได้ในโหมดแก้ไข ตาม Django) -->
       <div>
-        <label class="text-xs font-semibold text-gray-500 uppercase tracking-wider">รหัสนักศึกษา (11 หลัก)</label>
-        <div id="p_profile_view_id" class="mt-1 font-mono text-sm font-bold text-gray-800 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2"></div>
-      </div>
-
-      <!-- ชื่อ-นามสกุล -->
-      <div>
-        <label class="text-xs font-semibold text-gray-500 uppercase tracking-wider">ชื่อ - นามสกุล</label>
+        <label class="text-xs font-semibold text-gray-500 uppercase tracking-wider flex items-center justify-between">
+          <span>ชื่อ - นามสกุล <span class="text-red-500">*</span></span><span class="map-tag">USER.name</span>
+        </label>
         <div id="p_profile_view_name" class="mt-1 text-sm font-semibold text-gray-800 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2"></div>
+        <div id="p_profile_name_edit_box" class="hidden mt-1">
+          <input id="p_profile_f-name" class="w-full border border-blue-400 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300 bg-white font-semibold">
+          <p id="p_profile_name-error" class="hidden text-xs text-red-600 mt-1 font-medium">⚠️ กรุณากรอกชื่อ - นามสกุล</p>
+        </div>
       </div>
 
       <!-- อีเมล -->
       <div>
-        <label class="text-xs font-semibold text-gray-500 uppercase tracking-wider">อีเมลมหาวิทยาลัย</label>
-        <div id="p_profile_view_email" class="mt-1 font-mono text-sm text-gray-700 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2"></div>
+        <label class="text-xs font-semibold text-gray-500 uppercase tracking-wider">อีเมล<span class="map-tag">USER.email</span></label>
+        <div class="mt-1 font-mono text-sm text-gray-700 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 flex items-center justify-between">
+          <span id="p_profile_view_email">-</span>
+          <span id="p_profile_email_lock" class="hidden text-xs font-normal text-gray-400">🔒 แก้ไขไม่ได้</span>
+        </div>
       </div>
 
       <!-- เบอร์โทรศัพท์ -->
       <div>
         <label class="text-xs font-semibold text-gray-500 uppercase tracking-wider flex items-center justify-between">
-          <span>เบอร์โทรศัพท์ติดต่อ <span class="text-red-500">*</span></span>
-          <span id="p_profile_phone_hint" class="hidden text-[11px] text-blue-600 font-normal">ตัวเลข 10 หลัก</span>
+          <span>เบอร์โทรศัพท์ติดต่อ <span class="text-red-500">*</span></span><span class="map-tag">USER.phone</span>
+          <span id="p_profile_phone_hint" class="hidden text-[11px] text-blue-600 font-normal">ตัวเลข 10 หลัก (06, 08, 09)</span>
         </label>
 
         <!-- View Mode: แสดงค่าเบอร์โทร -->
         <div id="p_profile_phone_view_box" class="mt-1 flex items-center justify-between text-sm bg-gray-50 border border-gray-200 rounded-xl px-3 py-2">
           <span id="p_profile_view_phone" class="font-mono font-medium text-gray-800"></span>
-          <span class="text-xs text-gray-400">กดปุ่ม "แก้ไข" เพื่อเปลี่ยนเบอร์</span>
         </div>
 
         <!-- Edit Mode: ฟอร์มแก้ไขเบอร์โทร -->
         <div id="p_profile_phone_edit_box" class="hidden mt-1">
-          <input id="p_profile_f-phone" maxlength="10" placeholder="ระบุเบอร์โทรศัพท์ 10 หลัก เช่น 0812345678" class="w-full border border-blue-400 rounded-xl px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-300 bg-white">
-          <p id="p_profile_phone-error" class="hidden text-xs text-red-600 mt-1 font-medium">⚠️ กรุณากรอกเบอร์โทรศัพท์ให้ถูกต้อง (เป็นตัวเลข 10 หลัก)</p>
-          <p class="text-[11px] text-gray-400 mt-1">* ใช้สำหรับให้เจ้าหน้าที่ติดต่อเมื่อเกิดกรณีเร่งด่วน หรือของเกินกำหนดส่งคืน</p>
+          <input id="p_profile_f-phone" maxlength="10" inputmode="numeric" placeholder="ระบุเบอร์โทรศัพท์ 10 หลัก เช่น 0812345678" class="w-full border border-blue-400 rounded-xl px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-300 bg-white">
+          <p id="p_profile_phone-error" class="hidden text-xs text-red-600 mt-1 font-medium">⚠️ กรุณากรอกเบอร์โทรศัพท์ให้ถูกต้อง (เป็นตัวเลข 10 หลัก ขึ้นต้นด้วย 06, 08 หรือ 09)</p>
+          <p class="text-[11px] text-gray-400 mt-1">* ใช้สำหรับให้เจ้าหน้าที่ติดต่อเมื่อเกิดกรณีเร่งด่วนเกี่ยวกับการยืม-คืน</p>
         </div>
       </div>
 
       <div class="grid grid-cols-2 gap-4 pt-3 border-t border-gray-100">
         <div>
-          <p class="text-xs text-gray-400">เข้าสู่ระบบครั้งแรก</p>
+          <p class="text-xs text-gray-400">เข้าสู่ระบบครั้งแรก<span class="map-tag">USER.first_login</span></p>
           <p id="p_profile_f-first" class="text-xs font-mono font-medium text-gray-700 mt-0.5"></p>
         </div>
         <div>
-          <p class="text-xs text-gray-400">เข้าสู่ระบบล่าสุด</p>
+          <p class="text-xs text-gray-400">เข้าสู่ระบบล่าสุด<span class="map-tag">USER.last_login</span></p>
           <p id="p_profile_f-last" class="text-xs font-mono font-medium text-gray-700 mt-0.5"></p>
         </div>
       </div>
 
+      <div id="p_profile_status_row" class="flex items-center gap-2 flex-wrap pt-1">
+        <span class="text-xs text-gray-400">สถานะบัญชี:</span><span class="map-tag">BORROWER.blocked</span>
+        <span id="p_profile_status" class="text-xs font-semibold text-green-700 bg-green-50 border border-green-200 px-2 py-0.5 rounded-full">ปกติ</span>
+        <span id="p_profile_block_reason" class="hidden text-xs text-red-600"></span>
+      </div>
+
       <!-- Action Buttons in Edit Mode -->
       <div id="p_profile_edit_actions" class="hidden pt-2 flex items-center gap-2">
-        <button onclick="p_profile_save()" class="inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl px-5 py-2.5 shadow-sm transition-colors">
+        <button type="button" onclick="p_profile_save()" class="inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl px-5 py-2.5 shadow-sm transition-colors cursor-pointer">
           <span>✓</span> บันทึกข้อมูล
         </button>
-        <button onclick="p_profile_toggleEdit(false)" class="bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-medium rounded-xl px-4 py-2.5 transition-colors">
+        <button type="button" onclick="p_profile_toggleEdit(false)" class="bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-medium rounded-xl px-4 py-2.5 transition-colors cursor-pointer">
           ยกเลิก
         </button>
       </div>
     </div>
+
+    <!-- สิทธิ์เจ้าหน้าที่ (UC-39): แสดงเฉพาะโหมดผู้ยืม -->
+    <div id="p_profile_staff_card" class="hidden mt-4 bg-white rounded-2xl border border-gray-200 shadow-sm p-6"></div>
   </div>
 </div>
 
@@ -121,23 +133,63 @@
 <script>
 let p_is_editing = false;
 let p_original_phone = "";
+let p_original_name = "";
+
+function p_getCurrentProfileUser() {
+  const role = getRole();
+  const uid = currentUserId();
+  const students = db("students") || [];
+  const staffs = db("staffs") || [];
+
+  if (role === "staff") {
+    return staffs.find(t => t.id === uid) || students.find(s => s.id === uid) || staffs[0];
+  }
+  return students.find(s => s.id === uid) || staffs.find(t => t.id === uid) || students[0];
+}
 
 function p_profile_init() {
   notifyParentPage("profile");
-  const stu = currentStudent();
-  if (!stu) return;
+  const user = p_getCurrentProfileUser();
+  if (!user) return;
 
-  p_original_phone = stu.phone || "";
+  const role = getRole();
+  const isStaff = (role === "staff");
 
-  document.getElementById("p_profile_view_id").textContent = stu.id || "-";
-  document.getElementById("p_profile_view_name").textContent = stu.name || "-";
-  document.getElementById("p_profile_view_email").textContent = stu.email || "-";
-  
+  p_original_phone = user.phone || "";
+  p_original_name = user.name || "";
+
+  // Set Name
+  const nameView = document.getElementById("p_profile_view_name");
+  if (nameView) {
+    nameView.textContent = p_original_name || "-";
+  }
+  const nameInput = document.getElementById("p_profile_f-name");
+  if (nameInput) {
+    nameInput.value = p_original_name;
+  }
+
+  // Set Email
+  const emailView = document.getElementById("p_profile_view_email");
+  if (emailView) {
+    emailView.textContent = user.email || "-";
+  }
+
+  // Set Phone
   p_render_phone_view(p_original_phone);
-  document.getElementById("p_profile_f-phone").value = p_original_phone;
+  const phoneInput = document.getElementById("p_profile_f-phone");
+  if (phoneInput) {
+    phoneInput.value = p_original_phone;
+  }
 
-  document.getElementById("p_profile_f-first").textContent = stu.first_login || "-";
-  document.getElementById("p_profile_f-last").textContent = stu.last_login || "-";
+  // Set Logins
+  const firstLoginEl = document.getElementById("p_profile_f-first");
+  if (firstLoginEl) {
+    firstLoginEl.textContent = user.first_login || "2026-06-01 08:30";
+  }
+  const lastLoginEl = document.getElementById("p_profile_f-last");
+  if (lastLoginEl) {
+    lastLoginEl.textContent = user.last_login || "2026-07-23 09:15";
+  }
 
   // หากเปิดมาจากหน้าตะกร้า (บังคับกรอกเบอร์) ให้เข้าสู่โหมดแก้ไขทันที
   if (qparam("return") === "cart") {
@@ -146,15 +198,102 @@ function p_profile_init() {
   } else {
     p_profile_toggleEdit(false);
   }
+
+  p_profile_renderStatus(user);
+  p_profile_renderStaffCard(user);
+}
+
+// สถานะบัญชีมาจาก BORROWER.blocked · เจ้าหน้าที่ที่ระบบกำหนดโดยตรงไม่มีแถว BORROWER จึงไม่แสดงแถวนี้
+function p_profile_renderStatus(user) {
+  const borrower = (db("students") || []).find(s => s.id === user.id || (user.email && s.email === user.email));
+  document.getElementById("p_profile_status_row").classList.toggle("hidden", !borrower);
+  if (!borrower) return;
+
+  const badge = document.getElementById("p_profile_status");
+  const reason = document.getElementById("p_profile_block_reason");
+  badge.textContent = borrower.blocked ? "🔴 ถูกระงับสิทธิ์การยืม" : "ปกติ";
+  badge.className = "text-xs font-semibold border px-2 py-0.5 rounded-full " +
+    (borrower.blocked ? "text-red-700 bg-red-50 border-red-200" : "text-green-700 bg-green-50 border-green-200");
+  reason.classList.toggle("hidden", !borrower.blocked);
+  reason.innerHTML = borrower.blocked
+    ? `เหตุผล: ${p_pf_esc(borrower.block_reason || "-")}<span class="map-tag">BORROWER.block_reason</span>`
+    : "";
+}
+
+function p_pf_esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+// สถานะคำขอสิทธิ์เจ้าหน้าที่ (ใน ERD คือตาราง STAFF_REQUEST) แสดงเฉพาะโหมดผู้ยืม
+function p_profile_renderStaffCard(user) {
+  const card = document.getElementById("p_profile_staff_card");
+  if (!card || getRole() !== "student" || !user || !user.email) return;
+  card.classList.remove("hidden");
+
+  const hasStaffRole = (db("role_overrides") || []).some(o => o.email === user.email && o.active && o.role === "staff");
+  const status = user.staff_request_status || (user.staff_requested ? "PENDING" : "");
+  let body;
+
+  if (hasStaffRole || status === "APPROVED") {
+    body = `<p class="text-sm font-semibold text-green-700">✅ คุณได้รับสิทธิ์เจ้าหน้าที่แล้ว สลับโหมดผู้ยืม/เจ้าหน้าที่ได้จากเมนูด้านบน<span class="map-tag">STAFF.is_override</span></p>`;
+  } else if (status === "PENDING") {
+    body = `<p class="text-sm font-semibold text-amber-700">🟡 คำขอสิทธิ์เจ้าหน้าที่อยู่ระหว่างรอแอดมินพิจารณา<span class="map-tag">STAFF_REQUEST.status</span></p>
+      <p class="text-xs text-gray-500 mt-1">สังกัด/หน้าที่ที่ระบุ: ${p_pf_esc(user.staff_reason || "-")}<span class="map-tag">STAFF_REQUEST.reason</span></p>
+      <p class="text-xs text-gray-400 mt-1">ระหว่างนี้ใช้งานในฐานะผู้ยืมได้ตามปกติ แต่ยังใช้งานฟังก์ชันเจ้าหน้าที่ไม่ได้</p>
+      <button type="button" onclick="p_profile_cancelStaffRequest()" class="mt-3 bg-white border border-red-300 hover:bg-red-50 text-red-600 text-xs font-semibold rounded-xl px-4 py-2 transition cursor-pointer">ยกเลิกคำขอ<span class="map-tag">STAFF_REQUEST.status</span></button>`;
+  } else {
+    const rejected = status === "REJECTED"
+      ? `<p class="text-sm font-semibold text-red-600 mb-1">🔴 คำขอครั้งก่อนถูกปฏิเสธ<span class="map-tag">STAFF_REQUEST.status</span></p>
+         <p class="text-xs text-gray-500 mb-3">เหตุผล: ${p_pf_esc(user.staff_reject_reason || "-")}<span class="map-tag">STAFF_REQUEST.reject_reason</span> · ขอใหม่ได้</p>`
+      : "";
+    body = `${rejected}
+      <label for="p_profile_staff_reason" class="block text-xs font-semibold text-gray-700 mb-1">สังกัด / หน้าที่รับผิดชอบ (ไม่บังคับ)<span class="map-tag">STAFF_REQUEST.reason</span></label>
+      <input id="p_profile_staff_reason" placeholder="เช่น เจ้าหน้าที่ดูแลห้องปฏิบัติการคอมพิวเตอร์ ตึก EN6"
+             class="w-full border border-gray-300 rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500">
+      <button type="button" onclick="p_profile_submitStaffRequest()" class="mt-3 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl px-4 py-2 transition cursor-pointer">ส่งคำขอสิทธิ์เจ้าหน้าที่</button>`;
+  }
+
+  card.innerHTML = `<h2 class="text-base font-bold text-gray-800 mb-3">สิทธิ์เจ้าหน้าที่</h2>${body}`;
+}
+
+function p_profile_cancelStaffRequest() {
+  if (!confirm("ยืนยันยกเลิกคำขอสิทธิ์เจ้าหน้าที่?")) return;
+  const students = db("students") || [];
+  const me = students.find(s => s.id === currentUserId());
+  if (!me) return;
+  me.staff_request_status = "CANCELLED";
+  dbSave("students", students);
+  toastBanner("ยกเลิกคำขอสิทธิ์เจ้าหน้าที่แล้ว", "info");
+  p_profile_renderStaffCard(me);
+}
+
+function p_profile_submitStaffRequest() {
+  const reason = (document.getElementById("p_profile_staff_reason").value || "").trim();
+
+  const students = db("students") || [];
+  const me = students.find(s => s.id === currentUserId());
+  if (!me) return;
+  me.staff_requested = true;
+  me.staff_reason = reason;
+  me.staff_request_status = "PENDING";
+  me.staff_request_at_signup = false;
+  me.staff_reject_reason = "";
+  me.staff_requested_at = new Date().toISOString().replace("T", " ").slice(0, 16);
+  dbSave("students", students);
+
+  toastBanner("ส่งคำขอสิทธิ์เจ้าหน้าที่ให้แอดมินพิจารณาแล้ว", "info");
+  p_profile_renderStaffCard(me);
 }
 
 function p_render_phone_view(phone) {
   const phoneViewEl = document.getElementById("p_profile_view_phone");
+  if (!phoneViewEl) return;
   if (phone && phone.trim()) {
     phoneViewEl.textContent = phone;
     phoneViewEl.className = "font-mono font-bold text-gray-800 text-sm";
   } else {
-    phoneViewEl.innerHTML = `<span class="text-amber-600 text-xs font-semibold bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">⚠️ ยังไม่ได้ระบุเบอร์โทรศัพท์</span>`;
+    phoneViewEl.textContent = "ยังไม่ได้ระบุเบอร์โทรศัพท์";
+    phoneViewEl.className = "text-sm text-gray-800";
   }
 }
 
@@ -162,62 +301,125 @@ function p_profile_toggleEdit(enable) {
   p_is_editing = enable;
 
   const btnEditContainer = document.getElementById("p_profile_btn_edit_container");
+  const badgeEdit = document.getElementById("p_profile_badge_edit");
+  const nameViewBox = document.getElementById("p_profile_view_name");
+  const nameEditBox = document.getElementById("p_profile_name_edit_box");
   const phoneViewBox = document.getElementById("p_profile_phone_view_box");
   const phoneEditBox = document.getElementById("p_profile_phone_edit_box");
   const editActions = document.getElementById("p_profile_edit_actions");
   const phoneHint = document.getElementById("p_profile_phone_hint");
-  const errorEl = document.getElementById("p_profile_phone-error");
+  const errorPhone = document.getElementById("p_profile_phone-error");
+  const errorName = document.getElementById("p_profile_name-error");
+  const emailLock = document.getElementById("p_profile_email_lock");
 
-  if (errorEl) errorEl.classList.add("hidden");
+  if (errorPhone) errorPhone.classList.add("hidden");
+  if (errorName) errorName.classList.add("hidden");
 
   if (enable) {
-    btnEditContainer.classList.add("hidden");
-    phoneViewBox.classList.add("hidden");
-    phoneEditBox.classList.remove("hidden");
-    editActions.classList.remove("hidden");
-    phoneHint.classList.remove("hidden");
-    const input = document.getElementById("p_profile_f-phone");
-    input.focus();
-    input.select();
+    if (btnEditContainer) btnEditContainer.classList.add("hidden");
+    if (badgeEdit) badgeEdit.classList.remove("hidden");
+    if (nameViewBox) nameViewBox.classList.add("hidden");
+    if (nameEditBox) nameEditBox.classList.remove("hidden");
+    if (phoneViewBox) phoneViewBox.classList.add("hidden");
+    if (phoneEditBox) phoneEditBox.classList.remove("hidden");
+    if (editActions) editActions.classList.remove("hidden");
+    if (phoneHint) phoneHint.classList.remove("hidden");
+    if (emailLock) emailLock.classList.remove("hidden");
+    const nameInput = document.getElementById("p_profile_f-name");
+    if (nameInput) nameInput.focus();
   } else {
-    btnEditContainer.classList.remove("hidden");
-    phoneViewBox.classList.remove("hidden");
-    phoneEditBox.classList.add("hidden");
-    editActions.classList.add("hidden");
-    phoneHint.classList.add("hidden");
+    if (btnEditContainer) btnEditContainer.classList.remove("hidden");
+    if (badgeEdit) badgeEdit.classList.add("hidden");
+    if (nameViewBox) nameViewBox.classList.remove("hidden");
+    if (nameEditBox) nameEditBox.classList.add("hidden");
+    if (phoneViewBox) phoneViewBox.classList.remove("hidden");
+    if (phoneEditBox) phoneEditBox.classList.add("hidden");
+    if (editActions) editActions.classList.add("hidden");
+    if (phoneHint) phoneHint.classList.add("hidden");
+    if (emailLock) emailLock.classList.add("hidden");
+
     // คืนค่าเดิม
-    document.getElementById("p_profile_f-phone").value = p_original_phone;
+    const nameInput = document.getElementById("p_profile_f-name");
+    if (nameInput) nameInput.value = p_original_name;
+    if (nameViewBox) nameViewBox.textContent = p_original_name || "-";
+    const phoneInput = document.getElementById("p_profile_f-phone");
+    if (phoneInput) phoneInput.value = p_original_phone;
     p_render_phone_view(p_original_phone);
   }
 }
 
 function p_profile_save() {
+  const nameInput = document.getElementById("p_profile_f-name");
   const phoneInput = document.getElementById("p_profile_f-phone");
-  const phone = phoneInput.value.trim();
-  const errorEl = document.getElementById("p_profile_phone-error");
+  const name = nameInput ? nameInput.value.trim() : "";
+  const phone = phoneInput ? phoneInput.value.trim() : "";
+  const errorName = document.getElementById("p_profile_name-error");
+  const errorPhone = document.getElementById("p_profile_phone-error");
 
-  // ตรวจสอบความถูกต้อง: บังคับตัวเลข 10 หลัก
-  const phoneRegex = /^\d{10}$/;
-  if (!phone || !phoneRegex.test(phone)) {
-    errorEl.textContent = "⚠️ กรุณากรอกเบอร์โทรศัพท์ให้ถูกต้อง (เป็นตัวเลข 10 หลัก)";
-    errorEl.classList.remove("hidden");
-    phoneInput.focus();
+  if (errorName) errorName.classList.add("hidden");
+  if (errorPhone) errorPhone.classList.add("hidden");
+
+  if (!name) {
+    if (errorName) errorName.classList.remove("hidden");
+    if (nameInput) nameInput.focus();
     return;
   }
 
-  errorEl.classList.add("hidden");
-  const students = db("students");
-  const stu = students.find(s => s.id === currentUserId());
-  if (stu) {
-    stu.phone = phone;
-    dbSave("students", students);
+  // ตรวจสอบความถูกต้อง: บังคับตัวเลข 10 หลัก ขึ้นต้นด้วย 06, 08, 09
+  const phoneRegex = /^0[689]\d{8}$/;
+  if (!phone || !phoneRegex.test(phone)) {
+    if (errorPhone) {
+      errorPhone.textContent = "⚠️ กรุณากรอกเบอร์โทรศัพท์ให้ถูกต้อง (เป็นตัวเลข 10 หลัก ขึ้นต้นด้วย 06, 08 หรือ 09)";
+      errorPhone.classList.remove("hidden");
+    }
+    if (phoneInput) phoneInput.focus();
+    return;
   }
 
+  const user = p_getCurrentProfileUser();
+  const curEmail = (user?.email || "").toLowerCase();
+  const uid = currentUserId();
+
+  const students = db("students") || [];
+  const staffs = db("staffs") || [];
+
+  let sChanged = false, tChanged = false;
+
+  students.forEach(s => {
+    if (s.id === uid || (curEmail && s.email && s.email.toLowerCase() === curEmail)) {
+      s.name = name;
+      s.phone = phone;
+      sChanged = true;
+    }
+  });
+
+  staffs.forEach(t => {
+    if (t.id === uid || (curEmail && t.email && t.email.toLowerCase() === curEmail)) {
+      t.name = name;
+      t.phone = phone;
+      tChanged = true;
+    }
+  });
+
+  if (sChanged) dbSave("students", students);
+  if (tChanged) dbSave("staffs", staffs);
+
+  p_original_name = name;
   p_original_phone = phone;
+
+  const nameViewBox = document.getElementById("p_profile_view_name");
+  if (nameViewBox) nameViewBox.textContent = name;
   p_render_phone_view(phone);
   p_profile_toggleEdit(false);
 
-  toastBanner("บันทึกข้อมูลส่วนตัวสำเร็จ");
+  // Sync name with parent shell topbar if available
+  try {
+    if (window.parent && window.parent.renderShell) {
+      window.parent.renderShell();
+    }
+  } catch(e) {}
+
+  toastBanner("บันทึกข้อมูลส่วนตัวสำเร็จ", "success");
 
   if (qparam("return") === "cart") {
     setTimeout(() => navigate("cart"), 600);

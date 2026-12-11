@@ -34,7 +34,7 @@
 
 <div id="view-student-permission" class="w-full h-full overflow-y-auto p-6">
 <div class="max-w-xl mx-auto">
-    <a href="javascript:void(0)" onclick="navigate('student-list')" class="text-sm text-blue-600 hover:underline">← กลับรายชื่อนักศึกษา</a>
+    <a href="javascript:void(0)" onclick="navigate('student-list')" class="text-sm text-blue-600 hover:underline">← กลับรายชื่อผู้ยืม</a>
     <div id="p_student_permission_content" class="mt-3"></div>
   </div>
 </div>
@@ -47,7 +47,7 @@ function p_student_permission_init() {
       const id = qparam("id");
       const stu = studentById(id);
       const host = document.getElementById("p_student_permission_content");
-      if (!stu) { host.innerHTML = `<div class="bg-white rounded-2xl border p-8 text-center text-gray-500">ไม่พบนักศึกษานี้</div>`; return; }
+      if (!stu) { host.innerHTML = `<div class="bg-white rounded-2xl border p-8 text-center text-gray-500">ไม่พบผู้ยืมนี้</div>`; return; }
 
       const permissionControls = isAdmin
         ? `<div class="mt-5 pt-4 border-t border-gray-100 flex items-center gap-3">
@@ -59,7 +59,7 @@ function p_student_permission_init() {
         : `<div class="mt-5 pt-4 border-t border-gray-100">
              <div class="bg-amber-50 border border-amber-200 text-amber-800 rounded-xl p-3 text-xs flex items-center gap-2">
                <span>⚠️</span>
-               <span><b>จำกัดสิทธิ์เฉพาะผู้ดูแลระบบ (Admin):</b> เจ้าหน้าที่ไม่สามารถระงับสิทธิ์หรือปลดบล็อกนักศึกษาได้ หากพบการกระทำผิดระเบียบกรุณาแจ้งผู้ดูแลระบบ</span>
+               <span><b>จำกัดสิทธิ์เฉพาะผู้ดูแลระบบ (Admin):</b> เจ้าหน้าที่ไม่สามารถระงับสิทธิ์หรือปลดบล็อกผู้ยืมได้ หากพบการกระทำผิดระเบียบกรุณาแจ้งผู้ดูแลระบบ</span>
              </div>
            </div>`;
 
@@ -69,10 +69,10 @@ function p_student_permission_init() {
             ${isAdmin ? '👑 โหมดผู้ดูแลระบบ (Admin)' : '👁️ มุมมองตรวจสอบ (Read-Only)'}
           </span>
         </div>
-        <h1 class="text-xl font-bold text-gray-800">${stu.name} <span class="text-xs text-gray-400 font-mono font-normal">(${stu.id})</span></h1>
-        <p class="text-xs font-mono text-gray-500 mt-1">${stu.email || ''}</p>
-        <p class="text-sm mt-3">สถานะสิทธิ์การยืม: ${stu.blocked ? '<span class="text-red-600 font-semibold">🔴 ถูกระงับสิทธิ์การยืม</span>' : '<span class="text-green-600 font-semibold">🟢 ปกติ</span>'}</p>
-        ${stu.blocked ? `<p class="text-xs text-gray-500 mt-1 bg-red-50 p-2.5 rounded-lg border border-red-100">สาเหตุที่ระงับ: ${stu.block_reason || 'ไม่ระบุ'}</p>` : ""}
+        <h1 class="text-xl font-bold text-gray-800">${stu.name} <span class="text-xs text-gray-400 font-mono font-normal">(${stu.id})</span><span class="map-tag">USER.name</span><span class="map-tag">USER.id</span></h1>
+        <p class="text-xs font-mono text-gray-500 mt-1">${stu.email || ''}<span class="map-tag">USER.email</span></p>
+        <p class="text-sm mt-3">สถานะสิทธิ์การยืม: ${stu.blocked ? '<span class="text-red-600 font-semibold">🔴 ถูกระงับสิทธิ์การยืม</span>' : '<span class="text-green-600 font-semibold">🟢 ปกติ</span>'}<span class="map-tag">BORROWER.blocked</span></p>
+        ${stu.blocked ? `<p class="text-xs text-gray-500 mt-1 bg-red-50 p-2.5 rounded-lg border border-red-100">สาเหตุที่ระงับ: ${stu.block_reason || 'ไม่ระบุ'}<span class="map-tag">BORROWER.block_reason</span></p>` : ""}
         ${permissionControls}
       </div>`;
     }

@@ -1,0 +1,50 @@
+' โมดูล 4 (M4 · suggestion): การเสนอแนะสิ่งของ — UC-12, UC-28
+@startuml usecase_module4
+!theme plain
+skinparam defaultFontName TH Sarabun New
+skinparam defaultFontSize 14
+skinparam roundcorner 10
+
+skinparam usecase {
+  BackgroundColor #FFFDE7
+  BorderColor #795548
+}
+skinparam actor {
+  BackgroundColor #E3F2FD
+  BorderColor #1565C0
+}
+skinparam package {
+  BackgroundColor #F5F5F5
+  BorderColor #757575
+  FontStyle bold
+}
+skinparam rectangle {
+  BackgroundColor #FCFCFC
+  BorderColor #9E9E9E
+}
+skinparam ArrowColor #424242
+
+title <b>YuemDee</b>\n(Use Case Diagram — โมดูล 4 · การเสนอแนะสิ่งของ)
+
+left to right direction
+
+actor "ผู้ยืม\n(Borrower)" as Borrower
+actor "เจ้าหน้าที่\n(Staff)" as Staff
+
+rectangle "โมดูล 4 · การเสนอแนะสิ่งของ" {
+  package "E1 · การเสนอแนะของผู้ยืม" {
+    usecase "UC-12\nเสนอแนะสิ่งของใหม่" as UC12
+  }
+
+  package "E2 · การรับทราบข้อเสนอแนะของเจ้าหน้าที่" {
+    usecase "UC-28\nดูและรับทราบข้อเสนอแนะ" as UC28
+  }
+}
+
+Borrower -- UC12
+Staff -- UC28
+
+' หมายเหตุ: UC-12 (ผู้ยืมเสนอแนะ) กับ UC-28 (เจ้าหน้าที่รับทราบ) เป็นคนละ actor
+' และคนละรอบเวลา (asynchronous handoff) — ไม่ใช่ <<include>>/<<extend>> เชิง UML จึงไม่วาดเส้นความสัมพันธ์
+
+@enduml

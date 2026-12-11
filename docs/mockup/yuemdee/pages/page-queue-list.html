@@ -42,63 +42,133 @@
 
 <script src="../shared.js"></script>
 <script>
-function p_queue_list_init() { notifyParentPage("queue-list"); p_queue_list_render(); }
+let p_queue_interval = null;
+
+function p_queue_list_init() {
+  notifyParentPage("queue-list");
+  p_queue_list_checkExpiredQueues();
+  p_queue_list_render();
+}
+
+function p_queue_list_getTimeInfo(q) {
+  const notifiedTime = q.notified_at ? new Date(q.notified_at).getTime() : Date.now();
+  const expireTime = notifiedTime + 24 * 3600 * 1000;
+  const remainingMs = Math.max(0, expireTime - Date.now());
+  const totalSec = Math.floor(remainingMs / 1000);
+  const h = String(Math.floor(totalSec / 3600)).padStart(2, "0");
+  const m = String(Math.floor((totalSec % 3600) / 60)).padStart(2, "0");
+  const s = String(totalSec % 60).padStart(2, "0");
+  const timeStr = `${h}:${m}:${s}`;
+  
+  let colorClass = "";
+  let badgeBg = "";
+  if (remainingMs > 6 * 3600 * 1000) {
+    // เหลือมากกว่า 6 ชม.: สีเขียว
+    colorClass = "text-emerald-800 bg-emerald-100/90 border-emerald-300";
+    badgeBg = "bg-emerald-600";
+  } else if (remainingMs >= 1 * 3600 * 1000) {
+    // 1-6 ชม.: สีเหลืองอำพัน
+    colorClass = "text-amber-900 bg-amber-100 border-amber-300";
+    badgeBg = "bg-amber-600";
+  } else {
+    // น้อยกว่า 1 ชม.: สีแดง
+    colorClass = "text-red-800 bg-red-100 border-red-300 animate-pulse";
+    badgeBg = "bg-red-600";
+  }
+  return { remainingMs, timeStr, colorClass, badgeBg };
+}
+
+function p_queue_list_checkExpiredQueues() {
+  const stu = currentUserId();
+  if (expireNotifiedQueues().some(q => (q.user_id || q.student_id) === stu)) {
+    toastBanner("หมดเวลายืนยันสิทธิ์ — คิวถูกส่งต่อให้คนถัดไป", "error");
+  }
+}
 
 function p_queue_list_render() {
+  if (p_queue_interval) {
+    clearInterval(p_queue_interval);
+    p_queue_interval = null;
+  }
+
   const stu = currentUserId();
   const host = document.getElementById("p_queue_list_rows");
   const allQueues = db("queue") || [];
-  const queue = allQueues.filter(q => (q.user_id === stu || q.student_id === stu) && q.status !== "CANCELLED" && q.status !== "EXPIRED");
+  const queue = allQueues.filter(q => (q.user_id === stu || q.student_id === stu) && (isActiveQueue(q) || isHoldingQueue(q)));
 
   if (queue.length === 0) {
     host.innerHTML = `<div class="bg-white rounded-2xl border border-dashed border-gray-300 p-10 text-center"><div class="text-4xl mb-2">⏳</div><p class="text-gray-600 font-semibold">คุณไม่ได้อยู่ในคิวใดๆ ขณะนี้</p></div>`;
     return;
   }
+
+  let hasNotified = false;
+
   host.innerHTML = queue.map(q => {
     const targetItemId = q.equipment_id || q.durable_material_id || q.item_id;
     const item = itemById(targetItemId);
-    const itemQueue = allQueues.filter(x => x.status !== "CANCELLED" && x.status !== "EXPIRED" && (q.asset_tag ? (x.asset_tag === q.asset_tag) : ((x.equipment_id || x.durable_material_id || x.item_id) === targetItemId)));
+    const itemQueue = allQueues.filter(x => isActiveQueue(x) && (q.asset_tag ? (x.asset_tag === q.asset_tag) : ((x.equipment_id || x.durable_material_id || x.item_id) === targetItemId)));
     const position = itemQueue.findIndex(x => x.id === q.id) + 1;
-    const isReady = (position === 1 && item && item.qty_available > 0) || q.status === "NOTIFIED";
-    const tagBadge = q.asset_tag ? `<span class="bg-blue-100 text-blue-900 font-mono text-xs px-2 py-0.5 rounded border border-blue-300 font-bold ml-1">🏷️ รหัสชิ้น: ${q.asset_tag}</span>` : "";
+    const tagBadge = q.asset_tag ? `<span class="bg-blue-100 text-blue-900 font-mono text-xs px-2 py-0.5 rounded border border-blue-300 font-bold ml-1">🏷️ รหัสชิ้น: ${q.asset_tag}</span><span class="map-tag">EQUIPMENT.asset_tag</span>` : "";
 
-    if (isReady) {
-      return `<div class="bg-emerald-50 border-2 border-emerald-300 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
-        <div class="flex items-center gap-3">
-          <div class="text-3xl">${item?.image || '📦'}</div>
-          <div>
-            <div class="flex items-center gap-2 mb-0.5">
-              <span class="bg-emerald-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">🎉 ถึงคิวคุณแล้ว!</span>
-              <span class="text-xs text-emerald-800 font-semibold">(มีของพร้อมให้ยืม)</span>
+    // ถ้าเป็นคิวลำดับ 1 และของพร้อมยืม แต่ยังเป็น WAITING ให้ปรับเป็น NOTIFIED
+    if (q.status === "WAITING" && position === 1 && canNotifyQueue(q)) {
+      q.status = "NOTIFIED";
+      q.notified_at = new Date().toISOString();
+      dbSave("queue", allQueues);
+    }
+
+    if (isHoldingQueue(q)) {
+      const claimed = q.status === "CLAIMED";
+      hasNotified = true;
+      const info = p_queue_list_getTimeInfo(q);
+
+      return `<div class="bg-emerald-50 border-2 border-emerald-400 rounded-2xl p-5 flex flex-col gap-4 shadow-sm">
+        <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+          <div class="flex items-start gap-3.5">
+            ${itemThumbHtml(item?.image, "w-14 h-14 rounded-xl object-cover border border-emerald-200 bg-white shrink-0")}
+            <div>
+              <div class="flex items-center gap-2 mb-1 flex-wrap">
+                <span class="bg-emerald-600 text-white text-[11px] font-bold px-2.5 py-0.5 rounded-full">${claimed ? "✔️ ยืนยันสิทธิ์แล้ว" : "🎉 ถึงคิวคุณแล้ว!"}</span><span class="map-tag">QUEUE.status</span>
+                <span class="text-xs text-emerald-800 font-semibold">${claimed ? "(ยังไม่ได้ส่งคำขอยืม)" : "(มีของพร้อมให้ยืม)"}</span>
+              </div>
+              <p class="font-bold text-sm text-gray-900">${item?.name || 'สิ่งของ'} ${tagBadge}<span class="map-tag">ITEM.image</span><span class="map-tag">ITEM.name</span></p>
+              <p class="text-xs text-emerald-700 mt-0.5">${claimed ? "กรุณาส่งคำขอยืมก่อนหมดเวลา ไม่เช่นนั้นถือว่าสละสิทธิ์" : "คุณอยู่ลำดับคิวที่ 1 ของพร้อมยืม กรุณากดยืนยันยืมของชิ้นนี้ภายใน 24 ชม."}</p>
+              
+              <!-- Countdown Timer -->
+              <div class="mt-2.5 inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-mono font-bold border shadow-2xs ${info.colorClass}">
+                <span class="text-sm">⏱️</span>
+                <span>${claimed ? "ส่งคำขอภายใน:" : "กรุณายืนยันยืมภายใน:"}</span>
+                <span id="p_queue_timer_${q.id}" class="text-sm font-extrabold tracking-wider underline">${info.timeStr}</span>${mapCalc('QUEUE.notified_at', 'เวลาที่เหลือจาก 24 ชม. หลังแจ้งเตือน')}
+              </div>
             </div>
-            <p class="font-bold text-sm text-gray-900">${item?.name || 'สิ่งของ'} ${tagBadge}</p>
-            <p class="text-xs text-emerald-700 mt-0.5">คุณอยู่ลำดับคิวที่ 1 ของพร้อมยืม ยืนยันส่งคำขอยืมได้ทันที</p>
           </div>
         </div>
-        <div class="flex items-center gap-2 shrink-0 w-full sm:w-auto">
-          <button onclick="p_queue_list_claimBorrow(${targetItemId}, '${q.asset_tag || ''}', ${q.id})" class="flex-1 sm:flex-none bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-bold rounded-xl px-4 py-2.5 shadow-sm transition-all cursor-pointer">
-            ⚡ ยืนยันยืมของชิ้นนี้เลย →
+
+        <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-emerald-200/70">
+          <button onclick="p_queue_list_claimBorrow(${targetItemId}, '${q.asset_tag || ''}', ${q.id})" class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-bold rounded-xl px-4 py-2.5 shadow-sm transition-all cursor-pointer flex items-center gap-1.5">
+            <span>⚡</span> ${claimed ? "ไปส่งคำขอยืม" : "ยืนยันยืมของชิ้นนี้เลย"} →
           </button>
-          <button onclick="p_queue_list_leaveQueue(${q.id})" class="bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 text-xs font-semibold rounded-xl px-3 py-2.5 cursor-pointer">
+          <button onclick="p_queue_list_leaveQueue(${q.id})" class="bg-white border border-gray-300 hover:bg-red-50 hover:text-red-600 hover:border-red-200 text-gray-700 text-xs font-semibold rounded-xl px-3.5 py-2.5 cursor-pointer ml-auto transition-all">
             สละสิทธิ์
           </button>
         </div>
       </div>`;
     }
+
     const est = getQueueEstimate(targetItemId, q.asset_tag, position);
     return `<div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-5 space-y-3.5">
       <div class="flex items-start justify-between gap-4">
         <div class="flex items-start gap-3.5">
-          <div class="text-3xl shrink-0 p-2 bg-gray-50 border border-gray-100 rounded-xl">${item?.image || '📦'}</div>
+          ${itemThumbHtml(item?.image, "w-14 h-14 rounded-xl object-cover border border-gray-200 bg-gray-50 shrink-0")}
           <div>
             <div class="flex items-center gap-2 flex-wrap">
-              <span class="font-bold text-sm text-gray-900">${item?.name || 'สิ่งของ'}</span>
+              <span class="font-bold text-sm text-gray-900">${item?.name || 'สิ่งของ'}</span><span class="map-tag">ITEM.image</span><span class="map-tag">ITEM.name</span>
               ${tagBadge}
             </div>
             <div class="flex items-center gap-2 mt-1">
               <span class="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
                 <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
-                ลำดับคิวของคุณ: <span class="font-bold text-amber-900">${position}</span> จากทั้งหมด ${itemQueue.length} คน
+                ลำดับคิวของคุณ: <span class="font-bold text-amber-900">${position}</span> จากทั้งหมด ${itemQueue.length} คน${mapCalc('QUEUE.joined_at, QUEUE.status', 'ลำดับตามเวลาเข้าคิว นับเฉพาะคิวที่ยังรออยู่')}
               </span>
               <span class="text-xs text-gray-400 font-normal hidden sm:inline">(รอผู้ยืมเดิมคืนของ)</span>
             </div>
@@ -118,11 +188,11 @@ function p_queue_list_render() {
           <div class="flex items-baseline gap-2 flex-wrap">
             <span class="text-xs font-bold text-blue-950">ประมาณการวันที่คาดว่าจะได้ยืม:</span>
             <span class="text-sm font-extrabold text-blue-700 font-mono tracking-tight bg-white px-2 py-0.5 rounded-lg border border-blue-200 shadow-2xs">
-              ${est.dateFormatted}
+              ${est.dateFormatted}${mapCalc('BORROW_ITEM.due_date, QUEUE.joined_at, EQUIPMENT.max_borrow_days', 'ประมาณจากกำหนดคืนของคนที่ยืมอยู่และลำดับคิว')}
             </span>
           </div>
           <div class="text-[11px] text-gray-600 mt-1.5 leading-relaxed">
-            ${est.isSpecialLongBorrow ? '<span class="inline-flex items-center gap-1 font-semibold text-amber-800 bg-amber-100/90 border border-amber-300 px-1.5 py-0.5 rounded text-[10px] mr-1">⚠️ ผู้ยืมปัจจุบันขอยืมนานพิเศษ</span>' : ''}
+            ${est.isSpecialLongBorrow ? '<span class="inline-flex items-center gap-1 font-semibold text-amber-800 bg-amber-100/90 border border-amber-300 px-1.5 py-0.5 rounded text-[10px] mr-1">⚠️ ผู้ยืมปัจจุบันขอยืมนานพิเศษ</span>' + mapCalc('BORROW_REQUEST.is_special', 'คำขอของผู้ยืมปัจจุบันเป็นกรณีพิเศษ') : ''}
             <span>${est.reasonNote}</span>
           </div>
           <p class="text-[10px] text-gray-400 mt-1 italic">
@@ -132,27 +202,69 @@ function p_queue_list_render() {
       </div>
     </div>`;
   }).join("");
+
+  if (hasNotified) {
+    p_queue_interval = setInterval(() => {
+      const qList = (db("queue") || []).filter(isHoldingQueue);
+      let expiredFound = false;
+
+      qList.forEach(q => {
+        const info = p_queue_list_getTimeInfo(q);
+        if (info.remainingMs <= 0) {
+          expiredFound = true;
+        } else {
+          const el = document.getElementById(`p_queue_timer_${q.id}`);
+          if (el) {
+            el.textContent = info.timeStr;
+            const parent = el.closest(".font-mono");
+            if (parent) {
+              parent.className = `mt-2.5 inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-mono font-bold border shadow-2xs ${info.colorClass}`;
+            }
+          }
+        }
+      });
+
+      if (expiredFound) {
+        p_queue_list_checkExpiredQueues();
+        p_queue_list_render();
+      }
+    }, 1000);
+  }
 }
 
 function p_queue_list_claimBorrow(itemId, assetTag, qid) {
-  // Clear cart and insert only this claimed queue item with asset_tag
-  dbSave("cart", [{ item_id: itemId, asset_tag: assetTag || null, qty: 1 }]);
+  // เพิ่มของที่ถึงคิวเข้าตะกร้า โดยคงรายการเดิมไว้
+  const cart = db("cart") || [];
+  if (!cart.some(c => c.item_id === itemId && (c.asset_tag || "") === (assetTag || ""))) {
+    cart.push({ item_id: itemId, asset_tag: assetTag || null, qty: 1 });
+    dbSave("cart", cart);
+  }
   // Update queue entry
   let queue = db("queue") || [];
   const q = queue.find(x => x.id === qid);
-  if (q) q.status = "CLAIMED";
+  if (q) {
+    q.status = "CLAIMED";
+    q.claimed_at = new Date().toISOString();
+  }
   dbSave("queue", queue);
   toastBanner("ถึงคิวของคุณแล้ว! กำลังพานำส่งคำขอยืม...");
   setTimeout(() => navigate("request-form"), 500);
 }
 
 function p_queue_list_leaveQueue(qid) {
-  if (!confirm("ยืนยันออกจากคิวนี้หรือไม่?")) return;
+  if (!confirm("ยืนยันสละสิทธิ์หรือออกจากคิวนี้หรือไม่?")) return;
   let queue = db("queue") || [];
   const q = queue.find(x => x.id === qid);
-  if (q) q.status = "CANCELLED";
-  dbSave("queue", queue);
-  toastBanner("ออกจากคิวสำเร็จ");
+  if (q) {
+    const wasActive = isHoldingQueue(q);
+    q.status = "CANCELLED";
+    q.cancelled_at = new Date().toISOString();
+    if (wasActive) {
+      promoteNextInQueue(q, queue);
+    }
+    dbSave("queue", queue);
+  }
+  toastBanner("ออกจากคิว/สละสิทธิ์สำเร็จ");
   p_queue_list_render();
 }
 </script>

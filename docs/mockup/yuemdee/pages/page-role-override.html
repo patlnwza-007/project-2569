@@ -47,15 +47,14 @@ function p_role_override_init() {
       document.getElementById("p_role_override_back-link").onclick = () => navigate("user-detail", {email: email});
       document.getElementById("p_role_override_content").innerHTML = `<div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 max-w-lg">
         <h1 class="text-lg font-bold text-gray-800 mb-1">กำหนดบทบาทพิเศษ (Role Override)</h1>
-        <p class="text-xs text-gray-500 mb-4 font-mono">อีเมล: <span class="font-bold text-gray-800">${email}</span></p>
-        <label class="text-sm font-semibold block mb-1 text-gray-700">บทบาทที่ต้องการกำหนด</label>
+        <p class="text-xs text-gray-500 mb-4 font-mono">อีเมล: <span class="font-bold text-gray-800">${email}</span><span class="map-tag">USER.email</span></p>
+        <label class="text-sm font-semibold block mb-1 text-gray-700">บทบาทที่ต้องการกำหนด<span class="map-tag">STAFF.is_override</span></label>
         <select id="p_role_override_f-role" class="border border-gray-300 rounded-xl px-3 py-2 mb-4 text-sm w-full bg-white focus:outline-none focus:ring-2 focus:ring-purple-300">
-          <option value="student">นักศึกษา</option>
-          <option value="staff">เจ้าหน้าที่</option>
+          <option value="staff">เจ้าหน้าที่ (ได้สิทธิ์ผู้ยืมควบคู่)</option>
         </select>
         <div class="flex items-center gap-2 pt-2 border-t border-gray-100">
           <button onclick="p_role_override_save('${email}')" class="bg-purple-600 hover:bg-purple-700 text-white text-sm font-semibold px-5 py-2 rounded-xl shadow-sm transition">บันทึก</button>
-          ${ov ? `<button onclick="p_role_override_cancelOverride('${email}')" class="bg-white hover:bg-gray-50 border border-gray-300 text-gray-700 text-sm font-semibold px-4 py-2 rounded-xl transition">ยกเลิก Override (กลับไปใช้บทบาท SSO)</button>` : ""}
+          ${ov ? `<button onclick="p_role_override_cancelOverride('${email}')" class="bg-white hover:bg-gray-50 border border-gray-300 text-gray-700 text-sm font-semibold px-4 py-2 rounded-xl transition">ยกเลิก Override (กลับไปใช้บทบาทเดิม)</button>` : ""}
         </div>
       </div>`;
       if (ov) document.getElementById("p_role_override_f-role").value = ov.role;
@@ -75,7 +74,7 @@ function p_role_override_init() {
       const ov = overrides.find(o => o.email === email);
       if (ov) ov.active = false;
       dbSave("role_overrides", overrides);
-      toastBanner("ยกเลิก Override แล้ว กลับไปใช้บทบาทอัตโนมัติจาก UBU SSO");
+      toastBanner("ยกเลิก Override แล้ว กลับไปใช้บทบาทเดิมที่ระบบกำหนด");
       setTimeout(() => navigate("user-detail", {email: email}), 700);
     }
 </script>

@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=Bai+Jamjuree:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        fontFamily: {
+          sans: ['Sarabun', 'Thonburi', 'Bai Jamjuree', 'Inter', 'sans-serif'],
+          heading: ['Sarabun', 'Thonburi', 'Space Grotesk', 'sans-serif'],
+          mono: ['IBM Plex Mono', 'monospace'],
+        }
+      }
+    }
+  }
+</script>
+<style>
+  html, body, button, input, select, textarea, div, p, span, h1, h2, h3, h4, h5, h6 {
+    font-family: 'Sarabun', 'Thonburi', 'Bai Jamjuree', 'Inter', sans-serif !important;
+  }
+  .font-mono, code, pre { font-family: 'IBM Plex Mono', monospace !important; }
+  .tab.active { border-bottom: 2px solid #2563eb; color: #2563eb; font-weight: 600; }
+  html, body { margin: 0; height: 100%; }
+</style>
+<title>YuemDee · borrowing</title>
+</head>
+<body class="bg-gray-50" onload="p_borrowing_init()">
+
+<div id="view-borrowing" class="w-full h-full overflow-y-auto p-4 md:p-6">
+  <div class="max-w-5xl mx-auto">
+    <h1 class="text-2xl font-bold text-gray-800">กำลังยืม</h1>
+    <p class="text-sm text-gray-500 mt-0.5 mb-4">ครุภัณฑ์และวัสดุคงทนที่ยังไม่คืน เรียงตามกำหนดคืน</p>
+
+    <div id="p_borrowing_views" class="inline-flex gap-1 bg-gray-100 rounded-lg p-1 mb-3"></div>
+
+    <div class="flex flex-wrap items-center gap-2 mb-4">
+      <div id="p_borrowing_tabs" class="flex flex-wrap gap-2"></div>
+      <input id="p_borrowing_q" oninput="p_borrowing_render()" placeholder="ค้นหาชื่อของ / รหัสครุภัณฑ์ / ชื่อผู้ยืม / เลขคำขอ"
+             class="flex-1 min-w-[240px] border border-gray-300 rounded-lg px-3 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+    </div>
+
+    <div id="p_borrowing_rows" class="space-y-3"></div>
+  </div>
+</div>
+
+<script src="../shared.js"></script>
+<script>
+let p_borrowing_tab = "all";
+let p_borrowing_view = "item";
+const P_BORROWING_TABS = [
+  { key: "all", label: "ทั้งหมด", test: () => true },
+  { key: "overdue", label: "เกินกำหนด", test: x => !x.it.pending_return && x.left < 0 },
+  { key: "special", label: "ยืมพิเศษ", test: x => !!x.req.is_special },
+];
+
+function p_borrowing_init() {
+  notifyParentPage("borrowing");
+  p_borrowing_render();
+}
+
+function p_borrowing_setTab(key) {
+  p_borrowing_tab = key;
+  p_borrowing_render();
+}
+
+function p_borrowing_esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+/* 1 แถว = 1 BORROW_ITEM ที่ต้องคืนและยังไม่คืน (วัสดุสิ้นเปลืองไม่มีกำหนดคืน จึงไม่แสดง) */
+function p_borrowing_all() {
+  const units = db("units") || [];
+  const rows = [];
+  (db("requests") || [])
+    .filter(r => r.status === "BORROWING" || r.status === "RETURN_PENDING")
+    .forEach(req => (req.items || []).forEach(it => {
+      const item = itemById(it.item_id);
+      const due = getBorrowItemDueDate(req, it);
+      if (!item || it.returned || !due) return;
+      const unit = item.type === "equipment"
+        ? units.find(u => u.asset_tag === it.asset_tag) || units.find(u => u.item_id === it.item_id && u.current_request_id === req.id)
+        : null;
+      rows.push({
+        req, it, item, due,
+        left: daysLeft(due),
+        assetTag: it.asset_tag || unit?.asset_tag || "",
+        borrower: studentById(req.student_id || req.user_id),
+      });
+    }));
+  return rows.sort((a, b) => a.due.localeCompare(b.due));
+}
+
+function p_borrowing_card(x) {
+  const tag = c => `<span class="map-tag">${c}</span>`;
+  const esc = p_borrowing_esc;
+  const { req, it, item, borrower } = x;
+  const late = !it.pending_return && x.left < 0;
+
+  const status = it.pending_return
+    ? `<span class="bg-amber-100 text-amber-800 text-xs font-bold px-2.5 py-0.5 rounded-full">รอตรวจรับคืน</span>`
+    : `<span class="bg-indigo-50 text-indigo-700 text-xs font-bold px-2.5 py-0.5 rounded-full">กำลังยืม</span>`;
+  const dueNote = it.pending_return
+    ? "แจ้งคืนแล้ว"
+    : x.left < 0 ? `เกิน ${-x.left} วัน` : x.left === 0 ? "ครบกำหนดวันนี้" : `อีก ${x.left} วัน`;
+  const location = it.current_location
+    ? `<p class="font-semibold text-gray-800">📍 ${esc(it.current_location)}${tag("BORROW_ITEM.current_location")}</p>
+       <p class="text-gray-400">แจ้งเมื่อ ${it.moved_at || "-"}${tag("BORROW_ITEM.moved_at")}</p>`
+    : `<p class="text-gray-500">ยังไม่แจ้งย้าย${tag("BORROW_ITEM.current_location")}</p>
+       <p class="text-gray-400">ที่ตั้งประจำ: ${esc(item.location || "-")}${tag("ITEM.location")}</p>`;
+
+  return `<div class="bg-white rounded-2xl border ${late ? "border-red-300" : "border-gray-200"} shadow-sm p-4">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div class="flex items-center gap-3">
+        ${itemThumbHtml(item.image, "w-12 h-12 rounded-xl object-cover border border-gray-200 shrink-0")}${tag("ITEM.image")}
+        <div>
+          <p class="font-bold text-sm text-gray-900">${esc(item.name)}${tag("ITEM.name")}</p>
+          <p class="text-xs text-gray-500">
+            ${x.assetTag ? `<span class="font-mono">${x.assetTag}</span>${tag("EQUIPMENT.asset_tag")} · ` : ""}จำนวน ${it.qty || 1}${tag("BORROW_ITEM.qty")} ${item.unit || "ชิ้น"}${tag("ITEM.unit")}
+          </p>
+        </div>
+      </div>
+      ${status}${mapCalc('BORROW_REQUEST.status, RETURN_ITEM.borrow_item_id', 'รอตรวจรับคืนเมื่ออยู่ในใบแจ้งคืน')}
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mt-3 pt-3 border-t border-gray-100 text-xs">
+      <div>
+        <p class="text-gray-400 font-semibold">ผู้ยืม</p>
+        <p class="font-semibold text-gray-800">${esc(borrower?.name || req.student_id)}${tag("USER.name")}</p>
+        <p class="text-gray-500">📞 ${borrower?.phone || "-"}${tag("USER.phone")}</p>
+        <p class="text-gray-500">${esc(borrower?.email || "-")}${tag("USER.email")}</p>
+      </div>
+      <div>
+        <p class="text-gray-400 font-semibold">กำหนดคืน</p>
+        <p class="font-bold ${late ? "text-red-600" : "text-gray-800"}">${x.due}${tag("BORROW_ITEM.due_date")}</p>
+        <p class="${late ? "text-red-600 font-bold" : "text-gray-500"}">${dueNote}${mapCalc('BORROW_ITEM.due_date, RETURN_ITEM.borrow_item_id', 'นับวันจากกำหนดคืน หรือแจ้งคืนแล้ว')}</p>
+        <p class="text-gray-400 mt-1">ปล่อยของ ${req.approved_at || "-"}${tag("BORROW_REQUEST.approved_at")}</p>
+      </div>
+      <div>
+        <p class="text-gray-400 font-semibold">ที่อยู่ปัจจุบัน</p>
+        ${location}
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-3 mt-3 text-xs">
+      <span class="font-mono text-gray-500">คำขอ #${req.id}${tag("BORROW_REQUEST.id")}</span>
+      ${req.is_special ? `<span class="bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full font-semibold">⚡ ยืมพิเศษ${tag("BORROW_REQUEST.is_special")}</span>` : ""}
+      ${it.initial_photo ? `<a href="${it.initial_photo}" target="_blank" class="text-blue-600 hover:underline">📷 รูปก่อนยืม</a>${tag("BORROW_ITEM.initial_photo")}` : ""}
+      <a href="javascript:void(0)" onclick="navigate('history-detail', { id: ${req.id} })" class="ml-auto text-blue-600 font-semibold hover:underline">ดูรายละเอียดคำขอ →</a>
+    </div>
+  </div>`;
+}
+
+function p_borrowing_setView(view) {
+  p_borrowing_view = view;
+  p_borrowing_render();
+}
+
+/* มุมมองรายบุคคล: จัดกลุ่มแถวที่ผ่านแท็บ/ค้นหาแล้วตามผู้ยืม คนที่มีของเกินกำหนดขึ้นก่อน */
+function p_borrowing_people(rows) {
+  const groups = new Map();
+  rows.forEach(x => {
+    const id = x.req.student_id || x.req.user_id;
+    if (!groups.has(id)) groups.set(id, { id, borrower: x.borrower, rows: [], late: 0 });
+    const g = groups.get(id);
+    g.rows.push(x);
+    if (!x.it.pending_return && x.left < 0) g.late++;
+  });
+  return [...groups.values()].sort((a, b) => (b.late > 0) - (a.late > 0) || a.rows[0].due.localeCompare(b.rows[0].due));
+}
+
+function p_borrowing_personCard(g) {
+  const tag = c => `<span class="map-tag">${c}</span>`;
+  const esc = p_borrowing_esc;
+  const items = g.rows.map(x => {
+    const late = !x.it.pending_return && x.left < 0;
+    const note = x.it.pending_return
+      ? "รอตรวจรับคืน"
+      : x.left < 0 ? `เกิน ${-x.left} วัน` : x.left === 0 ? "ครบกำหนดวันนี้" : `อีก ${x.left} วัน`;
+    return `<li class="flex flex-wrap items-center justify-between gap-2 py-2">
+      <span>${esc(x.item.name)}${tag("ITEM.name")}
+        ${x.assetTag ? `<span class="font-mono text-gray-500">${x.assetTag}</span>${tag("EQUIPMENT.asset_tag")}` : ""}
+        · ${x.it.qty || 1}${tag("BORROW_ITEM.qty")} ${x.item.unit || "ชิ้น"}${tag("ITEM.unit")}</span>
+      <span class="flex flex-wrap items-center gap-2">
+        <span class="font-mono ${late ? "text-red-600 font-bold" : "text-gray-700"}">${x.due}</span>${tag("BORROW_ITEM.due_date")}
+        <span class="${late ? "text-red-600 font-bold" : "text-gray-500"}">${note}${mapCalc('BORROW_ITEM.due_date, RETURN_ITEM.borrow_item_id', 'นับวันจากกำหนดคืน หรือแจ้งคืนแล้ว')}</span>
+        <a href="javascript:void(0)" onclick="navigate('history-detail', { id: ${x.req.id} })" class="text-blue-600 hover:underline">คำขอ #${x.req.id}</a>${tag("BORROW_REQUEST.id")}
+      </span>
+    </li>`;
+  }).join("");
+
+  return `<div class="bg-white rounded-2xl border ${g.late ? "border-red-300" : "border-gray-200"} shadow-sm p-4 text-xs">
+    <div class="flex flex-wrap items-start justify-between gap-2">
+      <div>
+        <p class="font-bold text-sm text-gray-800">${esc(g.borrower?.name || g.id)}${tag("USER.name")}</p>
+        <p class="text-gray-500">📞 ${g.borrower?.phone || "-"}${tag("USER.phone")} · ${esc(g.borrower?.email || "-")}${tag("USER.email")}</p>
+      </div>
+      <p class="font-semibold text-gray-700">${g.rows.length} รายการ${g.late ? ` <span class="text-red-600">· เกินกำหนด ${g.late}</span>` : ""}${mapCalc('BORROW_ITEM.id, BORROW_ITEM.due_date', 'นับรายการที่ยังไม่คืนและที่เกินกำหนดของคนนี้')}</p>
+    </div>
+    <ul class="divide-y divide-gray-100 mt-2">${items}</ul>
+  </div>`;
+}
+
+function p_borrowing_render() {
+  const all = p_borrowing_all();
+
+  document.getElementById("p_borrowing_tabs").innerHTML = P_BORROWING_TABS.map(t => `
+    <button type="button" onclick="p_borrowing_setTab('${t.key}')"
+      class="text-sm px-3 py-1.5 rounded-lg border cursor-pointer ${p_borrowing_tab === t.key ? "bg-blue-600 border-blue-600 text-white font-semibold" : "bg-white border-gray-200 text-gray-700 hover:bg-gray-50"}">
+      ${t.label} (${all.filter(t.test).length})
+    </button>`).join("") + mapCalc('BORROW_ITEM.due_date, BORROW_REQUEST.status, RETURN_ITEM.borrow_item_id', 'นับรายชิ้นที่ยังไม่คืนตามแท็บ');
+
+  const q = document.getElementById("p_borrowing_q").value.trim().toLowerCase();
+  const tab = P_BORROWING_TABS.find(t => t.key === p_borrowing_tab);
+  const rows = all.filter(tab.test).filter(x => !q || [x.item.name, x.assetTag, x.borrower?.name, String(x.req.id)]
+    .some(v => (v || "").toLowerCase().includes(q)));
+
+  document.getElementById("p_borrowing_views").innerHTML = [["item", "รายชิ้น"], ["person", "รายบุคคล"]].map(([key, label]) => `
+    <button type="button" onclick="p_borrowing_setView('${key}')"
+      class="text-sm px-4 py-1 rounded-md cursor-pointer ${p_borrowing_view === key ? "bg-white shadow-sm font-semibold text-blue-700" : "text-gray-600"}">${label}</button>`).join("");
+
+  document.getElementById("p_borrowing_rows").innerHTML = (p_borrowing_view === "person"
+    ? p_borrowing_people(rows).map(p_borrowing_personCard)
+    : rows.map(p_borrowing_card)).join("")
+    || `<div class="bg-white rounded-2xl border border-dashed border-gray-300 p-10 text-center text-sm text-gray-500">ไม่มีรายการ</div>`;
+}
+</script>
+</body>
+</html>

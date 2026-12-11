@@ -1,7 +1,7 @@
 /* ============================================================================
  * YuemDee · shared.js
  * Mock data + localStorage helpers + session/role helpers ใช้ร่วมกันทุกหน้า
- * ระบบจริง: Django ORM + session (UBU Single Sign-On @ubu.ac.th)
+ * ระบบจริง: Django ORM + session (เข้าสู่ระบบด้วย Google)
  *
  * ใช้ร่วมกันโดย: index.html (shell) และทุกไฟล์ใน pages/*.html
  * โหลดผ่าน: <script src="shared.js"></script> (จาก index.html) หรือ
@@ -11,14 +11,6 @@
 const LS_PREFIX = "yuemdee_";
 
 /* ---------------------------- Seed Mock Data ---------------------------- */
-
-const SEED_CATEGORIES = [
-  { id: 1, name: "โสตทัศนูปกรณ์" },
-  { id: 2, name: "เครื่องมือช่าง" },
-  { id: 3, name: "เครื่องเขียน/วัสดุสิ้นเปลือง" },
-  { id: 4, name: "อุปกรณ์ไฟฟ้า" },
-  { id: 5, name: "เสียง/ไมโครโฟน" },
-];
 
 const SEED_ROOMS = [
   {
@@ -86,102 +78,254 @@ const SEED_ITEM_STATUSES = ["พร้อมให้ยืม", "ชำรุ�
 
 // type: "material" (วัสดุสิ้นเปลือง เบิกใช้แล้วหมดไป ไม่ต้องคืน) | "durable_material" (วัสดุคงทน ยืม-คืน นับจำนวนรวม) | "equipment" (ครุภัณฑ์ ยืม-คืน มีรหัสประจำชิ้น)
 const SEED_ITEMS = [
-  { id: 1, name: "โปรเจกเตอร์ Epson EB-X400", type: "equipment", category_id: 1, category: "โสตทัศนูปกรณ์", position_id: 1, location: "ห้อง EN6-101 · ตู้ A1 ชั้น 2", qty_total: 3, qty_available: 2, max_borrow_days: 7, fine_rate_per_day: 20, base_status: "พร้อมให้ยืม", image: "📽️", price: 18500, unit: "เครื่อง" },
-  { id: 2, name: "กล้อง DSLR Canon EOS 200D", type: "equipment", category_id: 1, category: "โสตทัศนูปกรณ์", position_id: 6, location: "ห้อง EN6-302 · ตู้ M1 ชั้น 3", qty_total: 2, qty_available: 1, max_borrow_days: 5, fine_rate_per_day: 20, base_status: "พร้อมให้ยืม", image: "📷", price: 23900, unit: "เครื่อง" },
-  { id: 3, name: "ขาตั้งกล้อง Tripod", type: "equipment", category_id: 1, category: "โสตทัศนูปกรณ์", position_id: 2, location: "ห้อง EN6-101 · ตู้ A2 ชั้น 2", qty_total: 5, qty_available: 4, max_borrow_days: 5, fine_rate_per_day: 20, base_status: "พร้อมให้ยืม", image: "🎥", price: 2500, unit: "ตัว" },
-  { id: 4, name: "สาย HDMI 5 เมตร", type: "durable_material", category_id: 4, category: "อุปกรณ์ไฟฟ้า", position_id: 3, location: "ห้อง EN6-101 · ตู้ A1 ชั้น 1", qty_total: 20, qty_available: 12, max_borrow_days: 7, fine_rate_per_day: 10, base_status: "พร้อมให้ยืม", image: "🔌", price: 350, unit: "เส้น" },
-  { id: 5, name: "มัลติมิเตอร์", type: "equipment", category_id: 2, category: "เครื่องมือช่าง", position_id: 5, location: "ห้อง EN6-205 · ตู้ E1 ชั้น 2", qty_total: 4, qty_available: 3, max_borrow_days: 3, fine_rate_per_day: 20, base_status: "พร้อมให้ยืม", image: "🔧", price: 1200, unit: "เครื่อง" },
-  { id: 6, name: "หัวแร้งบัดกรี", type: "equipment", category_id: 2, category: "เครื่องมือช่าง", position_id: 5, location: "ห้อง EN6-205 · ตู้ E1 ชั้น 2", qty_total: 6, qty_available: 6, max_borrow_days: 3, fine_rate_per_day: 20, base_status: "พร้อมให้ยืม", image: "🛠️", price: 450, unit: "ชุด" },
-  { id: 7, name: "กระดาษ A4 80 แกรม", type: "material", category_id: 3, category: "เครื่องเขียน/วัสดุสิ้นเปลือง", position_id: 4, location: "ห้อง EN6-101 · ตู้ B1 ชั้น 2", qty_total: 100, qty_available: 45, max_borrow_days: null, fine_rate_per_day: null, base_status: "พร้อมให้ยืม", image: "📄", price: 135, unit: "รีม" },
-  { id: 8, name: "ปากกาเคมี", type: "material", category_id: 3, category: "เครื่องเขียน/วัสดุสิ้นเปลือง", position_id: 4, location: "ห้อง EN6-101 · ตู้ B1 ชั้น 2", qty_total: 50, qty_available: 10, max_borrow_days: null, fine_rate_per_day: null, base_status: "พร้อมให้ยืม", image: "🖊️", price: 30, unit: "ด้าม" },
-  { id: 9, name: "ไมโครโฟนไร้สาย", type: "equipment", category_id: 5, category: "เสียง/ไมโครโฟน", position_id: 7, location: "ห้อง EN6-302 · ตู้ M1 ชั้น 2", qty_total: 3, qty_available: 0, max_borrow_days: 3, fine_rate_per_day: 20, base_status: "พร้อมให้ยืม", image: "🎤", price: 6500, unit: "ชุด" },
-  { id: 10, name: "ลำโพงพกพา Bluetooth", type: "equipment", category_id: 5, category: "เสียง/ไมโครโฟน", position_id: 7, location: "ห้อง EN6-302 · ตู้ M1 ชั้น 2", qty_total: 4, qty_available: 2, max_borrow_days: 5, fine_rate_per_day: 20, base_status: "พร้อมให้ยืม", image: "🔊", price: 3200, unit: "ตัว" },
-  { id: 11, name: "ชุดเครื่องมือช่าง", type: "equipment", category_id: 2, category: "เครื่องมือช่าง", position_id: 5, location: "ห้อง EN6-205 · ตู้ E1 ชั้น 2", qty_total: 3, qty_available: 1, max_borrow_days: 5, fine_rate_per_day: 20, base_status: "พร้อมให้ยืม", image: "🧰", price: 4500, unit: "ชุด" },
-  { id: 12, name: "แบตเตอรี่ AA", type: "material", category_id: 4, category: "อุปกรณ์ไฟฟ้า", position_id: 4, location: "ห้อง EN6-101 · ตู้ B1 ชั้น 2", qty_total: 60, qty_available: 60, max_borrow_days: null, fine_rate_per_day: null, base_status: "พร้อมให้ยืม", image: "🔋", price: 120, unit: "แพ็ค" },
-  { id: 13, name: "เครื่องฉายทึบแสง (Overhead)", type: "equipment", category_id: 1, category: "โสตทัศนูปกรณ์", position_id: 2, location: "ห้อง EN6-101 · ตู้ A2 ชั้น 2", qty_total: 1, qty_available: 0, max_borrow_days: 7, fine_rate_per_day: 20, base_status: "ไม่พร้อมใช้งาน", image: "📽️", price: 15000, unit: "เครื่อง" },
-  { id: 14, name: "ปลั๊กพ่วงสายไฟ 10 เมตร", type: "durable_material", category_id: 4, category: "อุปกรณ์ไฟฟ้า", position_id: 3, location: "ห้อง EN6-101 · ตู้ A1 ชั้น 1", qty_total: 15, qty_available: 10, max_borrow_days: 7, fine_rate_per_day: 10, base_status: "พร้อมให้ยืม", image: "🔌", price: 490, unit: "ชุด" },
-  { id: 15, name: "สายแปลงสัญญาณ Type-C to HDMI/VGA", type: "durable_material", category_id: 4, category: "อุปกรณ์ไฟฟ้า", position_id: 3, location: "ห้อง EN6-101 · ตู้ A1 ชั้น 1", qty_total: 10, qty_available: 8, max_borrow_days: 5, fine_rate_per_day: 10, base_status: "พร้อมให้ยืม", image: "💻", price: 590, unit: "อัน" },
-  { id: 16, name: "จอคอมพิวเตอร์ Dell 24 นิ้ว (Full HD)", type: "equipment", category_id: 1, category: "โสตทัศนูปกรณ์", position_id: 1, location: "ห้อง EN6-101 · ตู้ A1 ชั้น 2", qty_total: 3, qty_available: 1, max_borrow_days: 14, fine_rate_per_day: 20, base_status: "พร้อมให้ยืม", image: "🖥️", price: 6900, unit: "เครื่อง" },
+  { id: 1, name: "โปรเจกเตอร์ Epson EB-X400", type: "equipment", position_id: 1, location: "ห้อง EN6-101 · ตู้ A1 ชั้น 2", custodian: "นายสมศักดิ์ รักงาน (เจ้าหน้าที่พัสดุ)", qty_total: 2, qty_available: 1, max_borrow_days: 7, fine_rate_per_day: 20, base_status: "พร้อมให้ยืม", image: "https://images.unsplash.com/photo-1535016120720-40c646be5580?w=400", price: 18500, unit: "เครื่อง" },
+  { id: 2, name: "กล้อง DSLR Canon EOS 200D", type: "equipment", position_id: 6, location: "ห้อง EN6-302 · ตู้ M1 ชั้น 3", custodian: "อ.สมหญิง ดูแลดี (อาจารย์ประจำสาขา)", qty_total: 2, qty_available: 1, max_borrow_days: 5, fine_rate_per_day: 20, base_status: "พร้อมให้ยืม", image: "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=400", price: 23900, unit: "เครื่อง" },
+  { id: 3, name: "ขาตั้งกล้อง Tripod", type: "equipment", position_id: 2, location: "ห้อง EN6-101 · ตู้ A2 ชั้น 2", custodian: "นายสมศักดิ์ รักงาน (เจ้าหน้าที่พัสดุ)", qty_total: 2, qty_available: 1, max_borrow_days: 5, fine_rate_per_day: 20, base_status: "พร้อมให้ยืม", image: "https://images.unsplash.com/photo-1584714268709-c3dd9c92b378?w=400", price: 2500, unit: "ตัว" },
+  { id: 4, name: "สาย HDMI 5 เมตร", type: "durable_material", position_id: 3, location: "ห้อง EN6-101 · ตู้ A1 ชั้น 1", custodian: "นายสมศักดิ์ รักงาน (เจ้าหน้าที่พัสดุ)", qty_total: 10, qty_available: 6, max_borrow_days: 7, fine_rate_per_day: 10, base_status: "พร้อมให้ยืม", image: "https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=400", price: 350, unit: "เส้น" },
+  { id: 5, name: "มัลติมิเตอร์ดิจิทัล", type: "equipment", position_id: 5, location: "ห้อง EN6-205 · ตู้ E1 ชั้น 2", custodian: "นายวิชาญ ช่างทอง (เจ้าหน้าที่ห้องแล็บ)", qty_total: 2, qty_available: 1, max_borrow_days: 3, fine_rate_per_day: 20, base_status: "พร้อมให้ยืม", image: "https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=400", price: 1200, unit: "เครื่อง" },
+  { id: 7, name: "กระดาษ A4 80 แกรม", type: "material", position_id: 4, location: "ห้อง EN6-101 · ตู้ B1 ชั้น 2", custodian: "นางสาวพัชรี พัสดุ (เจ้าหน้าที่คลัง)", qty_total: 50, qty_available: 35, max_borrow_days: null, fine_rate_per_day: null, base_status: "พร้อมให้ยืม", image: "https://images.unsplash.com/photo-1586075010923-2dd4570fb338?w=400", price: 135, unit: "รีม" },
+  { id: 10, name: "ลำโพงพกพา Bluetooth", type: "equipment", position_id: 7, location: "ห้อง EN6-302 · ตู้ M1 ชั้น 2", custodian: "อ.สมหญิง ดูแลดี (อาจารย์ประจำสาขา)", qty_total: 2, qty_available: 1, max_borrow_days: 5, fine_rate_per_day: 20, base_status: "พร้อมให้ยืม", image: "https://images.unsplash.com/photo-1545454675-3531b543be5d?w=400", price: 3200, unit: "ตัว" },
+  { id: 16, name: "จอคอมพิวเตอร์ Dell 24 นิ้ว (Full HD)", type: "equipment", position_id: 1, location: "ห้อง EN6-101 · ตู้ A1 ชั้น 2", custodian: "นายสมศักดิ์ รักงาน (เจ้าหน้าที่พัสดุ)", qty_total: 2, qty_available: 1, max_borrow_days: 14, fine_rate_per_day: 20, base_status: "พร้อมให้ยืม", image: "https://images.unsplash.com/photo-1527443224154-c4a3942d3acf?w=400", price: 6900, unit: "เครื่อง" },
 ];
 
 const SEED_STUDENTS = [
-  { id: "S001", name: "สมชาย ใจดี", email: "s001@ubu.ac.th", phone: "0812345678", first_login: "2026-06-01 09:12", last_login: "2026-07-22 14:03", blocked: false, block_reason: "" },
-  { id: "S002", name: "สมหญิง มีดี", email: "s002@ubu.ac.th", phone: "0898765432", first_login: "2026-06-03 10:00", last_login: "2026-07-20 08:40", blocked: true, block_reason: "ค้างคืนครุภัณฑ์เกินกำหนดหลายครั้ง" },
-  { id: "S003", name: "วิชัย ตั้งใจ", email: "s003@ubu.ac.th", phone: "", first_login: "2026-07-01 11:20", last_login: "2026-07-21 16:10", blocked: false, block_reason: "" },
+  { id: "S001", name: "สมชาย ใจดี", email: "s001@example.com", phone: "0812345678", first_login: "2026-06-01 09:12", last_login: "2026-07-22 14:03", blocked: false, block_reason: "" },
+  { id: "S002", name: "สมหญิง มีดี", email: "s002@example.com", phone: "0898765432", first_login: "2026-06-03 10:00", last_login: "2026-07-20 08:40", blocked: true, block_reason: "ค้างคืนครุภัณฑ์เกินกำหนดหลายครั้ง" },
+  { id: "S003", name: "วิชัย ตั้งใจ", email: "s003@example.com", phone: "0823456789", first_login: "2026-07-01 11:20", last_login: "2026-07-21 16:10", blocked: false, block_reason: "", staff_requested: true, staff_reason: "ผู้ช่วยดูแลห้องปฏิบัติการคอมพิวเตอร์ ตึก EN6", staff_request_status: "PENDING", staff_requested_at: "2026-07-21 16:20" },
 ];
 
 const SEED_STAFFS = [
-  { id: "T001", name: "อ.สมหญิง ดูแลดี", email: "staff1@ubu.ac.th" },
+  { id: "T001", name: "อ.สมหญิง ดูแลดี", email: "staff1@example.com", phone: "0891112222" },
+  { id: "T002", name: "สมชาย ใจดี", email: "s001@example.com", phone: "0812345678" },
 ];
 
 const SEED_ADMINS = [
   { id: "A001", name: "ผู้ดูแลระบบ (Django Superuser)", username: "admin", email: "admin@localhost" },
 ];
 
-const SEED_WHITELIST_STUDENT = ["s001@ubu.ac.th", "s002@ubu.ac.th", "s003@ubu.ac.th"];
-const SEED_WHITELIST_STAFF = ["staff1@ubu.ac.th"];
+const SEED_WHITELIST_STUDENT = ["s001@example.com", "s002@example.com", "s003@example.com"];
+const SEED_WHITELIST_STAFF = ["staff1@example.com"];
 
-const SEED_ADMIN_BLOCKED_EMAILS = []; // บัญชีที่ถูกแอดมินระงับสิทธิ์การเข้าสู่ระบบทั้งหมด (ต่างจาก student.blocked ที่จำกัดเฉพาะการยืม)
 
 const SEED_ROLE_OVERRIDES = [
-  { email: "s004@ubu.ac.th", role: "staff", active: true },
+  { email: "s004@example.com", role: "staff", active: true },
 ];
 
-// สถานะคำขอ: PENDING (รอตรวจของหน้าเคาน์เตอร์), BORROWING (กำลังยืม), REJECTED,
+// สถานะคำขอ: PENDING (รอตรวจของหน้าเคาน์เตอร์), BORROWING (กำลังยืม), RETURN_PENDING (รอเจ้าหน้าที่ตรวจรับคืน), REJECTED,
 // RETURNED (คืนสำเร็จ), ISSUED, CANCELLED
 const SEED_REQUESTS = [
   {
     id: 105,
     student_id: "S001",
     items: [
-      { item_id: 16, qty: 1, asset_tag: "UBU-EQ-016-01", current_location: "ตึก EN6 ชั้น 2 ห้องพักสาขา EN6-204 (โต๊ะโครงงาน 1)", moved_at: "2026-07-22 10:15" },
-      { item_id: 16, qty: 1, asset_tag: "UBU-EQ-016-02", current_location: "หอพักนักศึกษาใน ม.อุบลฯ (ย้ายชั่วคราวหนีน้ำท่วม)", moved_at: "2026-07-23 08:20" },
-      { item_id: 14, qty: 2, current_location: "ตึก EN6 ชั้น 2 ห้องพักสาขา EN6-204", moved_at: "2026-07-22 10:15" }
+      { item_id: 16, qty: 1, asset_tag: "UBU-EQ-016-01", due_date: "2026-08-05", current_location: "ตึก EN6 ชั้น 2 ห้องพักสาขา EN6-204 (โต๊ะโครงงาน 1)", moved_at: "2026-07-22 10:15" },
+      { item_id: 4, qty: 2, due_date: "2026-07-29", current_location: "ตึก EN6 ชั้น 2 ห้องพักสาขา EN6-204", moved_at: "2026-07-22 10:15" }
     ],
-    use_date: "2026-07-22",
     status: "BORROWING",
     created_at: "2026-07-22 09:00",
-    approved_at: "2026-07-22 09:30",
+    approved_by: "T001", approved_at: "2026-07-22 09:30",
     due_date: "2026-08-05",
     reject_reason: ""
   },
-  { id: 101, student_id: "S001", items: [{ item_id: 1, qty: 1, initial_photo: "https://images.unsplash.com/photo-1517841905240-472988babdf9?w=300" }, { item_id: 4, qty: 2 }, { item_id: 3, qty: 1 }], use_date: "2026-07-30", status: "PENDING", created_at: "2026-07-23 08:30", approved_at: null, reject_reason: "", pickup_photo: "https://images.unsplash.com/photo-1517841905240-472988babdf9?w=300" },
-  { id: 103, student_id: "S002", items: [{ item_id: 2, qty: 1, asset_tag: "UBU-EQ-002-01", current_location: "ห้องสโมสรนักศึกษา ชั้น 1 ตึก EN6", moved_at: "2026-07-15 10:00" }], use_date: "2026-07-15", status: "BORROWING", created_at: "2026-07-12 09:00", approved_at: "2026-07-13 09:00", due_date: "2026-08-02", reject_reason: "" },
+  // ตัวอย่างที่ 1: คำขอแจ้งคืนปกติตามกำหนดเวลา (ทั้งครุภัณฑ์และวัสดุคงทน)
+  {
+    id: 106,
+    student_id: "S003",
+    items: [
+      {
+        item_id: 3,
+        qty: 1,
+        asset_tag: "UBU-EQ-003-04",
+        due_date: "2026-07-25",
+        initial_photo: "https://images.unsplash.com/photo-1584714268709-c3dd9c92b378?w=400",
+        current_location: "ห้องสตูดิโอ EN6-302",
+        moved_at: "2026-07-20 13:00",
+        returned: false,
+        pending_return: true,
+        pending_condition: "normal",
+        pending_qty: 1,
+        pending_photo: "https://images.unsplash.com/photo-1584714268709-c3dd9c92b378?w=500"
+      },
+      {
+        item_id: 4,
+        qty: 2,
+        due_date: "2026-07-27",
+        current_location: "ห้องสตูดิโอ EN6-302",
+        moved_at: "2026-07-20 13:00",
+        returned: false,
+        pending_return: true,
+        pending_condition: "normal",
+        pending_qty: 2,
+        pending_photo: "https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=500"
+      }
+    ],
+    status: "RETURN_PENDING",
+    created_at: "2026-07-20 09:00",
+    approved_by: "T001", approved_at: "2026-07-20 09:20",
+    updated_at: "2026-07-23 10:15",
+    due_date: "2026-07-25",
+    reject_reason: ""
+  },
+  // ตัวอย่างที่ 2: คำขอแจ้งคืนที่เกินกำหนดคืน (Overdue 3 วัน) + เคยคืนบางส่วนแล้ว (1/3 ชิ้น) + มีแจ้งสภาพชำรุด
   {
     id: 104,
     student_id: "S001",
     items: [
-      { item_id: 5, qty: 1, asset_tag: "UBU-EQ-005-01", initial_photo: "https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=300", current_location: "ตึก EN6 ชั้น 2 ห้องพักสาขา EN6-204", moved_at: "2026-07-16 09:30", returned: false },
-      { item_id: 6, qty: 1, asset_tag: "UBU-EQ-006-01", initial_photo: "https://images.unsplash.com/photo-1581092335397-9583fe92d232?w=300", current_location: "ตึก EN6 ชั้น 2 ห้องพักสาขา EN6-204", moved_at: "2026-07-16 09:30", returned: true, returned_qty: 1 },
-      { item_id: 10, qty: 1, asset_tag: "UBU-EQ-010-01", initial_photo: "https://images.unsplash.com/photo-1545454675-3531b543be5d?w=300", current_location: "หอพักสุขใจ ซ.2 ต.เมืองศรีไค (ย้ายหนีน้ำท่วม)", moved_at: "2026-07-22 18:45", returned: false }
+      {
+        item_id: 5,
+        qty: 1,
+        asset_tag: "UBU-EQ-005-01",
+        due_date: "2026-07-20",
+        initial_photo: "https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=300",
+        current_location: "ตึก EN6 ชั้น 2 ห้องพักสาขา EN6-204",
+        moved_at: "2026-07-16 09:30",
+        returned: false,
+        pending_return: true,
+        pending_condition: "normal",
+        pending_qty: 1,
+        pending_photo: "https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=500"
+      },
+      {
+        item_id: 4,
+        qty: 1,
+        due_date: "2026-07-19",
+        initial_photo: "https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=300",
+        current_location: "ตึก EN6 ชั้น 2 ห้องพักสาขา EN6-204",
+        moved_at: "2026-07-16 09:30",
+        returned: true,
+        qty_returned: 1,
+        returned_qty: 1,
+        returned_at: "2026-07-19 14:00"
+      },
+      {
+        item_id: 10,
+        qty: 1,
+        asset_tag: "UBU-EQ-010-01",
+        due_date: "2026-07-21",
+        initial_photo: "https://images.unsplash.com/photo-1545454675-3531b543be5d?w=300",
+        current_location: "หอพักสุขใจ ซ.2 ต.เมืองศรีไค (ย้ายหนีน้ำท่วม)",
+        moved_at: "2026-07-22 18:45",
+        returned: false,
+        pending_return: true,
+        pending_condition: "damaged",
+        pending_qty: 1,
+        pending_photo: "https://images.unsplash.com/photo-1545454675-3531b543be5d?w=500",
+        pending_note: "ปุ่มเพิ่มเสียงด้านบนกดติดยาก น่าจะเกิดจากความชื้นตอนฝนตกครับ"
+      }
     ],
-    use_date: "2026-07-16",
-    status: "BORROWING",
+    status: "RETURN_PENDING",
     created_at: "2026-07-15 09:00",
-    approved_at: "2026-07-15 13:00",
+    approved_by: "T001", inspected_by: "T001", approved_at: "2026-07-15 13:00",
+    updated_at: "2026-07-23 11:05",
     due_date: "2026-07-20",
+    return_summary: "คืนแล้วบางส่วน (1/3 ชิ้น)",
     reject_reason: ""
   },
-  { id: 107, student_id: "S001", items: [{ item_id: 3, qty: 1 }], use_date: "2026-06-10", status: "RETURNED", created_at: "2026-06-05 09:00", approved_at: "2026-06-05 13:00", due_date: "2026-06-13", returned_at: "2026-06-12 15:00", reject_reason: "" },
-  { id: 108, student_id: "S001", items: [{ item_id: 7, qty: 5 }], use_date: null, status: "ISSUED", created_at: "2026-06-01 09:00", approved_at: "2026-06-01 13:00", reject_reason: "" },
-  { id: 109, student_id: "S002", items: [{ item_id: 9, qty: 1 }], use_date: "2026-07-01", status: "REJECTED", created_at: "2026-06-28 09:00", approved_at: null, reject_reason: "อุปกรณ์ไม่เพียงพอในช่วงเวลาที่ขอ" },
-  { id: 110, student_id: "S001", items: [{ item_id: 8, qty: 3 }], use_date: null, status: "CANCELLED", created_at: "2026-07-05 09:00", approved_at: null, reject_reason: "" },
+  { id: 101, student_id: "S001", items: [{ item_id: 1, qty: 1, initial_photo: "https://images.unsplash.com/photo-1535016120720-40c646be5580?w=300" }, { item_id: 4, qty: 2 }, { item_id: 3, qty: 1 }], status: "PENDING", created_at: "2026-07-23 08:30", approved_at: null, reject_reason: "", pickup_photo: "https://images.unsplash.com/photo-1535016120720-40c646be5580?w=300" },
+  { id: 103, student_id: "S002", items: [{ item_id: 2, qty: 1, asset_tag: "UBU-EQ-002-01", due_date: "2026-08-02", current_location: "ห้องสโมสรนักศึกษา ชั้น 1 ตึก EN6", moved_at: "2026-07-15 10:00" }], status: "BORROWING", created_at: "2026-07-12 09:00", approved_by: "T001", approved_at: "2026-07-13 09:00", due_date: "2026-08-02", reject_reason: "" },
+  // ตัวอย่างที่ 3: รายการที่คืนแล้วแต่ยังค้างชำระค่าปรับและค่าชดใช้ของสูญหาย (แสดงในแท็บ ค้างชำระ)
+  {
+    id: 111,
+    student_id: "S002",
+    items: [
+      { item_id: 4, qty: 1, due_date: "2026-07-14", returned: true, qty_returned: 1, condition: "lost" },
+      { item_id: 3, qty: 1, due_date: "2026-07-14", returned: true, qty_returned: 1, condition: "normal" }
+    ],
+    status: "RETURNED",
+    created_at: "2026-07-09 09:00",
+    approved_by: "T001", inspected_by: "T001", approved_at: "2026-07-09 10:00",
+    due_date: "2026-07-14",
+    returned_at: "2026-07-18 15:30",
+    reject_reason: ""
+  },
+  { id: 107, student_id: "S001", items: [{ item_id: 3, qty: 1 }], status: "RETURNED", created_at: "2026-06-05 09:00", approved_by: "T001", inspected_by: "T001", approved_at: "2026-06-05 13:00", due_date: "2026-06-13", returned_at: "2026-06-12 15:00", reject_reason: "" },
+  { id: 108, student_id: "S001", items: [{ item_id: 7, qty: 5 }], status: "ISSUED", created_at: "2026-06-01 09:00", approved_by: "T001", approved_at: "2026-06-01 13:00", reject_reason: "" },
 ];
 
+/* รอบคืน (RETURN_REQUEST + RETURN_ITEM): ค่าปรับและค่าชดใช้เก็บที่นี่ที่เดียว */
+const SEED_RETURN_REQUESTS = [
+  { id: 1, borrow_request_id: 104, inspected_by: "T001", status: "RETURNED", created_at: "2026-07-19 14:00", returned_at: "2026-07-19 14:00",
+    custom_fine: null, fine_reason: null, paid: false,
+    items: [{ item_id: 4, item: "สาย HDMI 5 เมตร", qty_returned: 1, condition_status: "NORMAL", fine: 0, lost_compensation: null }] },
+  { id: 2, borrow_request_id: 111, inspected_by: "T001", status: "RETURNED", created_at: "2026-07-18 15:00", returned_at: "2026-07-18 15:30",
+    custom_fine: null, fine_reason: null, paid: false,
+    items: [
+      { item_id: 3, item: "ขาตั้งกล้อง Tripod", qty_returned: 1, condition_status: "NORMAL", fine: 40, late_days: 4, rate: 10, lost_compensation: null },
+      { item_id: 4, item: "สาย HDMI 5 เมตร", qty_returned: 1, condition_status: "LOST", fine: 0, lost_compensation: 350 }
+    ] },
+  { id: 3, borrow_request_id: 107, inspected_by: "T001", status: "RETURNED", created_at: "2026-06-12 14:50", returned_at: "2026-06-12 15:00",
+    custom_fine: null, fine_reason: null, paid: false,
+    items: [{ item_id: 3, item: "ขาตั้งกล้อง Tripod", qty_returned: 1, condition_status: "NORMAL", fine: 0, lost_compensation: null }] },
+];
+
+const _now_ts = Date.now();
 const SEED_QUEUE = [
-  { id: 1, item_id: 9, student_id: "S002", joined_at: "2026-07-18 10:00" },
-  { id: 2, item_id: 9, student_id: "S003", joined_at: "2026-07-19 11:00" },
-  { id: 3, item_id: 2, asset_tag: "UBU-EQ-002-01", equipment_id: 2, student_id: "S001", joined_at: "2026-07-20 09:00" },
+  // (ก) NOTIFIED เหลือเวลาหลายชั่วโมง (~20 ชม.) สำหรับ S001 (สีเขียว)
+  {
+    id: 1,
+    item_id: 2,
+    equipment_id: 2,
+    asset_tag: "UBU-EQ-002-01",
+    student_id: "S001",
+    status: "NOTIFIED",
+    joined_at: new Date(_now_ts - 28 * 3600 * 1000).toISOString(),
+    notified_at: new Date(_now_ts - 4 * 3600 * 1000).toISOString(),
+    expired_at: null
+  },
+  // (ข) NOTIFIED เหลือไม่ถึง 1 ชั่วโมง (~45 นาที) สำหรับ S001 (สีแดง)
+  {
+    id: 2,
+    item_id: 10,
+    equipment_id: 10,
+    asset_tag: "UBU-EQ-010-01",
+    student_id: "S001",
+    status: "NOTIFIED",
+    joined_at: new Date(_now_ts - 30 * 3600 * 1000).toISOString(),
+    notified_at: new Date(_now_ts - (23 * 3600 + 15 * 60) * 1000).toISOString(),
+    expired_at: null
+  },
+  // (ค) NOTIFIED ที่เลยกำหนดแล้ว เพื่อทดสอบการหมดเวลา สำหรับ S001
+  {
+    id: 3,
+    item_id: 5,
+    equipment_id: 5,
+    asset_tag: "UBU-EQ-005-01",
+    student_id: "S001",
+    status: "NOTIFIED",
+    joined_at: new Date(_now_ts - 48 * 3600 * 1000).toISOString(),
+    notified_at: new Date(_now_ts - 25 * 3600 * 1000).toISOString(),
+    expired_at: null
+  },
+  // คิวถัดไปของ Item 5 (asset_tag: "UBU-EQ-005-01") รอรับช่วงต่อเมื่อ id 3 หมดอายุ
+  {
+    id: 4,
+    item_id: 5,
+    equipment_id: 5,
+    asset_tag: "UBU-EQ-005-01",
+    student_id: "S002",
+    status: "WAITING",
+    joined_at: new Date(_now_ts - 20 * 3600 * 1000).toISOString(),
+    notified_at: null,
+    expired_at: null
+  },
+  // คิวปกติ WAITING ของ S001 เพื่อทดสอบคิวที่รออยู่
+  {
+    id: 5,
+    item_id: 1,
+    equipment_id: 1,
+    asset_tag: "UBU-EQ-001-01",
+    student_id: "S001",
+    status: "WAITING",
+    joined_at: new Date(_now_ts - 10 * 3600 * 1000).toISOString(),
+    notified_at: null,
+    expired_at: null
+  }
 ];
 
 const SEED_SUGGESTIONS = [
-  { id: 1, student_id: "S001", name: "เก้าอี้เกมมิ่งสำหรับห้องซ้อม", detail: "อยากให้จัดซื้อเก้าอี้เกมมิ่งไว้ใช้ในห้องซ้อมกิจกรรม เพราะเก้าอี้เดิมชำรุด", status: "SUBMITTED", created_at: "2026-07-20 09:00" },
-  { id: 2, student_id: "S002", name: "จอมอนิเตอร์เพิ่มเติม", detail: "ต้องการจอมอนิเตอร์เพิ่มสำหรับงานตัดต่อวิดีโอ", status: "ACKNOWLEDGED", created_at: "2026-07-10 09:00" },
-  { id: 3, student_id: "S003", name: "โดรนถ่ายภาพมุมสูง", detail: "ใช้สำหรับถ่ายทำกิจกรรมของคณะ", status: "PURCHASE_PLAN", created_at: "2026-06-15 09:00" },
-];
-
-const SEED_PURCHASES = [
-  { id: 1, name: "เครื่องพิมพ์ 3 มิติ", detail: "สำหรับสนับสนุนงานโครงงานนักศึกษาสายวิศวกรรม", created_by: "T001", created_at: "2026-07-05 09:00" },
+  { id: 1, student_id: "S001", name: "เก้าอี้เกมมิ่งสำหรับห้องซ้อม", detail: "อยากให้จัดซื้อเก้าอี้เกมมิ่งไว้ใช้ในห้องซ้อมกิจกรรม เพราะเก้าอี้เดิมชำรุด", created_at: "2026-07-20 09:00" },
+  { id: 2, student_id: "S002", name: "จอมอนิเตอร์เพิ่มเติม", detail: "ต้องการจอมอนิเตอร์เพิ่มสำหรับงานตัดต่อวิดีโอ", created_at: "2026-07-10 09:00" },
+  { id: 3, student_id: "S003", name: "โดรนถ่ายภาพมุมสูง", detail: "ใช้สำหรับถ่ายทำกิจกรรมของคณะ", created_at: "2026-06-15 09:00" },
 ];
 
 const SEED_DAMAGE_REPORTS = [
@@ -193,10 +337,9 @@ const SEED_DAMAGE_REPORTS = [
     durable_material_id: null,
     asset_tag: "UBU-EQ-016-01",
     item_name: "จอคอมพิวเตอร์ Dell 24 นิ้ว (Full HD)",
-    origin_location: "ห้อง EN6-101 · ตู้ B2 ชั้น 2",
     location: "ห้องแล็บโปรเจกต์ EN6-304",
     symptom: "หน้าจอไม่แสดงผล / ภาพกระพริบ — สาย HDMI หลวม ภาพติดๆ ดับๆ",
-    photo: "https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=300",
+    photo: "https://images.unsplash.com/photo-1527443224154-c4a3942d3acf?w=300",
     status: "PENDING",
     created_at: "2026-07-23 10:30"
   },
@@ -208,10 +351,9 @@ const SEED_DAMAGE_REPORTS = [
     durable_material_id: null,
     asset_tag: "UBU-EQ-001-03",
     item_name: "โปรเจกเตอร์ Epson EB-X400",
-    origin_location: "ห้อง EN6-101 · ตู้ A1 ชั้น 1",
     location: "ห้อง EN6-101 · ตู้ A1 ชั้น 1",
     symptom: "เครื่องทำงานผิดปกติ / มีเสียงดัง / ร้อนจัด — หลอดภาพแสงดรอปและพัดลมดังผิดปกติ",
-    photo: "https://images.unsplash.com/photo-1517841905240-472988babdf9?w=300",
+    photo: "https://images.unsplash.com/photo-1535016120720-40c646be5580?w=300",
     status: "IN_PROGRESS",
     created_at: "2026-07-20 14:15"
   }
@@ -241,12 +383,6 @@ const SEED_UNITS = [
     ] 
   },
   { 
-    asset_tag: "UBU-EQ-001-02", item_id: 1, status: "AVAILABLE", note: "", rating: 3, 
-    reviews: [
-      { student_name: "วิชัย ตั้งใจ", rating: 3, comment: "พัดลมระบายอากาศเสียงดังนิดหน่อย และความสว่างดรอปลงเล็กน้อย แต่ยังพอนำเสนอได้", created_at: "2026-07-01" }
-    ] 
-  },
-  { 
     asset_tag: "UBU-EQ-001-03", item_id: 1, status: "DAMAGED", note: "หลอดภาพเสื่อมสภาพจากการยืม", rating: 2, 
     reviews: [
       { student_name: "สมหญิง มีดี", rating: 2, comment: "จอภาพสีเพี้ยนออกโทนเหลือง และหลอดภาพติดๆ ดับๆ แสงดรอปมาก", created_at: "2026-07-15" }
@@ -270,15 +406,7 @@ const SEED_UNITS = [
       { student_name: "สมชาย ใจดี", rating: 5, comment: "ขาตั้งมั่นคง ล็อกขาแน่นดีมาก หมุนหัวเพลทได้นุ่มลื่นไม่ติดขัด", created_at: "2026-06-10" }
     ] 
   },
-  { 
-    asset_tag: "UBU-EQ-003-02", item_id: 3, status: "AVAILABLE", note: "", rating: 3, 
-    reviews: [
-      { student_name: "กิตติศักดิ์ มั่นคง", rating: 3, comment: "ตัวล็อกขาด้านซ้ายหลวมนิดหน่อย ต้องกดล็อกแรงขึ้นหน่อยครับ", created_at: "2026-07-02" }
-    ] 
-  },
-  { asset_tag: "UBU-EQ-003-03", item_id: 3, status: "AVAILABLE", note: "", rating: 4, reviews: [] },
-  { asset_tag: "UBU-EQ-003-04", item_id: 3, status: "AVAILABLE", note: "", rating: 5, reviews: [] },
-  { asset_tag: "UBU-EQ-003-05", item_id: 3, status: "MAINTENANCE", note: "น็อตล็อกขาหลวม ส่งซ่อมคลัง", rating: 3, reviews: [{ student_name: "สมหญิง มีดี", rating: 3, comment: "ตัวล็อกขาหลวมเล็กน้อย", created_at: "2026-06-30" }] },
+  { asset_tag: "UBU-EQ-003-04", item_id: 3, status: "BORROWED", current_request_id: 106, note: "ยืมโดย S003 (รอตรวจรับคืน)", rating: 5, reviews: [] },
   { 
     asset_tag: "UBU-EQ-005-01", item_id: 5, status: "BORROWED", current_request_id: 104, note: "ยืมโดย S001", rating: 5, 
     reviews: [
@@ -286,36 +414,15 @@ const SEED_UNITS = [
     ] 
   },
   { asset_tag: "UBU-EQ-005-02", item_id: 5, status: "AVAILABLE", note: "", rating: 4, reviews: [{ student_name: "สมชาย ใจดี", rating: 4, comment: "วัดแรงดันไฟฟ้าแม่นยำ สายโพรบสภาพดี", created_at: "2026-06-15" }] },
-  { 
-    asset_tag: "UBU-EQ-005-03", item_id: 5, status: "AVAILABLE", note: "", rating: 5, 
-    reviews: [
-      { student_name: "ธนกฤต วิเศษ", rating: 5, comment: "เครื่องวัดไฟตอบสนองไวมาก หน้าจอแสดงผลชัดเจน อุปกรณ์สายโพรบใหม่เอี่ยม", created_at: "2026-07-10" },
-      { student_name: "ปิยะดา สดใส", rating: 5, comment: "สภาพเครื่องสมบูรณ์ 100% แบตเตอรี่เต็ม นำไปใช้ในแลปวิศวกรรมไฟฟ้าได้ยอดเยี่ยม", created_at: "2026-07-18" }
-    ] 
-  },
-  { asset_tag: "UBU-EQ-005-04", item_id: 5, status: "AVAILABLE", note: "", rating: 4, reviews: [] },
-  { asset_tag: "UBU-EQ-006-01", item_id: 6, status: "AVAILABLE", note: "", rating: 4, reviews: [] },
-  { asset_tag: "UBU-EQ-006-02", item_id: 6, status: "AVAILABLE", note: "", rating: 5, reviews: [{ student_name: "วิชัย ตั้งใจ", rating: 5, comment: "หัวแร้งร้อนเร็ว ทำความร้อนได้สม่ำเสมอดีมาก", created_at: "2026-07-08" }] },
-  { asset_tag: "UBU-EQ-006-03", item_id: 6, status: "AVAILABLE", note: "", rating: 5, reviews: [] },
-  { asset_tag: "UBU-EQ-006-04", item_id: 6, status: "AVAILABLE", note: "", rating: 4, reviews: [] },
-  { asset_tag: "UBU-EQ-006-05", item_id: 6, status: "AVAILABLE", note: "", rating: 5, reviews: [] },
-  { asset_tag: "UBU-EQ-006-06", item_id: 6, status: "AVAILABLE", note: "", rating: 4, reviews: [] },
   { asset_tag: "UBU-EQ-010-01", item_id: 10, status: "BORROWED", current_request_id: 104, note: "ยืมโดย S001", rating: 4, reviews: [] },
   { asset_tag: "UBU-EQ-010-02", item_id: 10, status: "AVAILABLE", note: "", rating: 5, reviews: [{ student_name: "สมชาย ใจดี", rating: 5, comment: "ลำโพงเสียงใส เบสแน่น เชื่อมต่อบลูทูธได้เร็วมาก", created_at: "2026-06-25" }] },
-  { asset_tag: "UBU-EQ-010-03", item_id: 10, status: "AVAILABLE", note: "", rating: 4, reviews: [] },
-  { asset_tag: "UBU-EQ-010-04", item_id: 10, status: "DAMAGED", note: "ดอกลำโพงแตก แจ้งคืนชำรุด", rating: 1, reviews: [{ student_name: "วิชัย ตั้งใจ", rating: 1, comment: "เสียงแตกพร่า ไม่สามารถเร่งเสียงได้", created_at: "2026-07-12" }] },
-  { asset_tag: "UBU-EQ-011-01", item_id: 11, status: "AVAILABLE", note: "", rating: 5, reviews: [{ student_name: "กิตติศักดิ์ มั่นคง", rating: 5, comment: "ประแจและไขควงครบชุด เครื่องมือสะอาดเป็นระเบียบ", created_at: "2026-07-10" }] },
-  { asset_tag: "UBU-EQ-011-02", item_id: 11, status: "AVAILABLE", note: "", rating: 4, reviews: [] },
-  { asset_tag: "UBU-EQ-011-03", item_id: 11, status: "AVAILABLE", note: "", rating: 5, reviews: [] },
-  { asset_tag: "UBU-EQ-013-01", item_id: 13, status: "DAMAGED", note: "หลอดไฟขาด รอดำเนินการซ่อม", rating: 1, reviews: [] },
   { asset_tag: "UBU-EQ-016-01", item_id: 16, status: "BORROWED", current_request_id: 105, note: "ยืมโดย S001", rating: 5, reviews: [{ student_name: "สมชาย ใจดี", rating: 5, comment: "จอภาพคมชัด สีตรง ใช้ทำโครงงานดีมาก", created_at: "2026-07-10" }] },
-  { asset_tag: "UBU-EQ-016-02", item_id: 16, status: "BORROWED", current_request_id: 105, note: "ยืมโดย S001", rating: 5, reviews: [] },
   { asset_tag: "UBU-EQ-016-03", item_id: 16, status: "AVAILABLE", note: "", rating: 5, reviews: [] },
 ];
 
 /* ------------------------------ localStorage ----------------------------- */
 
-const DB_VERSION = "2026-11-12-queue-est-v2";
+const DB_VERSION = "2026-12-02-staff-only-v21";
 
 function checkDbVersion() {
   try {
@@ -332,9 +439,10 @@ function checkDbVersion() {
 checkDbVersion();
 
 function loadData(key, fallback) {
+  const safeFallback = fallback !== undefined ? fallback : [];
   const raw = localStorage.getItem(LS_PREFIX + key);
-  if (!raw) return JSON.parse(JSON.stringify(fallback));
-  try { return JSON.parse(raw); } catch (e) { return JSON.parse(JSON.stringify(fallback)); }
+  if (!raw) return JSON.parse(JSON.stringify(safeFallback));
+  try { return JSON.parse(raw); } catch (e) { return JSON.parse(JSON.stringify(safeFallback)); }
 }
 function saveData(key, data) {
   localStorage.setItem(LS_PREFIX + key, JSON.stringify(data));
@@ -342,15 +450,15 @@ function saveData(key, data) {
 function db(key) {
   const map = {
     rooms: SEED_ROOMS,
-    categories: SEED_CATEGORIES, positions: SEED_POSITIONS, items: SEED_ITEMS, units: SEED_UNITS,
+    positions: SEED_POSITIONS, items: SEED_ITEMS, units: SEED_UNITS,
     students: SEED_STUDENTS, staffs: SEED_STAFFS, admins: SEED_ADMINS,
     whitelist_student: SEED_WHITELIST_STUDENT, whitelist_staff: SEED_WHITELIST_STAFF,
     role_overrides: SEED_ROLE_OVERRIDES, requests: SEED_REQUESTS, queue: SEED_QUEUE,
-    suggestions: SEED_SUGGESTIONS, purchases: SEED_PURCHASES,
+    suggestions: SEED_SUGGESTIONS,
     eval_form: SEED_EVAL_FORM, eval_responses: SEED_EVAL_RESPONSES,
-    cart: [], item_statuses: SEED_ITEM_STATUSES, admin_blocked: SEED_ADMIN_BLOCKED_EMAILS,
-    settings: SEED_SETTINGS,
+    cart: [], item_statuses: SEED_ITEM_STATUSES,    settings: SEED_SETTINGS,
     damage_reports: SEED_DAMAGE_REPORTS,
+    return_requests: SEED_RETURN_REQUESTS, return_items: [], reviews: [],
   };
   return loadData(key, map[key]);
 }
@@ -375,7 +483,7 @@ function addDamageReport(report) {
     created_at: new Date().toISOString().replace('T', ' ').slice(0, 19),
     // Fallback for legacy mockup compatibility:
     student_id: curUid,
-    student_name: stu ? stu.name : "นักศึกษา",
+    student_name: stu ? stu.name : "ผู้ยืม",
     damage_detail: sym,
     ...report
   };
@@ -398,12 +506,48 @@ function resetAllData() {
 
 function getRole() { return localStorage.getItem(LS_PREFIX + "current_role"); }
 function setRole(role, userId) {
+  let uid = userId;
+  if (!uid) {
+    const curEmail = (currentStudent()?.email || currentStaff()?.email || "").toLowerCase();
+    if (role === "student") {
+      const match = db("students").find(s => s.email?.toLowerCase() === curEmail);
+      uid = match ? match.id : "S001";
+    } else if (role === "staff") {
+      const match = db("staffs").find(t => t.email?.toLowerCase() === curEmail);
+      uid = match ? match.id : "T001";
+    } else {
+      uid = "A001";
+    }
+  }
   localStorage.setItem(LS_PREFIX + "current_role", role);
-  localStorage.setItem(LS_PREFIX + "current_user", userId || (role === "student" ? "S001" : role === "staff" ? "T001" : "A001"));
+  localStorage.setItem(LS_PREFIX + "current_user", uid);
 }
+/* สต็อกตัดตอนส่งคำขอ (UC-06) · คืนสต็อกเมื่อยกเลิก (UC-07) / ปฏิเสธ / ติ๊กออก / ลดจำนวนตอนปล่อยของ (UC-17)
+ * ทำกับอาร์เรย์ items ที่ส่งเข้ามา แล้วให้ผู้เรียกเป็นคน dbSave("items", items) */
+function giveBackStock(items, itemId, qty) {
+  const item = items.find(i => i.id === Number(itemId));
+  if (!item || !(qty > 0)) return;
+  const cap = item.qty_total !== undefined ? item.qty_total : Infinity;
+  item.qty_available = Math.min(cap, (item.qty_available || 0) + qty);
+}
+
 function currentUserId() { return localStorage.getItem(LS_PREFIX + "current_user"); }
 function currentStudent() { return db("students").find(s => s.id === currentUserId()); }
 function currentStaff() { return db("staffs").find(s => s.id === currentUserId()) || SEED_STAFFS[0]; }
+
+/* จัดการคลังสิ่งของได้: เจ้าหน้าที่และผู้ดูแลระบบ */
+function canManageItems() { return getRole() === "staff" || getRole() === "admin"; }
+
+function isDualRole() {
+  const currentEmail = (currentStudent()?.email || currentStaff()?.email || "").toLowerCase();
+  if (!currentEmail) return false;
+  // ได้สิทธิ์เจ้าหน้าที่จากการอนุมัติคำขอ (UC-40): ขอตอนสมัคร → เจ้าหน้าที่อย่างเดียว · ขอจากโปรไฟล์ → สลับโหมดได้
+  const stu = currentStudent();
+  if (stu && stu.staff_request_status === "APPROVED") return !stu.staff_request_at_signup;
+  const inStudents = db("students").some(s => s.email?.toLowerCase() === currentEmail);
+  const inStaffs = db("staffs").some(t => t.email?.toLowerCase() === currentEmail);
+  return inStudents && inStaffs;
+}
 
 /* --------------------------------- Helpers -------------------------------- */
 
@@ -428,6 +572,96 @@ function daysLeft(dueDateStr) {
   return Math.round((due - today) / 86400000);
 }
 
+function calcDueDateStr(baseDateStr, days) {
+  const d = new Date((baseDateStr || "2026-07-23") + "T00:00:00");
+  d.setDate(d.getDate() + Number(days || 7));
+  return d.toISOString().slice(0, 10);
+}
+
+function getBorrowItemDueDate(req, it) {
+  const itemObj = itemById(it?.item_id);
+  if (itemObj && itemObj.type === "material") return null;
+  if (it?.due_date) return it.due_date;
+  if (req?.is_special && req?.custom_due_date) return req.custom_due_date;
+  return req?.due_date || null;
+}
+
+/* กำหนดคืนคิดจากรายชิ้น (BORROW_ITEM.due_date) เฉพาะของที่ต้องคืนและยังไม่คืน
+ * เกินกำหนดไม่นับชิ้นที่ผู้ยืมแจ้งคืนแล้ว (รอเจ้าหน้าที่ตรวจ) */
+function getDueSummary(req) {
+  const open = (req?.items || [])
+    .filter(it => !it.returned)
+    .map(it => ({ it, item: itemById(it.item_id), due: getBorrowItemDueDate(req, it) }))
+    .filter(x => x.due)
+    .sort((a, b) => a.due.localeCompare(b.due));
+  const waiting = open.filter(x => !x.it.pending_return);
+  const next = waiting[0] || open[0] || null;
+  const active = req?.status === "BORROWING" || req?.status === "RETURN_PENDING";
+  const overdueDays = active ? waiting.reduce((max, x) => Math.max(max, -daysLeft(x.due)), 0) : 0;
+  return { next, overdueDays, isOverdue: overdueDays > 0 };
+}
+
+/* approved_by / inspected_by เก็บรหัสผู้ใช้ (STAFF.user_id) ชื่อดึงจาก USER.name */
+function staffLabelHtml(userId) {
+  if (!userId) return "-";
+  const user = (db("staffs") || []).find(s => s.id === userId) || (db("students") || []).find(s => s.id === userId);
+  if (!user) return userId;
+  return `${user.name}<span class="map-tag">USER.name</span> (${userId}<span class="map-tag">USER.id</span>)`;
+}
+
+/* ---------------- ยอดค่าปรับและค่าชดใช้ต่อรอบคืน (UC-36) ----------------
+ * ค่าปรับของรอบ = custom_fine ถ้าเจ้าหน้าที่แก้ ไม่เช่นนั้น SUM(RETURN_ITEM.fine) */
+function roundFine(rr) {
+  if (rr.custom_fine !== null && rr.custom_fine !== undefined) return Number(rr.custom_fine);
+  return (rr.items || []).reduce((sum, i) => sum + Number(i.fine || 0), 0);
+}
+function roundLost(rr) {
+  return (rr.items || []).reduce((sum, i) => sum + Number(i.lost_compensation || 0), 0);
+}
+function roundDue(rr) {
+  // ชำระพร้อมกันทั้งใบ (RETURN_REQUEST.paid)
+  return rr.paid ? 0 : roundFine(rr) + roundLost(rr);
+}
+/* รอบที่มีเงินเกี่ยวข้อง (รวมที่ยกเว้นให้) */
+function hasCharges(rr) {
+  return (rr.items || []).some(i => i.fine > 0 || i.lost_compensation > 0 || i.condition_status === "LOST") || roundFine(rr) > 0;
+}
+/* มีรายการค่าใช้จ่าย แต่ยกเว้นจนยอดเป็น 0 */
+function isWaived(rr) {
+  return hasCharges(rr) && roundFine(rr) + roundLost(rr) === 0;
+}
+function allRounds() {
+  return (db("return_requests") || []).filter(rr => rr.status === "RETURNED");
+}
+function roundOwnerId(rr) {
+  return (db("requests") || []).find(r => r.id === rr.borrow_request_id)?.student_id;
+}
+/* รอบที่ยังรอตรวจรับ (RETURN_PENDING) ยังไม่มีค่าใช้จ่าย */
+function unpaidRounds(userId) {
+  return allRounds().filter(rr => roundDue(rr) > 0 && (!userId || roundOwnerId(rr) === userId));
+}
+/* รายการค่าใช้จ่ายของรอบ ใช้ร่วมกันทั้งหน้าเจ้าหน้าที่และผู้ยืม */
+function roundLinesHtml(rr) {
+  const tag = c => `<span class="map-tag">${c}</span>`;
+  const line = (label, amount, tags) => `<div class="flex justify-between gap-3 py-0.5"><span>${label}</span><span class="font-mono">${amount.toLocaleString()} บาท${tags}</span></div>`;
+  const overridden = rr.custom_fine !== null && rr.custom_fine !== undefined;
+  let html = "";
+  (rr.items || []).forEach(i => {
+    if (!(i.fine > 0)) return;
+    const label = `ค่าปรับล่าช้า · ${i.item}${i.late_days ? ` (${i.late_days} วัน × ${i.rate})` : ""}`;
+    // เมื่อแก้ยอดแล้ว บรรทัดเดิมไม่ถูกนำมารวม จึงขีดฆ่า
+    html += overridden
+      ? `<div class="text-gray-400">${line(`ยอดคำนวณเดิม · <s>${label}</s>`, Number(i.fine), tag("RETURN_ITEM.fine"))}</div>`
+      : line(label, Number(i.fine), tag("RETURN_ITEM.fine"));
+  });
+  if (overridden) html += line("ค่าปรับที่เรียกเก็บจริง", Number(rr.custom_fine), tag("RETURN_REQUEST.custom_fine"));
+  (rr.items || []).forEach(i => {
+    if (i.lost_compensation > 0 || i.condition_status === "LOST") html += line(`ค่าชดใช้สูญหาย · ${i.item} × ${i.qty_returned}`, Number(i.lost_compensation || 0), tag("RETURN_ITEM.lost_compensation"));
+  });
+  if (rr.fine_reason) html += `<p class="text-xs text-amber-700 py-0.5">เหตุผลการปรับยอด: ${rr.fine_reason}${tag("RETURN_REQUEST.fine_reason")}</p>`;
+  return html;
+}
+
 function getFineRatePerDay(req) {
   if (req && Array.isArray(req.items)) {
     const allItems = db("items");
@@ -439,7 +673,7 @@ function getFineRatePerDay(req) {
       const rate = itemObj.fine_rate_per_day !== undefined && itemObj.fine_rate_per_day !== null
         ? Number(itemObj.fine_rate_per_day)
         : (itemObj.type === "equipment" ? 20 : 10);
-      const unreturnedQty = Math.max(1, (Number(it.qty) || 1) - (Number(it.returned_qty) || 0));
+      const unreturnedQty = Math.max(1, (Number(it.qty) || 1) - (Number(it.qty_returned) || Number(it.returned_qty) || 0));
       totalRate += rate * unreturnedQty;
     });
     if (totalRate > 0) return totalRate;
@@ -449,20 +683,47 @@ function getFineRatePerDay(req) {
 
 function calculateOverdueFine(req) {
   if (!req) return 0;
-  if (req.custom_fine !== undefined) return req.custom_fine;
-  if (!req.due_date || req.status === "RETURNED" || req.status === "ISSUED" || req.status === "CANCELLED" || req.status === "REJECTED" || req.status === "EXPIRED") {
-    return req.fine_amount ? req.fine_amount : 0;
+  if (req.status !== "BORROWING" && req.status !== "RETURN_PENDING") return 0; // ประมาณการเฉพาะของที่ยังไม่คืน
+  const items = Array.isArray(req.items) ? req.items : [];
+  if (items.length > 0) {
+    const allItems = db("items");
+    let totalFine = 0;
+    items.forEach(it => {
+      if (it.returned) return;
+      const itemObj = allItems.find(x => x.id === Number(it.item_id));
+      if (!itemObj || itemObj.type === "material") return;
+      const dueStr = getBorrowItemDueDate(req, it);
+      if (!dueStr) return;
+      const left = daysLeft(dueStr);
+      if (left < 0) {
+        const overdueDays = Math.abs(left);
+        const rate = itemObj.fine_rate_per_day !== undefined && itemObj.fine_rate_per_day !== null
+          ? Number(itemObj.fine_rate_per_day)
+          : (itemObj.type === "equipment" ? 20 : 10);
+        const unreturnedQty = Math.max(1, (Number(it.qty) || 1) - (Number(it.qty_returned) || Number(it.returned_qty) || 0));
+        totalFine += overdueDays * rate * unreturnedQty;
+      }
+    });
+    return totalFine;
   }
+  if (!req.due_date) return 0;
   const left = daysLeft(req.due_date);
-  if (left < 0) {
-    const overdueDays = Math.abs(left);
-    return overdueDays * getFineRatePerDay(req);
-  }
-  return 0;
+  return left < 0 ? Math.abs(left) * getFineRatePerDay(req) : 0;
 }
 
 function getOverdueDays(req) {
-  if (!req || !req.due_date) return 0;
+  if (!req) return 0;
+  const items = Array.isArray(req.items) ? req.items : [];
+  let maxOverdue = 0;
+  items.forEach(it => {
+    if (it.returned) return;
+    const dueStr = getBorrowItemDueDate(req, it);
+    if (!dueStr) return;
+    const left = daysLeft(dueStr);
+    if (left < 0) maxOverdue = Math.max(maxOverdue, Math.abs(left));
+  });
+  if (maxOverdue > 0) return maxOverdue;
+  if (!req.due_date) return 0;
   const left = daysLeft(req.due_date);
   return left < 0 ? Math.abs(left) : 0;
 }
@@ -512,10 +773,12 @@ function getRequestEvaluationProgress(requestId) {
   const reqs = db("requests") || [];
   const r = reqs.find(x => x.id === Number(requestId));
   if (!r) return { evaluated: 0, total: 0, allDone: false };
-  const items = r.items || [];
-  const total = items.length;
+  // รีวิวได้เฉพาะครุภัณฑ์
+  let total = 0;
   let evaluated = 0;
-  items.forEach((it, idx) => {
+  (r.items || []).forEach((it, idx) => {
+    if (itemById(it.item_id)?.type !== "equipment") return;
+    total++;
     if (isPieceEvaluated(r.id, idx, it.asset_tag)) evaluated++;
   });
   return { evaluated, total, allDone: total > 0 && evaluated >= total };
@@ -523,17 +786,15 @@ function getRequestEvaluationProgress(requestId) {
 
 const STATUS_LABEL = {
   PENDING: "รอเจ้าหน้าที่ตรวจของ", REJECTED: "ปฏิเสธแล้ว",
-  EXPIRED: "หมดอายุ", BORROWING: "กำลังยืม", RETURN_PENDING: "รอเจ้าหน้าที่ตรวจรับคืน",
+  BORROWING: "กำลังยืม", RETURN_PENDING: "รอเจ้าหน้าที่ตรวจรับคืน",
   RETURNED: "คืนสำเร็จ", ISSUED: "เบิกสำเร็จ", CANCELLED: "ยกเลิกแล้ว",
   APPROVED: "อนุมัติแล้ว",
-  SUBMITTED: "ส่งข้อเสนอแนะแล้ว", ACKNOWLEDGED: "เจ้าหน้ารับทราบแล้ว", PURCHASE_PLAN: "เพิ่มในแผนจัดซื้อแล้ว",
   RETIRED: "ปลดระวาง",
 };
 const STATUS_COLOR = {
-  PENDING: "amber", REJECTED: "red", EXPIRED: "gray",
+  PENDING: "amber", REJECTED: "red",
   BORROWING: "yellow", RETURN_PENDING: "amber", RETURNED: "green", ISSUED: "green",
   CANCELLED: "gray", APPROVED: "green",
-  SUBMITTED: "blue", ACKNOWLEDGED: "indigo", PURCHASE_PLAN: "green",
   RETIRED: "gray",
 };
 function badgeHtml(statusKey) {
@@ -559,7 +820,6 @@ function typeBadgeHtml(type) {
 
 function roomById(id) { return db("rooms").find(r => r.id === Number(id)); }
 function itemById(id) { return db("items").find(i => i.id === Number(id)); }
-function categoryById(id) { return db("categories").find(c => c.id === Number(id)); }
 function positionById(id) { return db("positions").find(p => p.id === Number(id)); }
 function studentById(id) { return db("students").find(s => s.id === id); }
 
@@ -632,11 +892,14 @@ function getQueueEstimate(itemId, assetTag, position = 1) {
   let isSpecialLongBorrow = false;
   let borrowerDueDays = 0;
 
-  if (activeReq && activeReq.due_date) {
-    baseDueDateStr = activeReq.due_date;
-    if (activeReq.use_date) {
-      const d1 = new Date(activeReq.use_date);
-      const d2 = new Date(activeReq.due_date);
+  const activeItem = (activeReq?.items || []).find(it => assetTag ? it.asset_tag === assetTag : it.item_id === Number(itemId));
+  const activeDue = activeItem ? getBorrowItemDueDate(activeReq, activeItem) : activeReq?.due_date;
+  if (activeDue) {
+    baseDueDateStr = activeDue;
+    const startDate = activeReq.approved_at || activeReq.created_at;
+    if (startDate) {
+      const d1 = new Date(startDate.slice(0, 10));
+      const d2 = new Date(activeDue);
       borrowerDueDays = Math.round((d2 - d1) / (1000 * 60 * 60 * 24));
       if (borrowerDueDays > maxDays) {
         isSpecialLongBorrow = true;
@@ -685,6 +948,13 @@ function getQueueEstimate(itemId, assetTag, position = 1) {
   };
 }
 
+function itemThumbHtml(img, cls = "w-9 h-9 rounded-lg object-cover border border-gray-200 shrink-0 inline-block align-middle") {
+  if (img && (img.startsWith("http") || img.startsWith("/") || img.startsWith(".") || img.endsWith(".png") || img.endsWith(".jpg") || img.endsWith(".webp"))) {
+    return `<img src="${img}" alt="" class="${cls}">`;
+  }
+  return `<span class="inline-flex items-center justify-center bg-gray-100 text-gray-500 rounded-lg border border-gray-200 text-sm shrink-0 ${cls}">${img || "📦"}</span>`;
+}
+
 function showQueueSuccessModal({ item, assetTag, position, estimate, onDone }) {
   let existingModal = document.getElementById("queue-success-modal");
   if (existingModal) existingModal.remove();
@@ -704,7 +974,7 @@ function showQueueSuccessModal({ item, assetTag, position, estimate, onDone }) {
 
       <div class="bg-gray-50 rounded-2xl p-4 border border-gray-200/80 space-y-3">
         <div class="flex items-center gap-3">
-          <div class="text-3xl">${item?.image || '📦'}</div>
+          ${itemThumbHtml(item?.image, "w-12 h-12 rounded-xl object-cover border border-gray-200 shrink-0")}
           <div class="flex-1 min-w-0">
             <h4 class="font-bold text-sm text-gray-900 truncate">${item?.name || 'สิ่งของ'}</h4>
             <div class="flex items-center gap-2 mt-0.5 flex-wrap">
@@ -759,6 +1029,119 @@ function showQueueSuccessModal({ item, assetTag, position, estimate, onDone }) {
   };
 }
 
+/* -------------------- ฟังก์ชันจัดการคิวและเคลียร์คิวอัตโนมัติ (UC-10) -------------------- */
+function cancelQueuesForItem(itemId, assetTag, reason = "สิ่งของชำรุดหรือถูกปรับสถานะ") {
+  let queues = db("queue") || [];
+  let updated = false;
+  queues.forEach(q => {
+    const qItemId = q.equipment_id || q.durable_material_id || q.item_id;
+    const match = assetTag 
+      ? (q.asset_tag === assetTag) 
+      : (itemId && Number(qItemId) === Number(itemId));
+    if (match && (isActiveQueue(q) || isHoldingQueue(q))) {
+      q.status = "CANCELLED";
+      q.cancelled_at = new Date().toISOString();
+      q.cancel_reason = reason;
+      updated = true;
+    }
+  });
+  if (updated) {
+    dbSave("queue", queues);
+  }
+  return updated;
+}
+
+function promoteNextInQueue(currentQ, allQueues) {
+  const targetItemId = currentQ.equipment_id || currentQ.durable_material_id || currentQ.item_id;
+  const nextQ = allQueues.find(x => 
+    x.status === "WAITING" &&
+    (currentQ.asset_tag 
+      ? (x.asset_tag === currentQ.asset_tag) 
+      : ((x.equipment_id || x.durable_material_id || x.item_id) === targetItemId && !x.asset_tag))
+  );
+  if (nextQ) {
+    nextQ.status = "NOTIFIED";
+    nextQ.notified_at = new Date().toISOString();
+    return nextQ;
+  }
+  return null;
+}
+
+/* คิว (UC-10)
+ * รอคิวอยู่ = WAITING / NOTIFIED (ใช้นับลำดับและกันจองซ้ำ)
+ * ถือสิทธิ์อยู่ = NOTIFIED หรือ CLAIMED ที่ยังไม่ส่งคำขอ (ยืมได้เฉพาะเจ้าของ ภายใน 24 ชม. นับจาก notified_at)
+ * claim_used เป็นตัวช่วยของ mockup เท่านั้น ระบบจริงตรวจจาก BORROW_REQUEST ที่ส่งหลัง notified_at */
+function isActiveQueue(q) {
+  return q.status === "WAITING" || q.status === "NOTIFIED";
+}
+
+function isHoldingQueue(q) {
+  return q.status === "NOTIFIED" || (q.status === "CLAIMED" && !q.claim_used);
+}
+
+function sameQueueUnit(q, itemId, assetTag) {
+  return (q.equipment_id || q.item_id) === itemId && (!assetTag || !q.asset_tag || q.asset_tag === assetTag);
+}
+
+function expireNotifiedQueues() {
+  const all = db("queue") || [];
+  const expired = [];
+  all.forEach(q => {
+    if (isHoldingQueue(q) && q.notified_at && Date.now() >= new Date(q.notified_at).getTime() + 24 * 3600 * 1000) {
+      q.status = "EXPIRED";
+      q.expired_at = new Date().toISOString();
+      expired.push(q);
+      promoteNextInQueue(q, all);
+    }
+  });
+  if (expired.length) dbSave("queue", all);
+  return expired;
+}
+
+function isReservedForOther(itemId, assetTag) {
+  expireNotifiedQueues();
+  const me = currentUserId();
+  return (db("queue") || []).some(q =>
+    isHoldingQueue(q) && sameQueueUnit(q, itemId, assetTag) && (q.user_id || q.student_id) !== me);
+}
+
+/* แจ้งถึงคิวได้เมื่อของว่างจริง: ไม่มีใครถือสิทธิ์ และไม่มีคำขอของชิ้นนี้รอตรวจ */
+function canNotifyQueue(q) {
+  const itemId = q.equipment_id || q.item_id;
+  const unit = (db("units") || []).find(u => u.asset_tag === q.asset_tag);
+  if (!unit || unit.status !== "AVAILABLE") return false;
+  if ((db("queue") || []).some(x => x.id !== q.id && isHoldingQueue(x) && sameQueueUnit(x, itemId, q.asset_tag))) return false;
+  return !(db("requests") || []).some(r => r.status === "PENDING" && (r.items || []).some(it => it.asset_tag === q.asset_tag));
+}
+
+/* ส่งคำขอแล้ว = สิทธิ์คิวของครุภัณฑ์ชิ้นนั้นถูกใช้ */
+function useQueueClaims(cart) {
+  const me = currentUserId();
+  const all = db("queue") || [];
+  all.forEach(q => {
+    if (isHoldingQueue(q) && (q.user_id || q.student_id) === me && cart.some(c => c.asset_tag && c.asset_tag === q.asset_tag)) {
+      q.status = "CLAIMED";
+      q.claim_used = true;
+    }
+  });
+  dbSave("queue", all);
+}
+
+const RESERVED_LABEL = "กันไว้ให้ผู้ถึงคิว";
+
+/* รายการในตะกร้าที่ส่งคำขอไม่ได้ (ถูกยืม ชำรุด กันไว้ให้คนอื่น หรือจำนวนไม่พอ) */
+function isCartEntryUnavailable(c) {
+  const item = itemById(c.item_id);
+  if (!item) return false;
+  if (item.type === "equipment") {
+    const u = c.asset_tag ? (db("units") || []).find(x => x.asset_tag === c.asset_tag) : null;
+    if (u && (u.status === "BORROWED" || u.status === "DAMAGED")) return true;
+    return isReservedForOther(item.id, c.asset_tag);
+  }
+  if (item.type === "durable_material" && item.base_status && item.base_status !== "พร้อมให้ยืม") return true;
+  return item.qty_available <= 0 || c.qty > item.qty_available;
+}
+
 const MENU = {
   student: [
     { key: "request-list", label: "หน้าหลัก", icon: "🏠" },
@@ -772,22 +1155,28 @@ const MENU = {
   ],
   staff: [
     { key: "staff-dashboard", label: "แดชบอร์ด", icon: "📊" },
+    { key: "profile", label: "โปรไฟล์ส่วนตัว", icon: "👤" },
+    { group: "การยืม-คืน" },
     { key: "pending-requests", label: "คำขอรออนุมัติ", icon: "✅" },
+    { key: "borrowing", label: "กำลังยืม", icon: "📤" },
     { key: "return-list", label: "รับคืนครุภัณฑ์", icon: "↩️" },
-    { key: "damaged-equipment", label: "ครุภัณฑ์เสียหาย", icon: "⚠️" },
     { key: "all-history", label: "ประวัติทั้งระบบ", icon: "📜" },
+    { key: "fines", label: "ค่าปรับและค่าชดใช้", icon: "💰" },
+    { group: "คลังสิ่งของ" },
     { key: "item-overview", label: "จัดการคลังสิ่งของ", icon: "📦" },
-    { key: "student-list", label: "รายชื่อนักศึกษา", icon: "🎓" },
+    { key: "damaged-equipment", label: "ครุภัณฑ์เสียหาย", icon: "⚠️" },
     { key: "suggestion-review", label: "คำเสนอแนะสิ่งของ", icon: "💡" },
-    { key: "purchase-add", label: "รายการจัดซื้อ", icon: "🧾" },
-    { key: "report-export", label: "ส่งออกรายงาน", icon: "📤" },
+    { group: "ผู้ใช้" },
+    { key: "student-list", label: "รายชื่อผู้ยืม", icon: "👤" },
   ],
   admin: [
     { key: "user-list", label: "จัดการบัญชีและสิทธิ์ผู้ใช้", icon: "👥" },
-    { key: "personnel-export", label: "ส่งออกรายชื่อผู้ใช้งาน (CSV)", icon: "📤" },
+    { key: "item-overview", label: "จัดการคลังสิ่งของ", icon: "📦" },
+    { key: "staff-requests", label: "คำขอสิทธิ์เจ้าหน้าที่", icon: "📨" },
+    { key: "all-history", label: "ประวัติการยืม-คืนทั้งระบบ", icon: "📜" },
   ],
 };
-const ROLE_LABEL = { student: "นักศึกษา", staff: "เจ้าหน้าที่", admin: "ผู้ดูแลระบบ" };
+const ROLE_LABEL = { student: "ผู้ยืม", staff: "เจ้าหน้าที่", admin: "ผู้ดูแลระบบ" };
 const HOME_PAGE = { student: "request-list", staff: "staff-dashboard", admin: "user-list" };
 
 window.currentPageKey = window.currentPageKey || null;
@@ -795,17 +1184,6 @@ window.currentParams = window.currentParams || {};
 
 /* ----------------------------------------------------------------------------
  * navigate() — ใช้เรียกจากภายในหน้า pages/*.html เท่านั้น
- * นำทางด้วย location.href เสมอ (เปลี่ยนเอกสารของตัวเอง) ไม่ว่าจะเปิดอยู่ใน
- * <iframe> ของ index.html หรือเปิดไฟล์ตรงจาก file:// แบบเดี่ยวก็ตาม
- *
- * ตั้งใจไม่เรียกข้าม frame ผ่าน window.parent.someFunction() เพราะ browser
- * (โดยเฉพาะ Chrome/Edge) ถือว่าแต่ละไฟล์ที่เปิดผ่าน file:// เป็นคนละ origin กัน
- * (unique opaque origin ต่อไฟล์) การเข้าถึง property/function ข้าม frame แบบนี้
- * จะโดน same-origin policy บล็อกเงียบ ๆ (ปุ่มกดแล้วไม่ไปไหนเลย ไม่มี error โชว์)
- * — ฝั่ง shell (index.html) รู้ว่าหน้าไหนกำลังแสดงอยู่ผ่าน notifyParentPage()
- * ที่ส่งด้วย postMessage() แทน ซึ่งข้าม origin ได้โดยไม่ติดข้อจำกัดนี้
- * (index.html มี navigate() เวอร์ชันของตัวเองที่ประกาศทับตัวนี้อีกที หลังจากโหลดไฟล์นี้
- * สำหรับใช้ในบริบทของ shell เอง เช่น คลิกเมนู sidebar)
  * ---------------------------------------------------------------------------- */
 function navigate(pageKey, params = {}) {
   window.currentParams = params || {};
@@ -816,14 +1194,58 @@ function navigate(pageKey, params = {}) {
 
 /* ----------------------------------------------------------------------------
  * Auth guard ระดับหน้า — ทำงานเฉพาะไฟล์ pages/page-<key>.html (ไม่ทำงานใน index.html)
- * ถ้ายังไม่ล็อกอินและพยายามเปิดหน้าที่ไม่ใช่ welcome/login โดยตรง → เด้งกลับ welcome
- * (ชดเชยส่วนที่ auth guard เดิมของ navigate() แบบไฟล์เดียวเคยทำ ก่อนแยกเป็นหลายไฟล์)
+ * ถ้ายังไม่ล็อกอินและพยายามเปิดหน้าที่ไม่ใช่ login/onboarding โดยตรง → เด้งกลับ login
  * ---------------------------------------------------------------------------- */
 (function enforcePageAuthGuard() {
   const m = location.pathname.match(/\/page-([a-zA-Z0-9_-]+)\.html$/);
-  if (!m) return; // ไม่ใช่ pages/page-*.html (เช่น index.html) — ข้าม
+  if (!m) return;
   const pageKey = m[1];
-  if (pageKey !== "welcome" && pageKey !== "login" && !getRole()) {
-    window.location.href = "page-welcome.html";
+  if (pageKey !== "login" && pageKey !== "onboarding" && !getRole()) {
+    window.location.href = "page-login.html";
+    return;
   }
+  // ขอสิทธิ์เจ้าหน้าที่ตอนสมัครแล้วยังรอพิจารณา (UC-39) → เข้าได้เฉพาะหน้ารอยืนยันสิทธิ์ (ผู้ยืมที่ขอจากโปรไฟล์ไม่ถูกกัน)
+  if (getRole() === "student" && !["login", "onboarding", "staff-waiting"].includes(pageKey)) {
+    const stu = currentStudent();
+    if (stu && stu.staff_request_at_signup && (stu.staff_request_status || (stu.staff_requested ? "PENDING" : "")) === "PENDING") {
+      window.location.href = "page-staff-waiting.html";
+    }
+  }
+})();
+
+/* ----------------------------------------------------------------------------
+ * Data mapping: ป้าย <span class="map-tag">TABLE.column</span> ในหน้า pages/
+ * สไตล์และการซ่อน/แสดงอยู่ที่นี่ที่เดียว · ปุ่มสลับอยู่ที่ footer ของ index.html
+ * ---------------------------------------------------------------------------- */
+function mapCalc(sources, note) {
+  return `<span class="map-tag map-calc" title="${note}">${sources}</span>`;
+}
+
+function isMappingShown() {
+  return localStorage.getItem(LS_PREFIX + "show_mapping") !== "0";
+}
+
+function applyMappingVisibility() {
+  document.documentElement.classList.toggle("hide-mapping", !isMappingShown());
+}
+
+(function initMappingTags() {
+  const style = document.createElement("style");
+  style.textContent = `
+    /* ป้ายเล็กวางในบรรทัด ไม่ทับข้อมูล · ชื่อยาวในช่องแคบตัดขึ้นบรรทัดใหม่ได้ */
+    .map-tag { display: inline-block; flex-shrink: 0; margin-left: 2px; padding: 0 2px; border: 1px solid #f0abfc; border-radius: 3px; background: #fdf4ff; color: #a21caf; font-family: 'IBM Plex Mono', monospace !important; font-size: 9px; font-weight: 500; line-height: 11px; letter-spacing: 0; text-transform: none; text-decoration: none; white-space: nowrap; vertical-align: middle; }
+    /* แถวแบบ flex ที่มีป้ายให้ตัดขึ้นบรรทัดใหม่ได้ แทนการบีบข้อความ */
+    html:not(.hide-mapping) :is(.flex, .inline-flex):not(.flex-col):has(> .map-tag) { flex-wrap: wrap; row-gap: 2px; max-width: 100%; }
+    /* ข้อความที่ถูกตัดด้วย ... ต้องคลี่ออกตอนแสดง mapping ไม่งั้นป้ายถูกตัดหาย */
+    html:not(.hide-mapping) .truncate:has(> .map-tag) { white-space: normal; overflow: visible; }
+    /* ค่าที่คำนวณ (ไม่มีคอลัมน์เก็บตรงๆ): สีส้ม บอกว่าคำนวณจากคอลัมน์ไหน ชี้เมาส์ดูเงื่อนไข */
+    .map-tag.map-calc { border-color: #fdba74; background: #fff7ed; color: #c2410c; white-space: normal; text-align: left; cursor: help; }
+    .map-tag.map-calc::before { content: "∑ "; }
+    .hide-mapping .map-tag { display: none !important; }
+  `;
+  document.head.appendChild(style);
+  applyMappingVisibility();
+  window.addEventListener("message", (ev) => {
+    if (ev.data && ev.data.type === "yuemdee-mapping") applyMappingVisibility();
+  });
 })();

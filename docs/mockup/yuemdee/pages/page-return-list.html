@@ -32,198 +32,72 @@
 </head>
 <body class="bg-gray-50" onload="p_return_list_init()">
 
-<div id="view-return-list" class="w-full h-full overflow-y-auto p-4 md:p-6">
-  <div class="max-w-4xl mx-auto space-y-6">
-    <!-- Header -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-5 rounded-3xl border border-gray-200 shadow-xs">
+<div id="view-return-list" class="w-full h-full overflow-y-auto p-6">
+  <div class="max-w-5xl mx-auto space-y-6">
+    <!-- Top Header Banner -->
+    <div class="bg-white p-6 rounded-3xl border border-gray-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
       <div>
-        <h1 class="text-2xl font-bold text-gray-900 mb-1">
-          รับคืนครุภัณฑ์
-        </h1>
-        <p class="text-xs sm:text-sm text-gray-500">
-          ตรวจสอบสภาพสิ่งของจริงก่อนกดยืนยันรับคืน หรือปฏิเสธหากของไม่ครบ/ชำรุด
-        </p>
+        <div class="flex items-center gap-2">
+          <span class="text-2xl">↩️</span>
+          <h1 class="text-2xl font-bold text-gray-900">ตรวจรับคืนสิ่งของ</h1>
+        </div>
+        <p class="text-sm text-gray-500 mt-1">ตรวจสอบรายการและสภาพสิ่งของที่ผู้ยืมแจ้งคืนในระบบ</p>
       </div>
-      <div class="flex items-center gap-2 shrink-0 flex-wrap">
-        <span class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-50 border border-amber-200 text-amber-900 rounded-xl text-xs font-bold shadow-2xs">
-          <span>🟡</span> รอตรวจรับคืน: <span id="p_rl_pending_count" class="font-mono text-sm">0</span> คำขอ
-        </span>
-        <span class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50 border border-indigo-200 text-indigo-900 rounded-xl text-xs font-bold shadow-2xs">
-          <span>📦</span> กำลังยืมในระบบ: <span id="p_rl_total_borrowing" class="font-mono text-sm">0</span> คำขอ
-        </span>
-        <span class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-red-50 border border-red-200 text-red-900 rounded-xl text-xs font-bold shadow-2xs">
-          <span>🚨</span> เกินกำหนด: <span id="p_rl_overdue_count" class="font-mono text-sm">0</span> รายการ
+      <div class="flex items-center gap-2 shrink-0">
+        <span class="text-xs bg-amber-50 text-amber-900 font-bold px-3.5 py-2 rounded-2xl border border-amber-200 flex items-center gap-2 shadow-xs">
+          <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+          <span>รอตรวจรับคืน:</span>
+          <strong id="p_rl_pending_counter" class="font-mono text-sm font-bold text-amber-950">0</strong>
+          <span>คำขอ</span>
         </span>
       </div>
     </div>
 
-    <!-- Search & Filter Bar -->
-    <div class="bg-white p-4 rounded-2xl border border-gray-200 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-      <div class="relative flex-1">
-        <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">🔍</span>
-        <input type="text" id="p_rl_search" oninput="p_return_list_onSearch(this.value)"
-          placeholder="ค้นหารหัสนักศึกษา (เช่น S001), ชื่อผู้ยืม, เลขคำขอ (#104), หรือรหัสพัสดุ..."
-          class="w-full pl-9 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-200 focus:bg-white transition-all">
-      </div>
-      <div class="flex items-center gap-1.5 shrink-0 flex-wrap">
-        <button type="button" onclick="p_return_list_setFilter('all')" id="p_rl_tab_all"
-          class="px-3 py-1.5 text-xs font-bold rounded-xl border bg-blue-50 border-blue-200 text-blue-700 transition-all cursor-pointer">
-          ทั้งหมด
-        </button>
-        <button type="button" onclick="p_return_list_setFilter('pending')" id="p_rl_tab_pending"
-          class="px-3 py-1.5 text-xs font-semibold rounded-xl border border-gray-200 bg-white text-gray-600 hover:bg-gray-50 transition-all cursor-pointer">
-          🟡 รอตรวจรับคืน
-        </button>
-        <button type="button" onclick="p_return_list_setFilter('overdue')" id="p_rl_tab_overdue"
-          class="px-3 py-1.5 text-xs font-semibold rounded-xl border border-gray-200 bg-white text-gray-600 hover:bg-gray-50 transition-all cursor-pointer">
-          🚨 เกินกำหนดคืน
-        </button>
-        <button type="button" onclick="p_return_list_setFilter('partial')" id="p_rl_tab_partial"
-          class="px-3 py-1.5 text-xs font-semibold rounded-xl border border-gray-200 bg-white text-gray-600 hover:bg-gray-50 transition-all cursor-pointer">
-          ⚠️ ค้างส่งบางชิ้น
-        </button>
-      </div>
+    <!-- Search -->
+    <div class="mb-4">
+      <input type="text" id="p_rl_search" oninput="p_return_list_onSearch(this.value)" autocomplete="off"
+             placeholder="ค้นหาเลขคำขอ / ชื่อผู้ยืม / ชื่อของ / รหัสครุภัณฑ์"
+             class="w-full bg-white border border-gray-300 rounded-2xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500">
     </div>
 
-    <!-- Active Loan Items to Return -->
-    <div class="space-y-4">
-      <div class="flex items-center justify-between">
-        <h2 class="text-sm font-bold text-gray-800 flex items-center gap-2">
-          <span>📋</span> ตรวจนับของจริงบนโต๊ะเคาน์เตอร์ (On-the-Spot Inspection)
-        </h2>
-        <span class="text-xs text-gray-400">* ติ๊กเฉพาะชิ้นที่นำมาวางบนโต๊ะจริง</span>
-      </div>
-      <div id="p_return_list_rows" class="space-y-4"></div>
-    </div>
+    <!-- Main Container -->
+    <div id="p_return_list_container" class="space-y-5"></div>
   </div>
 </div>
 
 <!-- Photo Modal -->
-<div id="p_return_photo_modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-  <div class="bg-white rounded-3xl max-w-lg w-full p-5 shadow-2xl border border-gray-200">
-    <div class="flex items-center justify-between mb-3">
-      <h3 id="p_return_photo_modal_title" class="font-bold text-gray-900 text-sm flex items-center gap-1.5">
-        <span>📸</span> ภาพถ่ายหลักฐานสภาพสิ่งของ
-      </h3>
+<div id="p_return_photo_modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 transition-all" onclick="p_return_list_closePhotoModal()">
+  <div class="bg-white rounded-3xl max-w-lg w-full p-5 shadow-2xl overflow-hidden" onclick="event.stopPropagation()">
+    <div class="flex items-center justify-between pb-3 border-b border-gray-100 mb-3">
+      <div class="flex items-center gap-2">
+        <span class="text-lg">📸</span>
+        <h3 id="p_return_photo_modal_title" class="font-bold text-gray-800 text-sm">
+          ภาพถ่ายหลักฐานสภาพสิ่งของ
+        </h3>
+      </div>
       <button onclick="p_return_list_closePhotoModal()" class="w-7 h-7 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-500 hover:text-gray-800 flex items-center justify-center text-xs font-bold transition-colors cursor-pointer">✕</button>
     </div>
     <div class="flex justify-center bg-gray-900/5 rounded-2xl p-2 border border-gray-200 overflow-hidden">
       <img id="p_return_photo_modal_img" src="" class="max-h-[60vh] object-contain rounded-xl" alt="หลักฐานภาพถ่าย" />
     </div>
     <p id="p_return_photo_modal_desc" class="text-[11px] text-gray-500 mt-2.5 text-center">
-      * รูปถ่ายสภาพสิ่งของที่บันทึกไว้ในระบบเพื่อเปรียบเทียบตอนรับคืน
+      รูปถ่ายสภาพสิ่งของที่บันทึกไว้ในระบบเพื่อเปรียบเทียบตอนรับคืน
     </p>
   </div>
 </div>
 
 <script src="../shared.js"></script>
 <script>
-// State for condition & damage/lost: key = reqId + "_" + pieceIdx
-let p_rl_conditions = {};
-let p_rl_dmg_notes = {};
-let p_rl_lost_amts = {};
-let p_rl_lost_notes = {};
-let p_rl_lost_paid = {};
-
-function p_return_list_init() { 
-  notifyParentPage("return-list"); 
-  p_return_list_render(); 
-}
-
-// Extract all physical checkable pieces in a request
-function p_return_list_getItemUnits(r) {
-  const units = db("units");
-  const list = [];
-  (r.items || []).forEach((it, itIdx) => {
-    const item = itemById(it.item_id);
-    if (item && item.type === "material") return; // Consumables do not need return
-    const isEquip = !item || item.type === "equipment";
-    const isDurable = item && item.type === "durable_material";
-    
-    // Find assigned units
-    let assigned = units.filter(u => u.item_id === it.item_id && u.current_request_id === r.id);
-    if (assigned.length === 0 && it.asset_tag) {
-      const u = units.find(x => x.asset_tag === it.asset_tag);
-      if (u) assigned.push(u);
-    }
-    if (assigned.length === 0 && isEquip) {
-      const fallbacks = units.filter(u => u.item_id === it.item_id && u.status === "BORROWED").slice(0, it.qty || 1);
-      assigned.push(...fallbacks);
-    }
-
-    if (isEquip) {
-      const count = Math.max(1, it.qty || 1, assigned.length);
-      for (let k = 0; k < count; k++) {
-        const u = assigned[k];
-        list.push({
-          item_id: it.item_id,
-          name: item?.name || "ครุภัณฑ์",
-          image: item?.image || "📦",
-          unit: item?.unit || "ชิ้น",
-          asset_tag: u ? u.asset_tag : (it.asset_tag || `UBU-EQ-${it.item_id}-${k+1}`),
-          unit_record: u || null,
-          returned: it.returned === true,
-          returned_at: it.returned_at || null,
-          pending_return: it.pending_return === true,
-          pending_condition: it.pending_condition || null,
-          pending_note: it.pending_note || "",
-          price: item?.price || 0,
-          condition: it.condition || null,
-          lost_compensation: it.lost_compensation || null,
-          lost_paid: it.lost_paid || false,
-          orig_item_idx: itIdx,
-          is_equipment: true,
-          is_durable_material: false,
-          initial_photo: it.initial_photo || null,
-          current_location: it.current_location || "",
-          moved_at: it.moved_at || ""
-        });
-      }
-    } else {
-      list.push({
-        item_id: it.item_id,
-        name: item?.name || "วัสดุคงทน",
-        image: item?.image || "📦",
-        unit: item?.unit || "ชิ้น",
-        qty: it.qty || 1,
-        asset_tag: null,
-        unit_record: null,
-        returned: it.returned === true,
-        returned_at: it.returned_at || null,
-        pending_return: it.pending_return === true,
-        pending_condition: it.pending_condition || null,
-        pending_note: it.pending_note || "",
-        price: item?.price || 0,
-        condition: it.condition || null,
-        lost_compensation: it.lost_compensation || null,
-        lost_paid: it.lost_paid || false,
-        orig_item_idx: itIdx,
-        is_equipment: false,
-        is_durable_material: true,
-        initial_photo: it.initial_photo || null,
-        current_location: it.current_location || "",
-        moved_at: it.moved_at || ""
-      });
-    }
-  });
-  return list;
-}
-
-let p_rl_active_filter = "all";
 let p_rl_search_query = "";
+let p_rl_open_cards = {}; // key: reqId -> boolean
 
-function p_return_list_setFilter(f) {
-  p_rl_active_filter = f;
-  ['all', 'pending', 'overdue', 'partial'].forEach(tab => {
-    const btn = document.getElementById(`p_rl_tab_${tab}`);
-    if (btn) {
-      if (tab === f) {
-        btn.className = "px-3 py-1.5 text-xs font-bold rounded-xl border bg-blue-50 border-blue-200 text-blue-700 transition-all cursor-pointer shadow-2xs";
-      } else {
-        btn.className = "px-3 py-1.5 text-xs font-semibold rounded-xl border border-gray-200 bg-white text-gray-600 hover:bg-gray-50 transition-all cursor-pointer";
-      }
-    }
-  });
+// Per piece condition / notes / lost amount: key = reqId + "_" + itemIdx
+let p_rl_conditions = {};
+let p_rl_notes = {};
+let p_rl_lost_amts = {};
+
+function p_return_list_init() {
+  notifyParentPage("return-list");
   p_return_list_render();
 }
 
@@ -232,736 +106,552 @@ function p_return_list_onSearch(val) {
   p_return_list_render();
 }
 
+function p_return_list_toggleOpen(reqId) {
+  p_rl_open_cards[reqId] = !p_rl_open_cards[reqId];
+  p_return_list_render();
+}
+
+// Extract checkable return rows for a request
+function p_return_list_getRows(r) {
+  const units = db("units") || [];
+  const rows = [];
+  (r.items || []).forEach((bi, biIdx) => {
+    const item = itemById(bi.item_id);
+    if (item && item.type === "material") return; // Consumable no return
+
+    const isEquip = !item || item.type === "equipment";
+    let left = (bi.qty || 1) - (bi.qty_returned || 0);
+    if (left <= 0 && bi.returned) return; // already returned
+
+    // Find assigned unit
+    let u = null;
+    if (isEquip) {
+      u = units.find(x => x.item_id === bi.item_id && (x.current_request_id === r.id || x.asset_tag === bi.asset_tag));
+      if (!u && bi.asset_tag) u = { asset_tag: bi.asset_tag };
+    }
+
+    const today = new Date("2026-07-23T00:00:00");
+    const dueStr = bi.due_date || r.due_date || null;
+    const due = dueStr ? new Date(dueStr + "T00:00:00") : null;
+    const lateDays = due ? Math.max(0, Math.round((today - due) / 86400000)) : 0;
+    const fineRate = bi.fine_rate_per_day !== undefined ? bi.fine_rate_per_day : (item?.fine_rate_per_day || 20);
+    const finePreview = lateDays * fineRate * left;
+
+    rows.push({
+      bi,
+      item: item || { name: "สิ่งของ", unit: "ชิ้น", price: 0 },
+      is_equipment: isEquip,
+      asset_tag: u?.asset_tag || bi.asset_tag || "",
+      left: Math.max(1, left),
+      due_date: dueStr,
+      late_days: lateDays,
+      fine_preview: finePreview,
+      declared: bi.pending_return ? {
+        condition_status: bi.pending_condition === 'damaged' ? 'DAMAGED' : (bi.pending_condition === 'lost' ? 'LOST' : 'NORMAL'),
+        qty_returned: bi.pending_qty || left,
+        photo: bi.pending_photo || null,
+        note: bi.pending_note || ""
+      } : null,
+      initial_photo: bi.initial_photo || null,
+      current_location: bi.current_location || "",
+      moved_at: bi.moved_at || "",
+      orig_item_idx: biIdx
+    });
+  });
+  return rows;
+}
+
 function p_return_list_render() {
   const reqs = db("requests") || [];
-  let borrowing = reqs.filter(r => r.status === "BORROWING" || r.status === "RETURN_PENDING")
-    .sort((a, b) => {
-      const aPending = a.status === "RETURN_PENDING" || (a.items && a.items.some(it => it.pending_return));
-      const bPending = b.status === "RETURN_PENDING" || (b.items && b.items.some(it => it.pending_return));
-      if (aPending && !bPending) return -1;
-      if (!aPending && bPending) return 1;
-      return (a.due_date || "").localeCompare(b.due_date || "");
-    });
+  const returnRequests = db("return_requests") || [];
 
-  const totalBorrowing = borrowing.length;
-  const overdueCount = borrowing.filter(r => daysLeft(r.due_date) < 0).length;
-  const pendingCount = borrowing.filter(r => r.status === "RETURN_PENDING" || (r.items && r.items.some(it => it.pending_return === true))).length;
 
-  const totalEl = document.getElementById("p_rl_total_borrowing");
-  if (totalEl) totalEl.textContent = totalBorrowing;
-  const overdueEl = document.getElementById("p_rl_overdue_count");
-  if (overdueEl) overdueEl.textContent = overdueCount;
-  const pendingEl = document.getElementById("p_rl_pending_count");
-  if (pendingEl) pendingEl.textContent = pendingCount;
-
-  // Filter
-  if (p_rl_active_filter === "pending") {
-    borrowing = borrowing.filter(r => r.status === "RETURN_PENDING" || (r.items && r.items.some(it => it.pending_return === true)));
-  } else if (p_rl_active_filter === "overdue") {
-    borrowing = borrowing.filter(r => daysLeft(r.due_date) < 0);
-  } else if (p_rl_active_filter === "partial") {
-    borrowing = borrowing.filter(r => r.return_summary);
-  }
-
-  // Search
-  if (p_rl_search_query.trim()) {
-    const q = p_rl_search_query.trim().toLowerCase();
-    borrowing = borrowing.filter(r => {
-      const stu = studentById(r.student_id);
-      const stuName = (stu?.name || "").toLowerCase();
-      const stuId = (r.student_id || "").toLowerCase();
-      const reqId = "#" + r.id;
-      const pieces = p_return_list_getItemUnits(r);
-      const tags = pieces.map(p => (p.asset_tag || "").toLowerCase()).join(" ");
-      const names = pieces.map(p => (p.name || "").toLowerCase()).join(" ");
-      return stuName.includes(q) || stuId.includes(q) || reqId.includes(q) || tags.includes(q) || names.includes(q);
-    });
-  }
-
-  const container = document.getElementById("p_return_list_rows");
+  const container = document.getElementById("p_return_list_container");
   if (!container) return;
 
-  if (borrowing.length === 0) {
-    container.innerHTML = `<div class="bg-white rounded-3xl border border-dashed border-gray-300 p-12 text-center shadow-2xs">
-      <div class="text-5xl mb-3">✅</div>
-      <p class="text-gray-800 font-bold text-base">ไม่พบรายการสิ่งของ/ครุภัณฑ์ที่ต้องตรวจรับคืน</p>
-      <p class="text-xs text-gray-400 mt-1">ไม่มีรายการที่ถูกยืมอยู่ในขณะนี้ หรือไม่มีรายการที่ตรงกับคำค้นหา</p>
+  const q = p_rl_search_query.trim().toLowerCase();
+
+  let candidates = reqs.filter(r => r.status === "RETURN_PENDING");
+  const counterEl = document.getElementById("p_rl_pending_counter");
+  if (counterEl) counterEl.textContent = candidates.length;
+
+  // Filter Search Query
+  if (q) {
+    candidates = candidates.filter(r => {
+      const stu = studentById(r.student_id);
+      const sName = (stu?.name || "").toLowerCase();
+      const sEmail = (stu?.email || "").toLowerCase();
+      const sId = (r.student_id || "").toLowerCase();
+      const rId = String(r.id);
+      const rows = p_return_list_getRows(r);
+      const tagMatch = rows.some(rw => rw.asset_tag.toLowerCase().includes(q));
+      const nameMatch = rows.some(rw => rw.item.name.toLowerCase().includes(q));
+      return sName.includes(q) || sEmail.includes(q) || sId.includes(q) || rId.includes(q) || tagMatch || nameMatch;
+    });
+  }
+
+  if (candidates.length === 0) {
+    const emptyTitle = q ? "ไม่พบรายการที่ค้นหา" : "ยังไม่มีผู้ยืมแจ้งคืนเข้ามา";
+    const emptySub = q ? "ลองค้นหาด้วยคำค้นอื่น เช่น เลขคำขอ ชื่อผู้ยืม หรือรหัสครุภัณฑ์" : "เมื่อผู้ยืมแจ้งคืนสิ่งของ รายการจะแสดงที่นี่เพื่อให้เจ้าหน้าที่ตรวจรับคืน";
+    container.innerHTML = `<div id="p_return_empty" class="bg-white rounded-3xl border border-dashed border-gray-300 p-12 text-center shadow-xs">
+      <div class="text-5xl mb-3">↩️</div>
+      <p class="text-gray-800 font-bold text-base">${emptyTitle}</p>
+      <p class="text-xs text-gray-400 mt-1">${emptySub}</p>
     </div>`;
     return;
   }
 
-  container.innerHTML = borrowing.map(r => {
+  container.innerHTML = candidates.map(r => {
     const stu = studentById(r.student_id);
-    const pieces = p_return_list_getItemUnits(r);
-    const unreturned = pieces.filter(x => !x.returned);
-    const totalPieces = unreturned.length;
+    const borrowerName = stu ? stu.name : (r.user_id || r.student_id || "-");
+    const borrowerPhone = stu?.phone || "";
+    const rows = p_return_list_getRows(r);
+    const totalFinePreview = rows.reduce((sum, rw) => sum + (rw.fine_preview || 0), 0);
+    const isOverdue = rows.some(rw => rw.late_days > 0);
 
-    // Fine calculations
-    const fine = calculateOverdueFine(r);
-    const overdueDays = getOverdueDays(r);
-    const isPaid = r.fine_paid === true;
-    const customFine = r.custom_fine !== undefined ? r.custom_fine : fine;
+    const totalReturnable = (r.items || []).reduce((acc, bi) => {
+      const it = itemById(bi.item_id);
+      return it && it.type === "material" ? acc : acc + (bi.qty || 1);
+    }, 0);
+    const returnedSoFar = (r.items || []).reduce((acc, bi) => {
+      const it = itemById(bi.item_id);
+      return it && it.type === "material" ? acc : acc + (bi.qty_returned || 0);
+    }, 0);
+    const isPartial = returnedSoFar > 0 && returnedSoFar < totalReturnable;
 
-    let fineBox = "";
-    if (fine > 0 || r.custom_fine !== undefined) {
-      fineBox = `<div class="p-3 bg-red-50 border border-red-200 rounded-2xl flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div>
-          <span class="font-bold text-red-700">💸 ค่าปรับยืมเกินกำหนด (${overdueDays} วัน):</span>
-          <span class="font-bold text-red-900 font-mono text-sm ml-1">${customFine} บาท</span>
-          ${r.custom_fine !== undefined ? `<span class="text-xs text-amber-700 font-semibold ml-1">(เจ้าหน้าที่ตั้งยอดเอง)</span>` : `<span class="text-gray-500 font-normal ml-1">(${getFineRatePerDay(r)} บาท/วัน)</span>`}
-        </div>
-        <div class="flex items-center gap-2">
-          <button onclick="p_return_list_editFine(${r.id})" class="px-2.5 py-1 bg-white border border-gray-300 hover:bg-gray-100 text-gray-700 font-semibold rounded-lg text-xs cursor-pointer">
-            ✏️ แก้ไขยอดเงิน
-          </button>
-          <button onclick="p_return_list_toggleFinePaid(${r.id})" class="px-3 py-1 rounded-lg font-semibold text-xs transition-all cursor-pointer ${isPaid ? 'bg-emerald-600 text-white shadow-xs' : 'bg-red-600 hover:bg-red-700 text-white'}">
-            ${isPaid ? '✓ ชำระค่าปรับแล้ว' : 'กดบันทึก: ชำระค่าปรับ'}
-          </button>
-        </div>
-      </div>`;
-    }
+    const isOpen = p_rl_open_cards[r.id] !== undefined ? p_rl_open_cards[r.id] : true;
 
-    // Photos preview
-    let photosBox = "";
-    if (r.pickup_photo) {
-      photosBox = `<div class="p-3 bg-slate-50 rounded-2xl border border-slate-200 text-xs">
-        <span class="font-bold text-gray-700 block mb-2">📸 รูปถ่ายสภาพสิ่งของตอนรับของ (อ้างอิงตอนยืม):</span>
-        <div class="flex gap-4 flex-wrap">
-          <div>
-            <img src="${r.pickup_photo}" onclick="p_return_list_openPhotoModal('${r.pickup_photo}', 'รูปตอนรับของ คำขอ #${r.id}')" class="w-24 h-16 object-cover rounded-xl border border-gray-300 hover:opacity-80 transition-opacity cursor-pointer shadow-2xs" />
-          </div>
-        </div>
-      </div>`;
-    }
-
-    // Checklist Pieces
-    const hasAnyPending = unreturned.some(x => x.pending_return === true);
-    const pendingPiecesCount = unreturned.filter(x => x.pending_return === true).length;
-    const isReturnPending = r.status === "RETURN_PENDING" || pendingPiecesCount > 0;
-
-    const checklistHtml = pieces.map((p, idx) => {
-      if (p.returned) {
-        const isLostPiece = p.condition === "lost";
-        const isDmgPiece = p.condition === "damaged";
-        return `<div class="p-3 rounded-2xl ${isLostPiece ? 'bg-red-50/60 border border-red-200' : isDmgPiece ? 'bg-amber-50/60 border border-amber-200' : 'bg-emerald-50/60 border border-emerald-200'} flex items-center justify-between text-xs text-gray-500">
-          <div class="flex items-center gap-2">
-            <span class="text-base">${p.image}</span>
-            <span class="font-bold text-gray-700 line-through">${p.name}</span>
-            ${p.asset_tag ? `<span class="${isLostPiece ? 'bg-red-100 text-red-800 border border-red-300' : isDmgPiece ? 'bg-amber-100 text-amber-800 border border-amber-300' : 'bg-emerald-100 text-emerald-800 border border-emerald-300'} font-mono text-[11px] px-2 py-0.5 rounded-md font-bold">🏷️ ${p.asset_tag}</span>` : `<span class="bg-sky-100 text-sky-800 border border-sky-300 font-mono text-[11px] px-2 py-0.5 rounded-md font-bold">🔌 วัสดุคงทน ×${p.qty || 1} ${p.unit}</span>`}
-            <span class="${isLostPiece ? 'text-red-700 font-bold' : isDmgPiece ? 'text-amber-800 font-semibold' : 'text-emerald-700 font-semibold'}">
-              ${isLostPiece ? `(สูญหาย — ชดใช้ ${(p.lost_compensation || p.price || 0).toLocaleString()} บ. ${p.lost_paid ? '✓ ชำระแล้ว' : '⚠️ ค้างชำระ'})` : isDmgPiece ? '(คืนแล้ว — ชำรุดส่งซ่อม)' : '(คืนเข้าคลังแล้ว)'}
-            </span>
-          </div>
-          <span class="text-[11px] ${isLostPiece ? 'text-red-600' : isDmgPiece ? 'text-amber-700' : 'text-emerald-700'} font-medium">
-            ${isLostPiece ? '🔴 บันทึกตัดยอดแล้ว' : `✓ คืนเรียบร้อยเมื่อ ${p.returned_at || '-'}`}
-          </span>
-        </div>`;
+    // Checklist HTML
+    const checklistHtml = rows.map((rw, rwIdx) => {
+      const key = `${r.id}_${rw.orig_item_idx}`;
+      if (p_rl_conditions[key] === undefined) {
+        p_rl_conditions[key] = rw.declared ? rw.declared.condition_status : "NORMAL";
       }
-
-      const unretIdx = unreturned.indexOf(p);
-      const key = `${r.id}_${unretIdx}`;
-
-      // Initialize condition and notes from student's pending report if not set yet
-      if (p_rl_conditions[key] === undefined && p.pending_condition) {
-        p_rl_conditions[key] = p.pending_condition;
-      }
-      if (p_rl_dmg_notes[key] === undefined && p.pending_note && p.pending_condition === "damaged") {
-        p_rl_dmg_notes[key] = p.pending_note;
-      }
-      if (p_rl_lost_notes[key] === undefined && p.pending_note && p.pending_condition === "lost") {
-        p_rl_lost_notes[key] = p.pending_note;
-      }
+      // ช่องอาการของเจ้าหน้าที่เริ่มว่าง (เขียนหรือไม่เขียนก็ได้) · หมายเหตุของผู้ยืมแสดงแยกด้านบน ไม่คัดลอกมาใส่
       if (p_rl_lost_amts[key] === undefined) {
-        p_rl_lost_amts[key] = p.price || 0;
+        p_rl_lost_amts[key] = rw.item.price || 0;
       }
 
-      const cond = p_rl_conditions[key] || "normal";
-      const isNorm = cond === "normal";
-      const isDmg = cond === "damaged";
-      const isLost = cond === "lost";
-      const isPendingThisPiece = p.pending_return === true;
-      const shouldCheck = hasAnyPending ? isPendingThisPiece : true;
+      const cond = p_rl_conditions[key] || "NORMAL";
 
-      return `<div id="p_rl_row_${r.id}_${unretIdx}" class="p-3.5 rounded-2xl border ${isLost && shouldCheck ? 'border-2 border-red-400 bg-red-50/20' : (isDmg && shouldCheck ? 'border-2 border-amber-400 bg-amber-50/30' : (isPendingThisPiece ? 'border-2 border-amber-400 bg-amber-50/30' : (hasAnyPending ? 'border border-slate-300 bg-slate-100/70 text-slate-700' : 'border border-gray-200 bg-white')))} transition-all shadow-2xs">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <!-- Left Checkbox + Item Info -->
-          <label class="flex items-center gap-3 cursor-pointer min-w-0 flex-1">
-            <input type="checkbox" id="p_rl_chk_${r.id}_${unretIdx}" ${shouldCheck ? 'checked' : ''} 
-              onchange="p_return_list_toggleItem(${r.id}, ${unretIdx})" 
-              class="w-5 h-5 text-emerald-600 rounded-md border-gray-300 focus:ring-emerald-500 cursor-pointer transition-all shrink-0">
-            <div class="min-w-0 flex-1">
-              <div class="flex items-center gap-2 flex-wrap">
-                <span class="text-xl shrink-0">${p.image}</span>
-                <span class="font-bold text-sm text-gray-900">${p.name}</span>
-                ${p.asset_tag ? `<span class="bg-blue-50 text-blue-800 border border-blue-200 font-mono text-xs px-2 py-0.5 rounded-md font-bold">🏷️ ${p.asset_tag}</span>` : `<span class="text-xs font-mono bg-sky-50 text-sky-800 border border-sky-200 px-2 py-0.5 rounded-md font-bold">🔌 วัสดุคงทน ×${p.qty || 1} ${p.unit}</span>`}
-                ${isPendingThisPiece ? (
-                  p.pending_condition === 'lost'
-                    ? `<span class="bg-red-100 text-red-900 border border-red-300 font-bold text-xs px-2 py-0.5 rounded-md flex items-center gap-1 shadow-2xs">🔴 ผู้ยืมแจ้งสูญหาย (${(p.price || 0).toLocaleString()} บ.)</span>`
-                    : (p.pending_condition === 'damaged'
-                       ? `<span class="bg-amber-100 text-amber-900 border border-amber-300 font-bold text-xs px-2 py-0.5 rounded-md flex items-center gap-1 shadow-2xs">⚠️ ผู้ยืมแจ้งชำรุด: "${p.pending_note || 'มีตำหนิ'}"</span>`
-                       : `<span class="bg-amber-100 text-amber-900 border border-amber-300 font-bold text-xs px-2 py-0.5 rounded-md flex items-center gap-1 shadow-2xs">🟡 ผู้ยืมแจ้งส่งคืนชิ้นนี้</span>`)
-                ) : (hasAnyPending ? `<span class="bg-slate-200 text-slate-700 border border-slate-300 text-xs px-2 py-0.5 rounded-md font-medium">⏳ ผู้ยืมยังไม่คืน (ใช้ต่อ)</span>` : '')}
-                ${p.initial_photo ? `<button type="button" onclick="p_return_list_openPhotoModal('${p.initial_photo}', 'สภาพตอนยืม: ${p.name}')" class="text-[11px] text-blue-600 hover:underline flex items-center gap-1 font-semibold cursor-pointer"><span>🖼️</span> ดูรูปตอนยืม</button>` : ''}
-              </div>
-              ${p.current_location ? `<div class="text-[11px] text-blue-800 bg-blue-50/70 border border-blue-200 rounded-lg px-2 py-0.5 mt-1 inline-flex items-center gap-1 font-medium"><span>📍</span> ที่ตั้ง/ที่อยู่ปัจจุบัน: <strong>${p.current_location}</strong> ${p.moved_at ? `<span class="text-gray-400 font-mono text-[10px]">(${p.moved_at})</span>` : ''}</div>` : ''}
-              <div id="p_rl_hint_${r.id}_${unretIdx}" class="text-xs font-semibold mt-1 flex items-center gap-1 ${shouldCheck ? (isLost ? 'text-red-700' : isDmg ? 'text-amber-800' : 'text-emerald-700') : 'text-slate-700'}">
-                ${shouldCheck 
-                  ? (isLost 
-                     ? `<span>🔴</span> สิ่งของ/ครุภัณฑ์สูญหาย — บันทึกตัดยอดและเรียกเก็บค่าเสียหาย` 
-                     : isDmg 
-                       ? `<span>⚠️</span> ตรวจพบของจริงบนโต๊ะ — มีอาการชำรุด (จะส่งต่อให้ช่างตรวจซ่อม)` 
-                       : (isPendingThisPiece ? `<span>✓</span> ตรงตามที่ผู้ยืมแจ้งส่งคืน — ตรวจพบของจริงบนโต๊ะ พร้อมรับคืนเข้าคลัง` : `<span>✓</span> ตรวจพบของจริงบนโต๊ะ — สภาพปกติ พร้อมรับคืนเข้าคลัง`))
-                  : `<span>⏳</span> ผู้ยืมยังไม่คืนชิ้นนี้ — คงสถานะกำลังยืม (ใช้งานต่อ)`}
-              </div>
-            </div>
-          </label>
-
-          <!-- Condition Switcher -->
-          <div id="p_rl_cond_wrap_${r.id}_${unretIdx}" class="flex items-center gap-1.5 shrink-0 pt-2 sm:pt-0 border-t sm:border-0 border-gray-100 ${shouldCheck ? '' : 'opacity-40 pointer-events-none'}">
-            <span class="text-[11px] text-gray-400 font-medium mr-1">สภาพ:</span>
-            <button type="button" id="p_rl_btn_norm_${r.id}_${unretIdx}" onclick="p_return_list_setCondition(${r.id}, ${unretIdx}, 'normal')"
-              class="px-2.5 py-1 text-xs font-bold rounded-lg border transition-all cursor-pointer ${isNorm ? 'border-emerald-300 bg-emerald-50 text-emerald-800 shadow-2xs' : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'}">
-              ✅ ปกติ
-            </button>
-            <button type="button" id="p_rl_btn_dmg_${r.id}_${unretIdx}" onclick="p_return_list_setCondition(${r.id}, ${unretIdx}, 'damaged')"
-              class="px-2.5 py-1 text-xs font-bold rounded-lg border transition-all cursor-pointer ${isDmg ? 'border-amber-400 bg-amber-50 text-amber-900 shadow-2xs' : 'border-gray-200 bg-white text-gray-600 hover:bg-amber-50 hover:text-amber-800'}">
-              ⚠️ ชำรุด
-            </button>
-            <button type="button" id="p_rl_btn_lost_${r.id}_${unretIdx}" onclick="p_return_list_setCondition(${r.id}, ${unretIdx}, 'lost')"
-              class="px-2.5 py-1 text-xs font-bold rounded-lg border transition-all cursor-pointer ${isLost ? 'border-red-400 bg-red-50 text-red-900 shadow-2xs' : 'border-gray-200 bg-white text-gray-600 hover:bg-red-50 hover:text-red-800'}">
-              🔴 สูญหาย
-            </button>
-          </div>
-        </div>
-
-        <!-- Damage Note Input (Expands when Damaged) -->
-        <div id="p_rl_dmg_box_${r.id}_${unretIdx}" class="${isDmg && shouldCheck ? '' : 'hidden'} mt-2.5 pt-2 border-t border-amber-200 flex flex-col sm:flex-row sm:items-center gap-2">
-          <span class="text-amber-900 text-xs shrink-0 font-bold flex items-center gap-1">
-            <span>⚠️</span> ระบุอาการชำรุด:
-          </span>
-          <input type="text" id="p_rl_dmg_input_${r.id}_${unretIdx}" value="${p_rl_dmg_notes[key] || ''}"
-            oninput="p_rl_dmg_notes['${key}'] = this.value"
-            placeholder="เช่น มีรอยขีดข่วนที่บอดี้, ตัวล็อกหลวม, เปิดไม่ติด..."
-            class="w-full text-xs px-3 py-1.5 bg-amber-50/60 border border-amber-200 rounded-xl focus:ring-1 focus:ring-amber-400 focus:bg-white text-amber-950 placeholder-amber-400">
-        </div>
-
-        <!-- Lost Box (Expands when Lost) -->
-        <div id="p_rl_lost_box_${r.id}_${unretIdx}" class="${isLost && shouldCheck ? '' : 'hidden'} mt-2.5 pt-2.5 border-t border-red-200 space-y-2">
-          <div class="p-3 bg-red-50/90 border border-red-200 rounded-xl text-xs space-y-2">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <span class="font-bold text-red-900 flex items-center gap-1.5">
-                <span>🔴</span> จัดการกรณีสิ่งของ/ครุภัณฑ์สูญหาย (ตัดยอดพัสดุและเรียกเก็บค่าเสียหาย)
-              </span>
-              <span class="bg-white px-2 py-0.5 rounded-lg border border-red-200 text-red-700 font-mono font-bold">
-                ราคาจัดซื้อเดิม: ${(p.price || 0).toLocaleString()} บาท
-              </span>
-            </div>
-            
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-              <div>
-                <label class="block text-[11px] font-bold text-red-800 mb-1">ยอดเงินเรียกเก็บชดใช้ (บาท):</label>
-                <div class="flex items-center gap-1.5">
-                  <input type="number" id="p_rl_lost_amt_${r.id}_${unretIdx}" 
-                    value="${p_rl_lost_amts[key] !== undefined ? p_rl_lost_amts[key] : (p.price || 0)}"
-                    oninput="p_rl_lost_amts['${key}'] = parseFloat(this.value) || 0; p_return_list_updateSummary(${r.id})"
-                    class="w-full text-xs px-3 py-1.5 bg-white border border-red-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-red-500 font-mono font-bold text-red-900">
-                  <button type="button" onclick="p_return_list_toggleLostPaid(${r.id}, ${unretIdx})" 
-                    id="p_rl_lost_paid_btn_${r.id}_${unretIdx}"
-                    class="px-3 py-1.5 rounded-lg font-bold text-xs shrink-0 cursor-pointer transition-all ${p_rl_lost_paid[key] ? 'bg-emerald-600 text-white shadow-2xs' : 'bg-red-600 hover:bg-red-700 text-white shadow-2xs'}">
-                    ${p_rl_lost_paid[key] ? '✓ ชำระแล้ว' : 'กดบันทึก: รับชำระแล้ว'}
-                  </button>
+      return `
+        <div class="py-3 px-3.5 rounded-2xl transition-all border border-transparent hover:border-gray-200 hover:bg-gray-50/70 text-sm" id="p_rl_row_${r.id}_${rw.orig_item_idx}">
+          <div class="flex items-start justify-between gap-3">
+            <label class="flex items-start gap-3 cursor-pointer min-w-0 flex-1">
+              <input type="checkbox" id="p_chk_${r.id}_${rw.orig_item_idx}" data-receive="${r.id}" checked
+                     onchange="p_return_list_onRowCheck(${r.id}, ${rw.orig_item_idx})"
+                     class="mt-1 rounded-md border-gray-300 text-blue-600 focus:ring-blue-500 w-5 h-5 cursor-pointer shrink-0">
+              ${itemThumbHtml(rw.item?.image, "w-9 h-9 rounded-lg object-cover border border-gray-200 shrink-0 mt-0.5")}<span class="map-tag">ITEM.image</span>
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="font-bold text-sm text-gray-900">${rw.item.name}</span><span class="map-tag">ITEM.name</span>
+                  <span class="text-xs font-mono bg-gray-100 text-gray-800 font-bold px-2 py-0.5 rounded-md">×${rw.left} ${rw.item.unit || 'ชิ้น'}${mapCalc('BORROW_ITEM.qty, RETURN_ITEM.qty_returned', 'จำนวนที่ยังค้างส่ง')}<span class="map-tag">ITEM.unit</span></span>
+                  ${rw.is_equipment && rw.asset_tag ? `<span class="bg-blue-50 text-blue-800 border border-blue-200 font-mono text-xs px-2 py-0.5 rounded-md font-bold">🏷️ ${rw.asset_tag}</span><span class="map-tag">EQUIPMENT.asset_tag</span>` : ''}
                 </div>
+                <div class="text-xs mt-1 ${rw.late_days > 0 ? 'text-red-600 font-semibold' : 'text-gray-500'}">
+                  กำหนดคืน ${rw.due_date || '-'}<span class="map-tag">BORROW_ITEM.due_date</span> ${rw.late_days > 0 ? `(เกินกำหนด ${rw.late_days} วัน · ค่าปรับ ${rw.fine_preview.toLocaleString()} บาท)` : '(ตามกำหนด)'}${mapCalc('BORROW_ITEM.due_date, EQUIPMENT.fine_rate_per_day, DURABLE_MATERIAL.fine_rate_per_day', 'วันเกินกำหนดและค่าปรับประมาณ')}
+                </div>
+                ${rw.declared ? `
+                  <div class="text-xs text-gray-700 mt-1 flex items-center gap-1.5 flex-wrap">
+                    <span>ผู้ยืมแจ้งสภาพ:</span>
+                    <span class="font-semibold px-2 py-0.5 rounded-md text-[11px] ${rw.declared.condition_status === 'DAMAGED' ? 'bg-amber-100 text-amber-800' : (rw.declared.condition_status === 'LOST' ? 'bg-red-100 text-red-700' : 'bg-emerald-50 text-emerald-700')}">${rw.declared.condition_status === 'DAMAGED' ? '⚠️ ชำรุด' : (rw.declared.condition_status === 'LOST' ? '🔴 สูญหาย' : '✓ ปกติ')}</span><span class="map-tag">RETURN_ITEM.declared_condition</span>
+                    ${rw.declared.note ? `<span class="text-gray-600">· หมายเหตุ: "${rw.declared.note}"</span><span class="map-tag">RETURN_ITEM.note</span>` : ''}
+                  </div>
+                ` : ''}
+                ${rw.current_location ? `<div class="text-xs text-gray-500 mt-0.5">📍 สถานที่ใช้งานล่าสุด: ${rw.current_location} ${rw.moved_at ? `(${rw.moved_at})` : ''}<span class="map-tag">BORROW_ITEM.current_location</span>${rw.moved_at ? '<span class="map-tag">BORROW_ITEM.moved_at</span>' : ''}</div>` : ''}
               </div>
-              <div>
-                <label class="block text-[11px] font-bold text-red-800 mb-1">บันทึกสาเหตุ / เลขที่ใบแจ้งความ:</label>
-                <input type="text" id="p_rl_lost_note_${r.id}_${unretIdx}"
-                  value="${p_rl_lost_notes[key] || ''}"
-                  oninput="p_rl_lost_notes['${key}'] = this.value"
-                  placeholder="เช่น ทำหล่นหาย, มีใบแจ้งความ สภ.วารินฯ เลขที่..."
-                  class="w-full text-xs px-3 py-1.5 bg-white border border-red-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-red-500 text-gray-800">
-              </div>
+            </label>
+
+            <!-- Right: Evidence Photos -->
+            <div class="shrink-0 flex items-center gap-1.5 flex-wrap justify-end">
+              ${rw.initial_photo ? `
+                <button type="button" onclick="p_return_list_openPhotoModal('${rw.initial_photo}', 'รูปตอนยืม: ${rw.item.name.replace(/'/g, "\\'")}')"
+                        class="group flex items-center gap-1.5 px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-xl text-blue-800 text-[11px] font-semibold transition-all cursor-pointer shadow-2xs">
+                  <span>📸</span><span>รูปตอนยืม</span>
+                </button><span class="map-tag">BORROW_ITEM.initial_photo</span>
+              ` : ''}
+              ${rw.declared && rw.declared.photo ? `
+                <button type="button" onclick="p_return_list_openPhotoModal('${rw.declared.photo}', 'รูปตอนคืน: ${rw.item.name.replace(/'/g, "\\'")}')"
+                        class="group flex items-center gap-1.5 px-2.5 py-1.5 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-xl text-amber-900 text-[11px] font-semibold transition-all cursor-pointer shadow-2xs">
+                  <span>📷</span><span>รูปตอนคืน</span>
+                </button><span class="map-tag">RETURN_ITEM.photo</span>
+              ` : ''}
             </div>
-            <p class="text-[11px] text-red-600">
-              * การยืนยันชิ้นสูญหายจะปรับสถานะครุภัณฑ์เป็น <strong>LOST</strong> และหักยอดออกจากคลังถาวร
-            </p>
+          </div>
+
+          <div id="p_cond_area_${r.id}_${rw.orig_item_idx}" class="mt-2.5 ml-8 p-2.5 bg-white rounded-xl border border-gray-200/80 flex flex-wrap items-center gap-2 transition-opacity">
+            <span class="text-xs font-semibold text-gray-600 mr-1">ผลตรวจสภาพจริง:</span><span class="map-tag">RETURN_ITEM.condition_status</span>
+            ${!rw.is_equipment && rw.left > 1 ? `
+              <label class="text-xs text-gray-600 mr-1">จำนวนที่รับคืน
+<span class="map-tag">RETURN_ITEM.qty_returned</span>
+                <input type="number" id="p_qty_${r.id}_${rw.orig_item_idx}" min="1" max="${rw.left}" value="${rw.declared ? rw.declared.qty_returned : rw.left}" class="w-16 border border-gray-300 rounded-lg px-2 py-1 text-xs ml-1 font-mono bg-white">
+              </label>
+            ` : `<input type="hidden" id="p_qty_${r.id}_${rw.orig_item_idx}" value="${rw.left}">`}
+
+            <!-- Condition Buttons -->
+            <button type="button" onclick="p_return_list_setCondition(${r.id}, ${rw.orig_item_idx}, 'NORMAL')" id="p_btn_norm_${r.id}_${rw.orig_item_idx}"
+                    class="text-xs border rounded-lg px-3 py-1 cursor-pointer transition-colors ${cond === 'NORMAL' ? 'border-blue-600 bg-blue-50 font-semibold text-blue-800' : 'border-gray-200 text-gray-600 bg-white hover:bg-gray-50'}">
+              ปกติ
+            </button>
+            <button type="button" onclick="p_return_list_setCondition(${r.id}, ${rw.orig_item_idx}, 'DAMAGED')" id="p_btn_dmg_${r.id}_${rw.orig_item_idx}"
+                    class="text-xs border rounded-lg px-3 py-1 cursor-pointer transition-colors ${cond === 'DAMAGED' ? 'border-amber-500 bg-amber-50 font-semibold text-amber-900' : 'border-gray-200 text-gray-600 bg-white hover:bg-gray-50'}">
+              ชำรุด
+            </button>
+            <button type="button" onclick="p_return_list_setCondition(${r.id}, ${rw.orig_item_idx}, 'LOST')" id="p_btn_lost_${r.id}_${rw.orig_item_idx}"
+                    class="text-xs border rounded-lg px-3 py-1 cursor-pointer transition-colors ${cond === 'LOST' ? 'border-red-500 bg-red-50 font-semibold text-red-800' : 'border-gray-200 text-gray-600 bg-white hover:bg-gray-50'}">
+              สูญหาย
+            </button>
+
+            <!-- Note input for damaged/lost -->
+            <input type="text" id="p_note_${r.id}_${rw.orig_item_idx}" value="${p_rl_notes[key] || ''}" oninput="p_rl_notes['${key}'] = this.value"
+                   placeholder="ระบุอาการชำรุด / หมายเหตุ..."
+                   class="${cond !== 'NORMAL' ? '' : 'hidden'} border border-gray-300 rounded-lg px-2.5 py-1 text-xs w-52 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500">
+            <span class="${cond !== 'NORMAL' ? '' : 'hidden'}"><span class="map-tag">RETURN_ITEM.inspect_note</span></span>
+
+            <!-- Lost compensation input -->
+            <label id="p_lost_wrap_${r.id}_${rw.orig_item_idx}" class="${cond === 'LOST' ? '' : 'hidden'} text-xs text-red-700 font-semibold flex items-center gap-1.5">
+              ค่าชดใช้ (บาท):
+<span class="map-tag">RETURN_ITEM.lost_compensation</span>
+              <input type="number" id="p_lost_input_${r.id}_${rw.orig_item_idx}" value="${p_rl_lost_amts[key] || rw.item.price || 0}"
+                     oninput="p_rl_lost_amts['${key}'] = parseFloat(this.value) || 0; p_return_list_updateSummary(${r.id})"
+                     class="w-28 border border-red-300 rounded-lg px-2 py-1 text-xs bg-white font-mono text-gray-900">
+            </label>
           </div>
         </div>
-      </div>`;
+      `;
     }).join("");
 
-    return `<div id="p_rl_card_${r.id}" class="bg-white rounded-3xl ${isReturnPending ? 'border-2 border-amber-400 bg-amber-50/10 shadow-md' : 'border border-gray-200 shadow-sm'} p-5 md:p-6 space-y-4 hover:shadow-md transition-all">
-      <!-- Card Header -->
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-gray-100">
-        <div>
+    return `
+      <div class="bg-white rounded-3xl border ${isOverdue ? "border-red-300 ring-1 ring-red-100" : "border-gray-200"} shadow-xs p-6 hover:shadow-md transition-all duration-200" data-request="${r.id}">
+        <!-- 1. Header: Student Info Bar -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-4 border-b border-gray-100">
           <div class="flex items-center gap-2 flex-wrap">
-            <span class="font-mono font-bold text-sm bg-blue-50 text-blue-800 border border-blue-200 px-2.5 py-0.5 rounded-lg">คำขอ #${r.id}</span>
-            <span class="font-bold text-gray-900 text-base">${stu ? stu.name : r.student_id}</span>
-            <span class="text-xs text-gray-400 font-mono">(${r.student_id})</span>
-            ${isReturnPending ? `<span class="bg-amber-100 text-amber-900 border border-amber-300 font-bold text-xs px-2.5 py-1 rounded-lg flex items-center gap-1 shadow-2xs">🟡 ผู้ยืมแจ้งส่งคืน (${pendingPiecesCount > 0 ? pendingPiecesCount : unreturned.length} ชิ้น) — รอตรวจรับที่เคาน์เตอร์</span>` : ''}
-            ${r.return_summary ? `<span class="bg-amber-100 text-amber-900 border border-amber-300 font-bold text-xs px-2.5 py-0.5 rounded-lg">⚠️ ${r.return_summary}</span>` : ''}
-            ${overdueDays > 0 ? `<span class="bg-red-100 text-red-700 border border-red-200 text-xs font-bold px-2 py-0.5 rounded-lg">🚨 เกินกำหนด ${overdueDays} วัน</span>` : ''}
+            <span class="text-xs font-mono font-bold bg-blue-50 text-blue-800 border border-blue-200 px-2.5 py-1 rounded-xl">
+              คำขอ #${r.id}
+            </span><span class="map-tag">BORROW_REQUEST.id</span>
+            ${badgeHtml(r.status)}<span class="map-tag">BORROW_REQUEST.status</span>
+            <span class="font-bold text-gray-900 text-sm flex items-center gap-1.5">
+              <span>👤</span> ${borrowerName}<span class="map-tag">USER.name</span>
+            </span>
+            ${borrowerPhone ? `
+              <span class="text-xs text-gray-600 font-semibold bg-gray-100 border border-gray-200 px-2.5 py-0.5 rounded-lg flex items-center gap-1">
+                <span>📞</span> ${borrowerPhone}<span class="map-tag">USER.phone</span>
+              </span>
+            ` : ''}
+            ${isOverdue ? `<span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-red-50 text-red-700 border border-red-200">🔴 เกินกำหนดคืน</span>${mapCalc('BORROW_ITEM.due_date', 'มีชิ้นเลยกำหนด')}` : ''}
+            ${isPartial ? `<span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-gray-100 text-gray-700">คืนแล้ว ${returnedSoFar}/${totalReturnable} ชิ้น</span>${mapCalc('RETURN_ITEM.qty_returned, BORROW_ITEM.qty', 'รับคืนแล้วเทียบกับที่ยืม')}` : ''}
           </div>
-          <div class="flex items-center gap-3 text-xs text-gray-500 mt-1 flex-wrap">
-            <span>📅 กำหนดคืน: <strong class="${overdueDays > 0 ? 'text-red-600 font-bold' : 'text-gray-700'}">${r.due_date}</strong></span>
-            <span>·</span>
-            <span>ยืมเมื่อ: ${r.created_at || '-'}</span>
+          <div class="text-xs text-gray-400 font-medium">
+            🕒 แจ้งคืนเมื่อ ${r.updated_at || '-'}<span class="map-tag">RETURN_REQUEST.created_at</span>
           </div>
         </div>
 
-        <!-- Quick Toggle Button -->
-        <div class="flex items-center gap-2">
-          <button type="button" id="p_rl_toggle_btn_${r.id}" onclick="p_return_list_toggleAll(${r.id})" class="px-3 py-1.5 bg-gray-50 hover:bg-gray-100 text-gray-700 text-xs font-semibold rounded-xl border border-gray-200 transition-colors cursor-pointer flex items-center gap-1 shadow-2xs">
-            <span>✓</span> เลือกทั้งหมด
-          </button>
+        <!-- 2. Checklist Section -->
+        <div class="${isOpen ? '' : 'hidden'}">
+          <div class="my-3.5">
+            <div class="flex items-center justify-between pb-2 mb-1 text-xs">
+              <span class="font-bold text-gray-800 flex items-center gap-1.5">
+                <span>☑️</span> รายการที่ผู้ยืมแจ้งคืน (${rows.length} รายการ):
+              </span>
+              <label class="text-xs font-bold text-blue-600 hover:text-blue-800 cursor-pointer flex items-center gap-1.5">
+                <input type="checkbox" checked onchange="p_return_list_toggleSelectAll(${r.id}, this.checked)" class="rounded border-gray-300 text-blue-600 cursor-pointer"> ✓ เลือกทั้งหมด
+              </label>
+            </div>
+
+            <div class="divide-y divide-gray-100 bg-gray-50/40 rounded-2xl border border-gray-100 p-1">
+              ${checklistHtml}
+            </div>
+          </div>
+
+          <!-- 3. Summary & Action Footer -->
+          <div class="mt-5 pt-4 border-t border-gray-100 space-y-4">
+            <div id="p_rl_fine_box_${r.id}" class="bg-gray-50/80 border border-gray-200/80 rounded-2xl p-4 space-y-3 text-xs">
+              <div id="p_rl_sum_${r.id}" class="bg-white border border-gray-200 rounded-xl p-3"></div>
+              <div class="flex flex-wrap items-end gap-3">
+                ${isOverdue ? `
+                  <label class="text-gray-700 font-semibold">แก้ยอดค่าปรับ (เว้นว่าง = ใช้ยอดคำนวณ)<span class="map-tag">RETURN_REQUEST.custom_fine</span>
+                    <input id="p_custom_fine_${r.id}" type="number" min="0" oninput="p_return_list_updateSummary(${r.id})" class="block mt-1 border border-gray-300 rounded-xl px-3 py-1.5 w-44 font-mono text-xs bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30">
+                  </label>
+                  <label class="text-gray-700 font-semibold">เหตุผลเมื่อลดหรือยกเว้น<span class="map-tag">RETURN_REQUEST.fine_reason</span>
+                    <input id="p_fine_reason_${r.id}" type="text" class="block mt-1 border border-gray-300 rounded-xl px-3 py-1.5 w-56 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30">
+                  </label>` : ""}
+                <label id="p_rl_paid_wrap_${r.id}" class="flex items-center gap-2 pb-1.5 text-gray-700 font-semibold cursor-pointer">
+                  <input id="p_fine_paid_${r.id}" type="checkbox" class="w-4 h-4 rounded border-gray-300 text-blue-600"> รับเงินครบแล้ว<span class="map-tag">RETURN_REQUEST.paid</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-end gap-2">
+              <button type="button" onclick="p_return_list_confirm(${r.id}, 'notified')" class="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white text-xs font-bold rounded-xl px-6 py-3 transition-all shadow-sm shadow-emerald-200 flex items-center justify-center gap-2 cursor-pointer" data-confirm>
+                <span>✓</span> ยืนยันรับคืน →
+              </button>
+            </div>
+          </div>
         </div>
       </div>
-
-      <!-- Checklist Rows -->
-      <div class="space-y-2.5">
-        <div class="flex items-center justify-between text-xs font-bold text-gray-700">
-          <span>📋 รายการครุภัณฑ์ที่นำมาส่งคืน:</span>
-          <span class="text-gray-400 font-normal text-[11px]">* หากชิ้นใดไม่ได้นำมา ให้เอาติ๊กออกเพื่อบันทึกค้างส่ง</span>
-        </div>
-        ${checklistHtml}
-      </div>
-
-      <!-- Photos & Fine -->
-      ${photosBox}
-      ${fineBox}
-
-      <!-- Action Buttons -->
-      <div class="pt-3 border-t border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <button id="p_rl_confirm_btn_${r.id}" onclick="p_return_list_confirmReturn(${r.id})" 
-          class="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white text-xs font-bold rounded-xl px-6 py-3 shadow-sm shadow-emerald-200 transition-all flex items-center justify-center gap-2 cursor-pointer">
-          <span>✓</span> ยืนยันรับคืนครบทุกชิ้น (${totalPieces}/${totalPieces} ชิ้น)
-        </button>
-        <button onclick="p_return_list_rejectReturn(${r.id})" 
-          class="w-full sm:w-auto bg-white border border-red-300 hover:bg-red-50 text-red-700 text-xs font-semibold rounded-xl px-4 py-2.5 transition-colors cursor-pointer">
-          ✕ ปฏิเสธการรับคืนทั้งหมด
-        </button>
-      </div>
-    </div>`;
+    `;
   }).join("");
-
-  borrowing.forEach(r => p_return_list_updateSummary(r.id));
+  candidates.forEach(r => p_return_list_updateSummary(r.id));
 }
 
-function p_return_list_toggleItem(reqId, idx) {
-  p_return_list_updateSummary(reqId);
+/* ยอดของรอบนี้จากรายการที่ติ๊ก · ของสูญหายคิดเฉพาะค่าชดใช้ */
+function p_return_list_charges(reqId) {
+  const r = (db("requests") || []).find(x => x.id === reqId);
+  if (!r) return { lines: [], computedFine: 0, lost: 0 };
+  const lines = [];
+  let computedFine = 0, lost = 0;
+  p_return_list_getRows(r).forEach(rw => {
+    const chk = document.getElementById(`p_chk_${reqId}_${rw.orig_item_idx}`);
+    if (chk && chk.checked === false) return;
+    const key = `${reqId}_${rw.orig_item_idx}`;
+    if (p_rl_conditions[key] === "LOST") {
+      const amount = Number(p_rl_lost_amts[key] ?? rw.item.price ?? 0);
+      lost += amount;
+      lines.push({ label: `ค่าชดใช้สูญหาย · ${rw.item.name}`, amount });
+    } else if (rw.fine_preview > 0) {
+      computedFine += rw.fine_preview;
+      lines.push({ label: `ค่าปรับล่าช้า · ${rw.item.name} (${rw.late_days} วัน)`, amount: rw.fine_preview });
+    }
+  });
+  return { lines, computedFine, lost };
 }
 
 function p_return_list_updateSummary(reqId) {
-  const reqs = db("requests");
-  const r = reqs.find(x => x.id === reqId);
-  if (!r) return;
-  const pieces = p_return_list_getItemUnits(r);
-  const unreturned = pieces.filter(p => !p.returned);
-  const total = unreturned.length;
-  let checkedCount = 0;
-
-  unreturned.forEach((p, idx) => {
-    const chk = document.getElementById(`p_rl_chk_${reqId}_${idx}`);
-    const row = document.getElementById(`p_rl_row_${reqId}_${idx}`);
-    const hint = document.getElementById(`p_rl_hint_${reqId}_${idx}`);
-    const condWrap = document.getElementById(`p_rl_cond_wrap_${reqId}_${idx}`);
-    const dmgBox = document.getElementById(`p_rl_dmg_box_${reqId}_${idx}`);
-    const lostBox = document.getElementById(`p_rl_lost_box_${reqId}_${idx}`);
-    const key = `${reqId}_${idx}`;
-    const cond = p_rl_conditions[key] || "normal";
-    const isNorm = cond === "normal";
-    const isDmg = cond === "damaged";
-    const isLost = cond === "lost";
-    const isPending = p.pending_return === true;
-
-    if (chk && chk.checked) {
-      checkedCount++;
-      if (row) {
-        row.className = isLost
-          ? "p-3.5 rounded-2xl border-2 border-red-400 bg-red-50/20 transition-all shadow-2xs"
-          : (isDmg
-             ? "p-3.5 rounded-2xl border-2 border-amber-400 bg-amber-50/30 transition-all shadow-2xs"
-             : (isPending 
-                ? "p-3.5 rounded-2xl border-2 border-amber-400 bg-amber-50/30 transition-all shadow-2xs"
-                : "p-3.5 rounded-2xl border border-gray-200 bg-white transition-all shadow-2xs"));
-      }
-      if (condWrap) condWrap.classList.remove("opacity-40", "pointer-events-none");
-      if (hint) {
-        if (isLost) {
-          hint.innerHTML = `<span class="text-red-600">🔴</span> <span class="text-red-700 font-bold">สิ่งของ/ครุภัณฑ์สูญหาย — บันทึกตัดยอดและเรียกเก็บค่าเสียหาย</span>`;
-        } else if (isDmg) {
-          hint.innerHTML = `<span class="text-amber-600">⚠️</span> <span class="text-amber-800 font-bold">ตรวจพบของจริงบนโต๊ะ — มีอาการชำรุด (จะส่งต่อให้ช่างตรวจซ่อม)</span>`;
-        } else {
-          hint.innerHTML = isPending
-            ? `<span class="text-emerald-600">✓</span> <span class="text-emerald-700 font-semibold">ตรงตามที่ผู้ยืมแจ้งส่งคืน — ตรวจพบของจริงบนโต๊ะ พร้อมรับคืนเข้าคลัง</span>`
-            : `<span class="text-emerald-600">✓</span> <span class="text-emerald-700 font-semibold">ตรวจพบของจริงบนโต๊ะ — สภาพปกติ พร้อมรับคืนเข้าคลัง</span>`;
-        }
-      }
-    } else {
-      if (row) {
-        row.className = "p-3.5 rounded-2xl border-2 border-slate-300 bg-slate-100 text-slate-700 transition-all shadow-none";
-      }
-      if (condWrap) condWrap.classList.add("opacity-40", "pointer-events-none");
-      if (dmgBox) dmgBox.classList.add("hidden");
-      if (lostBox) lostBox.classList.add("hidden");
-      if (hint) {
-        hint.innerHTML = isPending
-          ? `<span class="text-amber-600">❌</span> <span class="text-amber-800 font-bold">ผู้ยืมแจ้งส่งคืนชิ้นนี้ แต่ไม่ได้นำมาจริง — ยังคงค้างส่ง</span>`
-          : `<span class="text-slate-600">⏳</span> <span class="text-slate-700 font-medium">ผู้ยืมยังไม่คืนชิ้นนี้ — คงสถานะกำลังยืม (ใช้งานต่อ)</span>`;
-      }
-    }
-  });
-
-  // Update confirm button
-  const confirmBtn = document.getElementById(`p_rl_confirm_btn_${reqId}`);
-  if (confirmBtn) {
-    if (checkedCount === 0) {
-      confirmBtn.disabled = true;
-      confirmBtn.className = "w-full sm:w-auto bg-gray-200 text-gray-400 text-xs font-bold rounded-xl px-6 py-3 cursor-not-allowed flex items-center justify-center gap-2";
-      confirmBtn.innerHTML = `<span>⚠️</span> กรุณาติ๊กเลือกอย่างน้อย 1 ชิ้น หรือกดปฏิเสธ`;
-    } else if (checkedCount === total) {
-      confirmBtn.disabled = false;
-      confirmBtn.className = "w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white text-xs font-bold rounded-xl px-6 py-3 shadow-sm shadow-emerald-200 transition-all flex items-center justify-center gap-2 cursor-pointer";
-      confirmBtn.innerHTML = `<span>✓</span> ยืนยันรับคืนครบทุกชิ้น (${checkedCount}/${total} ชิ้น)`;
-    } else {
-      confirmBtn.disabled = false;
-      confirmBtn.className = "w-full sm:w-auto bg-amber-600 hover:bg-amber-700 active:scale-[0.99] text-white text-xs font-bold rounded-xl px-6 py-3 shadow-sm shadow-amber-200 transition-all flex items-center justify-center gap-2 cursor-pointer";
-      confirmBtn.innerHTML = `<span>⚠️</span> ยืนยันรับคืนเฉพาะที่นำมา (${checkedCount}/${total} ชิ้น — ของขาด ${total - checkedCount} ชิ้น)`;
-    }
+  const fineBox = document.getElementById(`p_rl_fine_box_${reqId}`);
+  const box = document.getElementById(`p_rl_sum_${reqId}`);
+  if (!box) return;
+  const { lines, computedFine, lost } = p_return_list_charges(reqId);
+  if (fineBox) fineBox.classList.toggle("hidden", lines.length === 0);
+  if (lines.length === 0) {
+    box.innerHTML = "";
+    document.getElementById(`p_rl_paid_wrap_${reqId}`)?.classList.add("hidden");
+    return;
   }
-
-  // Update toggle all button styling
-  const toggleBtn = document.getElementById(`p_rl_toggle_btn_${reqId}`);
-  if (toggleBtn) {
-    if (checkedCount === total && total > 0) {
-      toggleBtn.className = "px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold rounded-xl border border-blue-200 transition-colors cursor-pointer flex items-center gap-1 shadow-2xs";
-    } else {
-      toggleBtn.className = "px-3 py-1.5 bg-gray-50 hover:bg-gray-100 text-gray-700 text-xs font-semibold rounded-xl border border-gray-200 transition-colors cursor-pointer flex items-center gap-1 shadow-2xs";
-    }
-  }
+  const custom = document.getElementById(`p_custom_fine_${reqId}`)?.value ?? "";
+  const total = (custom !== "" ? Number(custom) : computedFine) + lost;
+  const row = (label, amount, cls = "") => `<div class="flex justify-between gap-3 py-0.5 ${cls}"><span>${label}</span><span class="font-mono">${amount.toLocaleString()} บาท</span></div>`;
+  box.innerHTML = lines.map(l => row(l.label, l.amount)).join("")
+    + (custom !== "" ? row("ปรับยอดค่าปรับเป็น", Number(custom), "text-amber-700") : "")
+    + row("รวมต้องชำระ" + mapCalc('BORROW_ITEM.due_date, EQUIPMENT.fine_rate_per_day, RETURN_REQUEST.custom_fine, RETURN_ITEM.lost_compensation', 'ยอดสดก่อนบันทึกรับคืน'), total, "border-t border-gray-200 mt-1 pt-1.5 font-bold text-sm text-gray-900");
+  document.getElementById(`p_rl_paid_wrap_${reqId}`)?.classList.toggle("hidden", total === 0);
 }
 
-function p_return_list_setCondition(reqId, idx, cond) {
-  const key = `${reqId}_${idx}`;
+function p_return_list_setCondition(reqId, itemIdx, cond) {
+  const key = `${reqId}_${itemIdx}`;
   p_rl_conditions[key] = cond;
-  const btnNorm = document.getElementById(`p_rl_btn_norm_${reqId}_${idx}`);
-  const btnDmg = document.getElementById(`p_rl_btn_dmg_${reqId}_${idx}`);
-  const btnLost = document.getElementById(`p_rl_btn_lost_${reqId}_${idx}`);
-  const dmgBox = document.getElementById(`p_rl_dmg_box_${reqId}_${idx}`);
-  const lostBox = document.getElementById(`p_rl_lost_box_${reqId}_${idx}`);
-  const isNorm = cond === "normal";
-  const isDmg = cond === "damaged";
-  const isLost = cond === "lost";
+  setTimeout(() => p_return_list_updateSummary(reqId), 0);
+
+  const btnNorm = document.getElementById(`p_btn_norm_${reqId}_${itemIdx}`);
+  const btnDmg = document.getElementById(`p_btn_dmg_${reqId}_${itemIdx}`);
+  const btnLost = document.getElementById(`p_btn_lost_${reqId}_${itemIdx}`);
+  const noteInput = document.getElementById(`p_note_${reqId}_${itemIdx}`);
+  const lostWrap = document.getElementById(`p_lost_wrap_${reqId}_${itemIdx}`);
 
   if (btnNorm) {
-    btnNorm.className = isNorm 
-      ? "px-2.5 py-1 text-xs font-bold rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-800 shadow-2xs cursor-pointer"
-      : "px-2.5 py-1 text-xs font-semibold rounded-lg border border-gray-200 bg-white text-gray-600 hover:bg-gray-50 cursor-pointer";
+    btnNorm.className = `text-xs border rounded-lg px-3 py-1 cursor-pointer ${cond === 'NORMAL' ? 'border-blue-600 bg-blue-50 font-semibold text-blue-800' : 'border-gray-200 text-gray-600 bg-white hover:bg-gray-50'}`;
   }
   if (btnDmg) {
-    btnDmg.className = isDmg 
-      ? "px-2.5 py-1 text-xs font-bold rounded-lg border border-amber-400 bg-amber-50 text-amber-900 shadow-2xs cursor-pointer"
-      : "px-2.5 py-1 text-xs font-semibold rounded-lg border border-gray-200 bg-white text-gray-600 hover:bg-amber-50 hover:text-amber-800 cursor-pointer";
+    btnDmg.className = `text-xs border rounded-lg px-3 py-1 cursor-pointer ${cond === 'DAMAGED' ? 'border-amber-500 bg-amber-50 font-semibold text-amber-900' : 'border-gray-200 text-gray-600 bg-white hover:bg-gray-50'}`;
   }
   if (btnLost) {
-    btnLost.className = isLost 
-      ? "px-2.5 py-1 text-xs font-bold rounded-lg border border-red-400 bg-red-50 text-red-900 shadow-2xs cursor-pointer"
-      : "px-2.5 py-1 text-xs font-semibold rounded-lg border border-gray-200 bg-white text-gray-600 hover:bg-red-50 hover:text-red-800 cursor-pointer";
+    btnLost.className = `text-xs border rounded-lg px-3 py-1 cursor-pointer ${cond === 'LOST' ? 'border-red-500 bg-red-50 font-semibold text-red-800' : 'border-gray-200 text-gray-600 bg-white hover:bg-gray-50'}`;
   }
-  if (dmgBox) {
-    dmgBox.classList.toggle("hidden", !isDmg);
+
+  if (noteInput) {
+    noteInput.classList.toggle("hidden", cond === "NORMAL");
   }
-  if (lostBox) {
-    lostBox.classList.toggle("hidden", !isLost);
+  if (lostWrap) {
+    lostWrap.classList.toggle("hidden", cond !== "LOST");
   }
+}
+
+function p_return_list_onRowCheck(reqId, itemIdx) {
   p_return_list_updateSummary(reqId);
-}
-
-function p_return_list_toggleLostPaid(reqId, idx) {
-  const key = `${reqId}_${idx}`;
-  p_rl_lost_paid[key] = !p_rl_lost_paid[key];
-  const btn = document.getElementById(`p_rl_lost_paid_btn_${reqId}_${idx}`);
-  if (btn) {
-    if (p_rl_lost_paid[key]) {
-      btn.className = "px-3 py-1.5 rounded-lg font-bold text-xs shrink-0 cursor-pointer transition-all bg-emerald-600 text-white shadow-2xs";
-      btn.textContent = "✓ ชำระแล้ว";
-    } else {
-      btn.className = "px-3 py-1.5 rounded-lg font-bold text-xs shrink-0 cursor-pointer transition-all bg-red-600 hover:bg-red-700 text-white shadow-2xs";
-      btn.textContent = "กดบันทึก: รับชำระแล้ว";
-    }
+  const chk = document.getElementById(`p_chk_${reqId}_${itemIdx}`);
+  const area = document.getElementById(`p_cond_area_${reqId}_${itemIdx}`);
+  if (area) {
+    area.classList.toggle("opacity-40", !chk.checked);
+    area.classList.toggle("pointer-events-none", !chk.checked);
   }
 }
 
-function p_return_list_toggleAll(reqId, check) {
-  const reqs = db("requests");
+function p_return_list_toggleSelectAll(reqId, checked) {
+  document.querySelectorAll(`[data-receive="${reqId}"]`).forEach(chk => {
+    chk.checked = checked;
+    const itemIdx = chk.id.split("_")[2];
+    p_return_list_onRowCheck(reqId, itemIdx);
+  });
+}
+
+function p_return_list_confirm(reqId, source) {
+  const reqs = db("requests") || [];
+  const items = db("items") || [];
+  const units = db("units") || [];
+  const returnRequests = db("return_requests") || [];
+
   const r = reqs.find(x => x.id === reqId);
   if (!r) return;
-  const pieces = p_return_list_getItemUnits(r);
-  const unreturned = pieces.filter(p => !p.returned);
 
-  let targetState;
-  if (typeof check === "boolean") {
-    targetState = check;
-  } else {
-    const allChecked = unreturned.every((p, idx) => {
-      const chk = document.getElementById(`p_rl_chk_${reqId}_${idx}`);
-      return chk && chk.checked;
-    });
-    targetState = !allChecked;
-  }
-
-  unreturned.forEach((p, idx) => {
-    const chk = document.getElementById(`p_rl_chk_${reqId}_${idx}`);
-    if (chk) chk.checked = targetState;
-  });
-  p_return_list_updateSummary(reqId);
-}
-
-function p_return_list_confirmReturn(id) {
-  const reqs = db("requests");
-  const items = db("items");
-  const units = db("units");
-  const r = reqs.find(x => x.id === id);
-  if (!r) return;
-
-  const pieces = p_return_list_getItemUnits(r);
-  const unreturned = pieces.filter(p => !p.returned);
-  const total = unreturned.length;
-
-  const checkedIndices = [];
-  unreturned.forEach((p, idx) => {
-    const chk = document.getElementById(`p_rl_chk_${id}_${idx}`);
-    if (chk && chk.checked) checkedIndices.push(idx);
+  const rows = p_return_list_getRows(r);
+  const checkedRows = rows.filter(rw => {
+    const chk = document.getElementById(`p_chk_${reqId}_${rw.orig_item_idx}`);
+    return chk && chk.checked;
   });
 
-  if (checkedIndices.length === 0) {
-    toastBanner("กรุณาติ๊กเลือกสิ่งของที่นำมาวางบนโต๊ะอย่างน้อย 1 ชิ้น หรือกดปฏิเสธการรับคืน", "error");
+  if (checkedRows.length === 0) {
+    toastBanner("กรุณาเลือกสิ่งของที่นำมาส่งคืนอย่างน้อย 1 รายการ", "error");
     return;
   }
 
-  const isFull = checkedIndices.length === total;
-
-  let confirmMsg = `ยืนยันตรวจรับคืนคำขอ #${id}?\n`;
-  if (isFull) {
-    confirmMsg += `\n✓ ตรวจรับคืนครบทั้งหมด ${total} ชิ้น กลับเข้าสู่คลังเรียบร้อย`;
-  } else {
-    confirmMsg += `\n⚠️ รับคืนเฉพาะ ${checkedIndices.length} ชิ้นที่นำมาจริง`;
-    confirmMsg += `\n❌ มีของขาด ${total - checkedIndices.length} ชิ้น ที่ไม่ได้นำมาคืน ระบบจะยังคงสถานะยืมต่อเพื่อติดตามทวงถาม`;
+  const customFineEl = document.getElementById(`p_custom_fine_${reqId}`);
+  const customFineInput = customFineEl ? customFineEl.value.trim() : "";
+  const fineReason = document.getElementById(`p_fine_reason_${reqId}`)?.value.trim() || "";
+  const finePaid = document.getElementById(`p_fine_paid_${reqId}`)?.checked || false;
+  const charges = p_return_list_charges(reqId);
+  if (customFineInput !== "" && Number(customFineInput) < charges.computedFine && !fineReason) {
+    toastBanner("กรุณาระบุเหตุผลเมื่อลดหรือยกเว้นค่าปรับ", "error");
+    return;
   }
 
-  if (!confirm(confirmMsg)) return;
-
+  let nowQty = 0;
   let damagedCount = 0;
   let lostCount = 0;
-  let returnedCount = 0;
+  const nowIso = new Date().toISOString().replace('T', ' ').slice(0, 19);
 
-  // Process pieces
-  unreturned.forEach((p, idx) => {
-    const isChecked = checkedIndices.includes(idx);
-    const key = `${id}_${idx}`;
-    const cond = p_rl_conditions[key] || "normal";
-    const isLost = (cond === "lost");
-    const isDamaged = (cond === "damaged");
-    const isNormal = (!isLost && !isDamaged);
-    const dmgNote = (p_rl_dmg_notes[key] || "").trim();
-    const lostNote = (p_rl_lost_notes[key] || "").trim();
-    const compAmt = p_rl_lost_amts[key] !== undefined ? p_rl_lost_amts[key] : (p.price || 0);
-    const isLostPaid = p_rl_lost_paid[key] === true;
+  // Process returned items
+  checkedRows.forEach(rw => {
+    const bi = r.items[rw.orig_item_idx];
+    const key = `${reqId}_${rw.orig_item_idx}`;
+    const cond = p_rl_conditions[key] || "NORMAL";
+    const note = (p_rl_notes[key] || "").trim();
+    const qtyReturned = Number(document.getElementById(`p_qty_${reqId}_${rw.orig_item_idx}`)?.value) || rw.left;
+    const compAmt = p_rl_lost_amts[key] !== undefined ? p_rl_lost_amts[key] : (rw.item.price || 0);
 
-    if (isChecked) {
-      returnedCount++;
-      // Mark physical unit
-      const tag = p.unit_record ? p.unit_record.asset_tag : p.asset_tag;
-      if (tag) {
-        const u = units.find(x => x.asset_tag === tag);
+    nowQty += qtyReturned;
+    bi.qty_returned = (bi.qty_returned || 0) + qtyReturned;
+    if (bi.qty_returned >= bi.qty) {
+      bi.returned = true;
+      bi.returned_at = nowIso;
+    }
+
+    if (cond === "DAMAGED") {
+      damagedCount++;
+      bi.condition = "damaged";
+      bi.damaged_note = note;
+      if (rw.asset_tag) {
+        const u = units.find(x => x.asset_tag === rw.asset_tag);
         if (u) {
-          if (isLost) {
-            lostCount++;
-            u.status = "LOST";
-            u.current_request_id = null;
-            u.note = `สูญหายจากการยืมโดย ${studentById(r.student_id)?.name || r.student_id} (คำขอ #${id}): ${lostNote || 'สูญหาย'} (ชดใช้ ${compAmt.toLocaleString()} บ. - ${isLostPaid ? 'ชำระแล้ว' : 'ค้างชำระ'})`;
-          } else if (isDamaged) {
-            damagedCount++;
-            u.status = "DAMAGED";
-            u.current_request_id = null;
-            u.note = `ชำรุดจากการยืมโดย ${studentById(r.student_id)?.name || r.student_id} (คำขอ #${id}): ${dmgNote || 'มีตำหนิ/ชำรุด'}`;
-            addDamageReport({
-              type: "asset",
-              item_name: p.name,
-              asset_tag: u.asset_tag,
-              symptom: dmgNote || "ชำรุดจากการใช้งาน ตรวจพบตอนรับคืนหน้าเคาน์เตอร์",
-              photo: r.return_photo || ""
-            });
-          } else {
-            u.status = "AVAILABLE";
-            u.current_request_id = null;
-            u.note = "";
-          }
+          u.status = "DAMAGED";
+          u.current_request_id = null;
+          u.note = `ชำรุดจากการยืม (คำขอ #${r.id}): ${note || 'มีตำหนิ'}`;
         }
       }
-
-      // Restock / Catalog stock management
-      const item = items.find(i => i.id === p.item_id);
-      if (item) {
-        if (isLost) {
-          // Permanently deduct from total stock
-          item.qty_total = Math.max(0, (item.qty_total || 0) - (p.qty || 1));
-        } else if (isNormal) {
-          item.qty_available = Math.min(item.qty_total, (item.qty_available || 0) + (p.qty || 1));
+      cancelQueuesForItem(rw.item.id, rw.asset_tag, "ชำรุดจากการตรวจรับคืน");
+    } else if (cond === "LOST") {
+      lostCount++;
+      bi.condition = "lost";
+      bi.lost_compensation = compAmt;
+      bi.lost_note = note;
+      cancelQueuesForItem(rw.item.id, rw.asset_tag, "สูญหายจากการตรวจรับคืน");
+      if (rw.asset_tag) {
+        const u = units.find(x => x.asset_tag === rw.asset_tag);
+        if (u) {
+          u.status = "LOST";
+          u.current_request_id = null;
+          u.note = `สูญหายจากการยืม (คำขอ #${r.id}): ${note || 'สูญหาย'} (ชดใช้ ฿${compAmt.toLocaleString()})`;
         }
       }
-
-      // Mark in r.items
-      if (r.items[p.orig_item_idx]) {
-        const it = r.items[p.orig_item_idx];
-        it.returned = true;
-        it.returned_at = "2026-07-23 " + new Date().toTimeString().slice(0,5);
-        delete it.pending_return;
-        delete it.pending_condition;
-        delete it.pending_note;
-
-        if (isLost) {
-          it.condition = "lost";
-          it.lost_compensation = compAmt;
-          it.lost_paid = isLostPaid;
-          it.lost_note = lostNote;
-        } else if (isDamaged) {
-          it.condition = "damaged";
-          it.damaged_note = dmgNote;
-        } else {
-          it.condition = "normal";
-        }
+      // Deduct from total stock
+      const catalogItem = items.find(i => i.id === rw.item.id);
+      if (catalogItem) {
+        catalogItem.qty_total = Math.max(0, (catalogItem.qty_total || 0) - qtyReturned);
       }
     } else {
-      // Unchecked piece -> remains unreturned!
-      if (r.items[p.orig_item_idx]) {
-        r.items[p.orig_item_idx].returned = false;
-        delete r.items[p.orig_item_idx].pending_return;
-        delete r.items[p.orig_item_idx].pending_condition;
-        delete r.items[p.orig_item_idx].pending_note;
+      // Normal return
+      bi.condition = "normal";
+      if (rw.asset_tag) {
+        const u = units.find(x => x.asset_tag === rw.asset_tag);
+        if (u) {
+          u.status = "AVAILABLE";
+          u.current_request_id = null;
+          u.note = "";
+        }
+      }
+      const catalogItem = items.find(i => i.id === rw.item.id);
+      if (catalogItem) {
+        catalogItem.qty_available = Math.min(catalogItem.qty_total, (catalogItem.qty_available || 0) + qtyReturned);
       }
     }
   });
 
-  // Check if all returnable items across entire request are returned
-  const returnableItems = (r.items || []).filter(it => {
-    const item = itemById(it.item_id);
-    return !item || item.type === "equipment" || item.type === "durable_material";
+  // Calculate left count
+  const allReturnable = (r.items || []).filter(bi => {
+    const it = itemById(bi.item_id);
+    return !it || it.type !== "material";
   });
-  const allReturned = returnableItems.length > 0 && returnableItems.every(it => it.returned === true);
+  const totalLeft = allReturnable.reduce((acc, bi) => acc + Math.max(0, (bi.qty || 1) - (bi.qty_returned || 0)), 0);
 
-  if (allReturned) {
+  // Set request status
+  if (totalLeft <= 0) {
     r.status = "RETURNED";
-    r.returned_at = "2026-07-23 " + new Date().toTimeString().slice(0,5);
-    r.return_summary = "";
-    let msg = `ตรวจรับคืนครบทุกชิ้นเรียบร้อยแล้ว (${returnedCount} ชิ้น)`;
-    const details = [];
-    if (lostCount > 0) details.push(`สูญหาย ${lostCount} ชิ้น (ตัดยอดพัสดุ)`);
-    if (damagedCount > 0) details.push(`ชำรุด ${damagedCount} ชิ้น (ส่งซ่อม)`);
-    if (details.length > 0) msg += ` — ${details.join(", ")}`;
-    toastBanner(msg);
+    r.returned_at = nowIso;
   } else {
-    // Partial return
-    const remainingCount = returnableItems.filter(it => !it.returned).length;
     r.status = "BORROWING";
-    r.partial_return_at = "2026-07-23 " + new Date().toTimeString().slice(0,5);
-    r.return_summary = `คืนแล้ว ${returnedCount} ชิ้น (ยังค้างส่งอีก ${remainingCount} ชิ้น)`;
-    toastBanner(`⚠️ รับคืนแล้ว ${returnedCount} ชิ้น (ยังค้างส่งอีก ${remainingCount} ชิ้น ระบบบันทึกการค้างส่งเรียบร้อย)`, "warning");
+    r.return_summary = `คืนแล้วบางส่วน (ยังค้างส่งอีก ${totalLeft} ชิ้น)`;
   }
 
-  // Sync to RETURN_REQUEST and RETURN_ITEM tables in ERD
-  const returnRequests = db("return_requests") || [];
-  const returnItems = db("return_items") || [];
-  const staffUid = currentUserId() || "STAFF01";
-  const nowIso = new Date().toISOString().replace('T', ' ').slice(0, 19);
-
-  let retReq = returnRequests.find(rr => rr.borrow_request_id === r.id && rr.status === "RETURN_PENDING");
-  if (!retReq) {
-    retReq = {
-      id: returnRequests.length > 0 ? Math.max(...returnRequests.map(x => x.id || 0)) + 1 : 1,
-      borrow_request_id: r.id,
-      inspected_by: staffUid,
-      status: allReturned ? "RETURNED" : "RETURNED",
-      return_photo: null,
-      custom_fine: r.custom_fine !== undefined ? r.custom_fine : (calculateOverdueFine(r) || 0),
-      fine_paid: !!r.fine_paid,
-      fine_reason: r.fine_reason || null,
-      note: r.return_summary || null,
-      created_at: nowIso,
-      returned_at: nowIso
+  // บันทึกรอบคืน: ค่าปรับและค่าชดใช้อยู่ที่รอบนี้เท่านั้น
+  const roundItems = checkedRows.map(rw => {
+    const key = `${reqId}_${rw.orig_item_idx}`;
+    const condition = p_rl_conditions[key] || "NORMAL";
+    const isLost = condition === "LOST";
+    return {
+      item_id: rw.item.id,
+      borrow_item_id: rw.bi.id || rw.orig_item_idx,
+      item: rw.item.name,
+      qty_returned: rw.left,
+      condition_status: condition,
+      photo: rw.declared?.photo || null,
+      fine: isLost ? 0 : rw.fine_preview,
+      late_days: isLost ? 0 : rw.late_days,
+      rate: rw.late_days && rw.left ? rw.fine_preview / (rw.late_days * rw.left) : 0,
+      lost_compensation: isLost ? Number(p_rl_lost_amts[key] ?? rw.item.price ?? 0) : null
     };
-    returnRequests.push(retReq);
-  } else {
-    retReq.inspected_by = staffUid;
-    retReq.status = "RETURNED";
-    retReq.returned_at = nowIso;
-    retReq.fine_paid = !!r.fine_paid;
-    retReq.custom_fine = r.custom_fine !== undefined ? r.custom_fine : (calculateOverdueFine(r) || 0);
+  });
+  const newRR = {
+    id: returnRequests.length > 0 ? Math.max(...returnRequests.map(x => x.id || 0)) + 1 : 1,
+    borrow_request_id: r.id,
+    inspected_by: currentUserId(),
+    status: "RETURNED",
+    custom_fine: customFineInput !== "" ? Number(customFineInput) : null,
+    paid: finePaid,
+    fine_reason: fineReason || null,
+    created_at: r.updated_at || nowIso,
+    returned_at: nowIso,
+    items: roundItems
+  };
+  const finalFine = roundFine(newRR);
+  // รอบที่ตรวจแล้วมาแทนใบแจ้งคืนที่รอตรวจของคำขอเดียวกัน
+  for (let i = returnRequests.length - 1; i >= 0; i--) {
+    if (returnRequests[i].borrow_request_id === r.id && returnRequests[i].status === "RETURN_PENDING") returnRequests.splice(i, 1);
   }
+  returnRequests.push(newRR);
 
-  dbSave("return_requests", returnRequests);
   dbSave("requests", reqs);
   dbSave("items", items);
   dbSave("units", units);
+  dbSave("return_requests", returnRequests);
+
+  const tail = totalLeft > 0 ? ` (ยังค้างส่งอีก ${totalLeft} ชิ้น)` : " — คืนครบแล้ว";
+  const fineMsg = finalFine > 0 ? ` · ค่าปรับ ฿${finalFine.toLocaleString()}` : "";
+  toastBanner(`รับคืนคำขอ #${reqId} แล้ว ${nowQty} ชิ้น${tail}${fineMsg}`);
 
   // Clear conditions
   p_rl_conditions = {};
-  p_rl_dmg_notes = {};
+  p_rl_notes = {};
   p_rl_lost_amts = {};
-  p_rl_lost_notes = {};
-  p_rl_lost_paid = {};
+  delete p_rl_open_cards[reqId];
 
-  p_return_list_render();
-}
-
-function p_return_list_rejectReturn(id) {
-  const reason = prompt("เหตุผลที่ปฏิเสธการรับคืน (เช่น ของไม่ครบทุกรายการ/มีตำหนิหนัก/นำมาส่งผิดคน):");
-  if (reason === null) return;
-  if (!reason.trim()) { toastBanner("ต้องระบุเหตุผลในการปฏิเสธ", "error"); return; }
-  const reqs = db("requests");
-  const r = reqs.find(x => x.id === id);
-  if (!r) return;
-  r.status = "BORROWING";
-  r.return_reject_reason = reason.trim();
-  (r.items || []).forEach(it => { delete it.pending_return; });
-
-  const returnRequests = db("return_requests") || [];
-  const retReq = returnRequests.find(rr => rr.borrow_request_id === r.id && rr.status === "RETURN_PENDING");
-  if (retReq) {
-    retReq.status = "REJECTED";
-    retReq.inspected_by = currentUserId() || "STAFF01";
-    retReq.note = reason.trim();
-    dbSave("return_requests", returnRequests);
-  }
-
-  dbSave("requests", reqs);
-  toastBanner("ปฏิเสธการรับคืน แจ้งเหตุผลกลับไปยังนักศึกษาแล้ว");
-  p_return_list_render();
-}
-
-function p_return_list_toggleFinePaid(id) {
-  const reqs = db("requests");
-  const r = reqs.find(x => x.id === id);
-  if (r) {
-    r.fine_paid = !r.fine_paid;
-    r.fine_amount = calculateOverdueFine(r);
-    dbSave("requests", reqs);
-    toastBanner(r.fine_paid ? "บันทึกการชำระค่าปรับเรียบร้อยแล้ว" : "ยกเลิกสถานะการชำระค่าปรับ");
-    p_return_list_render();
-  }
-}
-
-function p_return_list_editFine(id) {
-  const reqs = db("requests");
-  const r = reqs.find(x => x.id === id);
-  if (!r) return;
-  const current = calculateOverdueFine(r);
-  const input = prompt("ระบุจำนวนเงินค่าปรับ (บาท) ที่ต้องการกำหนดเอง (กรอก 0 เพื่อลดหย่อน/ยกเว้นค่าปรับ):", current);
-  if (input === null) return;
-  const amount = Math.max(0, parseInt(input) || 0);
-  r.custom_fine = amount;
-  r.fine_amount = amount;
-  dbSave("requests", reqs);
-  toastBanner(`ปรับปรุงยอดค่าปรับของคำขอ #${r.id} เป็น ${amount} บาทเรียบร้อยแล้ว`);
   p_return_list_render();
 }
 

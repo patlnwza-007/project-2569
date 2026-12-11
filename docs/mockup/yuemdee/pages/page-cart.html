@@ -50,7 +50,7 @@
       <span class="text-lg leading-none">ℹ️</span>
       <div>
         <p class="font-semibold">ตะกร้ามีทั้งวัสดุและครุภัณฑ์ปนกัน</p>
-        <p class="text-xs text-blue-600 mt-0.5">วัสดุ = เบิกไม่ต้องคืน · ครุภัณฑ์ = ยืมต้องคืน กำหนดคืนจะคำนวณจากครุภัณฑ์เท่านั้น</p>
+        <p class="text-xs text-blue-600 mt-0.5">วัสดุ = เบิกไม่ต้องคืน · ครุภัณฑ์ = ยืมต้องคืน กำหนดคืนจะคำนวณจากครุภัณฑ์เท่านั้น<span class="map-tag map-calc" title="แสดงเมื่อมีทั้งวัสดุและของที่ต้องคืน">CART_ITEM.item_id, ITEM.item_type</span></p>
       </div>
     </div>
 
@@ -65,7 +65,7 @@
           <span class="text-2xl">⚠️</span>
           <div>
             <p class="font-bold text-red-900" id="p_cart_snipe_title">มีรายการในตะกร้าถูกยืมตัดหน้าหรือไม่พร้อมใช้งาน</p>
-            <p class="text-xs text-red-700 mt-0.5">กรุณากด "จองคิวแทน" หรือนำออกจากตะกร้าก่อนกดยืนยันส่งคำขอยืม</p>
+            <p class="text-xs text-red-700 mt-0.5">กรุณานำออกจากตะกร้า (ครุภัณฑ์กด "จองคิวแทน" ได้) ก่อนกดยืนยันส่งคำขอยืม</p>
           </div>
         </div>
         <button onclick="p_cart_removeAllSnipped()" class="shrink-0 bg-white border border-red-300 hover:bg-red-100 text-red-800 text-xs font-bold px-3 py-2 rounded-xl transition-colors cursor-pointer flex items-center justify-center gap-1">
@@ -151,11 +151,12 @@ function p_cart_render() {
       ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-sky-50 text-sky-800 border border-sky-200">วัสดุคงทน</span>`
       : `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-teal-50 text-teal-700 border border-teal-100">วัสดุสิ้นเปลือง</span>`;
     const daysHint = (isEquip || isDurable) && item.max_borrow_days
-      ? `<span class="text-[10px] text-gray-400">ยืมได้สูงสุด ${item.max_borrow_days} วัน</span>`
+      ? `<span class="text-[10px] text-gray-400">ยืมได้สูงสุด ${item.max_borrow_days} วัน<span class="map-tag">${isEquip ? "EQUIPMENT" : "DURABLE_MATERIAL"}.max_borrow_days</span></span>`
       : "";
 
     // Check snipe / availability
     let isSnipped = false;
+    let isReserved = false;
     let snipeReason = "";
     if (isEquip) {
       if (c.asset_tag) {
@@ -166,10 +167,17 @@ function p_cart_render() {
         } else if (u && u.status === "DAMAGED") {
           isSnipped = true;
           snipeReason = "ครุภัณฑ์นี้ชำรุด/งดบริการชั่วคราว";
+        } else if (isReservedForOther(item.id, c.asset_tag)) {
+          isSnipped = true;
+          isReserved = true;
+          snipeReason = "ครุภัณฑ์นี้" + RESERVED_LABEL;
         }
       }
     } else {
-      if (item.qty_available <= 0) {
+      if (isDurable && item.base_status && item.base_status !== "พร้อมให้ยืม") {
+        isSnipped = true;
+        snipeReason = "วัสดุคงทนงดให้บริการชั่วคราว";
+      } else if (item.qty_available <= 0) {
         isSnipped = true;
         snipeReason = isDurable ? "วัสดุคงทนถูกยืมหมดแล้ว (มีคนอื่นยืมตัดหน้า)" : "วัสดุเบิกหมดแล้ว (มีคนอื่นเบิกตัดหน้า)";
       }
@@ -188,31 +196,31 @@ function p_cart_render() {
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div class="flex items-center gap-4 flex-1 min-w-0">
           <!-- Item icon -->
-          <div class="w-14 h-14 rounded-2xl bg-gray-50 border border-gray-200 flex items-center justify-center text-3xl shrink-0 ${isSnipped ? 'grayscale opacity-60' : ''}">${item.image}</div>
+          <div class="w-14 h-14 rounded-2xl bg-gray-50 border border-gray-200 flex items-center justify-center overflow-hidden shrink-0 ${isSnipped ? 'grayscale opacity-60' : ''}">${itemThumbHtml(item.image, "w-full h-full object-cover")}</div>
           <!-- Info -->
           <div class="flex-1 min-w-0">
             <div class="flex flex-wrap items-center gap-2 mb-1">
-              <p class="font-semibold text-gray-900 text-sm ${isSnipped ? 'line-through text-slate-500' : ''}">${item.name}</p>
-              ${typeBadge}
+              <p class="font-semibold text-gray-900 text-sm ${isSnipped ? 'line-through text-slate-500' : ''}">${item.name}<span class="map-tag">ITEM.image</span><span class="map-tag">ITEM.name</span></p>
+              ${typeBadge}<span class="map-tag">ITEM.item_type</span>
             </div>
             ${isSnipped ? `
               <div class="mt-1">
                 <span class="inline-flex items-center gap-1.5 bg-slate-800 text-white font-bold text-xs px-2.5 py-1 rounded-lg shadow-2xs">
-                  <span>🔴</span> ${snipeReason}
+                  <span>🔴</span> ${snipeReason}${mapCalc('EQUIPMENT.status, QUEUE.status, ITEM.base_status, DURABLE_MATERIAL.qty_available, MATERIAL.qty_available', 'ของในตะกร้าไม่พร้อมแล้ว')}
                 </span>
               </div>
-              ${isEquip && c.asset_tag ? `<p class="text-xs text-slate-500 mt-1">รหัสพัสดุ: <span class="font-mono font-bold text-slate-700">${c.asset_tag}</span> (ถูกยืมตัดหน้าแล้ว)</p>` : ''}
+              ${isEquip && c.asset_tag ? `<p class="text-xs text-slate-500 mt-1">รหัสพัสดุ: <span class="font-mono font-bold text-slate-700">${c.asset_tag}</span><span class="map-tag">EQUIPMENT.asset_tag</span> (${isReserved ? RESERVED_LABEL : "ถูกยืมตัดหน้าแล้ว"})</p>` : ''}
               ${!isEquip ? `<p class="text-xs text-slate-500 mt-1">สต็อกในคลังหมดแล้ว ไม่สามารถส่ง${isDurable ? 'ยืม' : 'เบิก'}ชิ้นนี้ได้</p>` : ''}
             ` : `
               ${isEquip ? (c.asset_tag 
-                ? `<div class="mt-1"><span class="inline-flex items-center gap-1.5 bg-blue-600 text-white font-mono text-xs px-2.5 py-1 rounded-lg font-bold shadow-xs">🏷️ ยืมครุภัณฑ์รหัสชิ้น: ${c.asset_tag}</span></div>` 
+                ? `<div class="mt-1"><span class="inline-flex items-center gap-1.5 bg-blue-600 text-white font-mono text-xs px-2.5 py-1 rounded-lg font-bold shadow-xs">🏷️ ยืมครุภัณฑ์รหัสชิ้น: ${c.asset_tag}</span><span class="map-tag">EQUIPMENT.asset_tag</span></div>` 
                 : `<div class="mt-1"><a href="javascript:void(0)" onclick="navigate('item-detail', {id: ${item.id}})" class="inline-flex items-center gap-1.5 bg-red-100 text-red-800 font-mono text-xs px-2.5 py-1 rounded-lg font-bold border border-red-300 hover:bg-red-200">⚠️ ยังไม่ได้เลือกรหัสชิ้น (กดเลือกรหัสที่นี่ →)</a></div>`
               ) : ''}
               <div class="flex items-center gap-3 text-xs text-gray-400 mt-1">
-                ${!isEquip ? `<span>คงเหลือในคลัง: <strong class="text-gray-600">${item.qty_available}</strong> ${item.unit || 'ชิ้น'}</span>` : ''}
+                ${!isEquip ? `<span>คงเหลือในคลัง: <strong class="text-gray-600">${item.qty_available}</strong> ${item.unit || 'ชิ้น'}<span class="map-tag">${isDurable ? "DURABLE_MATERIAL" : "MATERIAL"}.qty_available</span><span class="map-tag">ITEM.unit</span></span>` : ''}
                 ${daysHint}
               </div>
-              <p id="err-${item.id}" class="hidden text-xs text-red-600 mt-1 font-medium">⚠️ จำนวนเกินที่มีในคลัง (สูงสุด ${item.qty_available} ${item.unit || 'ชิ้น'})</p>
+              <p id="err-${item.id}" class="hidden text-xs text-red-600 mt-1 font-medium">⚠️ จำนวนเกินที่มีในคลัง (สูงสุด ${item.qty_available} ${item.unit || 'ชิ้น'})${mapCalc('CART_ITEM.qty, DURABLE_MATERIAL.qty_available, MATERIAL.qty_available', 'จำนวนในตะกร้ามากกว่าคงเหลือ')}</p>
             `}
           </div>
         </div>
@@ -220,25 +228,25 @@ function p_cart_render() {
         <!-- Controls -->
         <div class="flex items-center justify-between sm:justify-end gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-0 border-gray-200">
           ${isSnipped ? `
-            ${(isEquip || isDurable) ? `
+            ${isEquip ? `
               <button onclick="p_cart_convertToQueue(${item.id}, '${c.asset_tag || ''}')" 
                 class="bg-amber-500 hover:bg-amber-600 active:scale-[0.98] text-slate-950 text-xs font-bold px-3 py-2 rounded-xl transition-all shadow-xs flex items-center gap-1.5 cursor-pointer">
                 <span>⏳</span> จองคิวแทน
               </button>
-            ` : `<span class="text-xs text-slate-400 font-medium">วัสดุหมดคลัง (ไม่ต้องคืน)</span>`}
+            ` : `<span class="text-xs text-slate-400 font-medium">${isDurable ? 'ถูกยืมหมด (จองคิวไม่ได้)' : 'วัสดุหมดคลัง (ไม่ต้องคืน)'}</span>`}
             <button onclick="p_cart_removeItem(${item.id}, '${c.asset_tag || ''}')" title="ลบรายการ"
               class="shrink-0 text-red-500 hover:text-red-700 hover:bg-red-100/60 rounded-xl p-2 transition-colors cursor-pointer text-sm">
               🗑️
             </button>
           ` : `
             ${isEquip ? `
-              <span class="text-xs font-mono font-bold text-gray-700 bg-gray-100 px-3 py-1.5 rounded-xl border border-gray-200 shadow-2xs select-none">1 ${item.unit || 'ชิ้น'}</span>
+              <span class="text-xs font-mono font-bold text-gray-700 bg-gray-100 px-3 py-1.5 rounded-xl border border-gray-200 shadow-2xs select-none">1 ${item.unit || 'ชิ้น'}</span><span class="map-tag">CART_ITEM.qty</span><span class="map-tag">ITEM.unit</span>
             ` : `
               <button onclick="p_cart_stepQty(${item.id}, -1)"
                 class="w-8 h-8 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-lg flex items-center justify-center transition-colors">−</button>
               <input type="number" min="1" max="${item.qty_available}" value="${c.qty}"
                 onchange="p_cart_updateQty(${item.id}, this.value)"
-                class="w-14 border border-gray-300 rounded-lg px-1 py-1.5 text-sm text-center font-semibold focus:outline-none focus:ring-2 focus:ring-blue-300">
+                class="w-14 border border-gray-300 rounded-lg px-1 py-1.5 text-sm text-center font-semibold focus:outline-none focus:ring-2 focus:ring-blue-300"><span class="map-tag">CART_ITEM.qty</span>
               <button onclick="p_cart_stepQty(${item.id}, 1)"
                 class="w-8 h-8 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-lg flex items-center justify-center transition-colors">+</button>
             `}
@@ -258,6 +266,7 @@ function p_cart_render() {
     if (hasSnipped) {
       snipeAlert.classList.remove("hidden");
       if (snipeTitle) snipeTitle.innerText = `มีรายการในตะกร้าถูกยืมตัดหน้า (${snippedCount} รายการ)`;
+        if (snipeTitle) snipeTitle.innerHTML += mapCalc('EQUIPMENT.status, QUEUE.status, ITEM.base_status, MATERIAL.qty_available', 'นับรายการที่ไม่พร้อมแล้ว');
     } else {
       snipeAlert.classList.add("hidden");
     }
@@ -282,18 +291,18 @@ function p_cart_render() {
     const matCount     = cart.filter(c => itemById(c.item_id)?.type === "material").length;
 
     summaryEl.innerHTML = [
-      `<span class="flex items-center gap-1.5"><span class="text-base">🛒</span> รวม <strong>${cart.length}</strong> รายการ (<strong>${totalItems}</strong> ชิ้น)</span>`,
-      equipCount   > 0 ? `<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-indigo-400 inline-block"></span> ครุภัณฑ์ ${equipCount} รายการ</span>` : "",
-      durableCount > 0 ? `<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-sky-400 inline-block"></span> วัสดุคงทน ${durableCount} รายการ</span>` : "",
-      matCount     > 0 ? `<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-teal-400 inline-block"></span> วัสดุ ${matCount} รายการ</span>` : "",
+      `<span class="flex items-center gap-1.5"><span class="text-base">🛒</span> รวม <strong>${cart.length}</strong> รายการ (<strong>${totalItems}</strong> ชิ้น)${mapCalc('CART_ITEM.id, CART_ITEM.qty', 'นับรายการและรวมจำนวนในตะกร้า')}</span>`,
+      equipCount   > 0 ? `<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-indigo-400 inline-block"></span> ครุภัณฑ์ ${equipCount} รายการ${mapCalc('CART_ITEM.item_id, ITEM.item_type', 'นับตามชนิดสิ่งของ')}</span>` : "",
+      durableCount > 0 ? `<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-sky-400 inline-block"></span> วัสดุคงทน ${durableCount} รายการ${mapCalc('CART_ITEM.item_id, ITEM.item_type', 'นับตามชนิดสิ่งของ')}</span>` : "",
+      matCount     > 0 ? `<span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-teal-400 inline-block"></span> วัสดุ ${matCount} รายการ${mapCalc('CART_ITEM.item_id, ITEM.item_type', 'นับตามชนิดสิ่งของ')}</span>` : "",
     ].filter(Boolean).join("");
   }
 }
 
 function p_cart_convertToQueue(id, assetTag) {
   const item = itemById(id);
-  if (!item || item.type === "material") {
-    toastBanner("วัสดุสิ้นเปลืองไม่สามารถจองคิวได้", "error");
+  if (!item || item.type !== "equipment") {
+    toastBanner("จองคิวได้เฉพาะครุภัณฑ์", "error");
     return;
   }
   const queue = db("queue");
@@ -301,8 +310,8 @@ function p_cart_convertToQueue(id, assetTag) {
   const name = item ? item.name : "สิ่งของ";
 
   const exists = assetTag
-    ? queue.some(q => q.item_id === id && q.asset_tag === assetTag && q.student_id === stu)
-    : queue.some(q => q.item_id === id && !q.asset_tag && q.student_id === stu);
+    ? queue.some(q => (isActiveQueue(q) || isHoldingQueue(q)) && q.item_id === id && q.asset_tag === assetTag && q.student_id === stu)
+    : queue.some(q => (isActiveQueue(q) || isHoldingQueue(q)) && q.item_id === id && !q.asset_tag && q.student_id === stu);
 
   if (!exists) {
     const queueObj = {
@@ -312,20 +321,16 @@ function p_cart_convertToQueue(id, assetTag) {
       status: "WAITING",
       joined_at: "2026-07-23 " + new Date().toTimeString().slice(0, 5)
     };
-    if (item.type === "equipment") {
-      queueObj.equipment_id = id;
-      queueObj.asset_tag = assetTag || null;
-    } else {
-      queueObj.durable_material_id = id;
-    }
+    queueObj.equipment_id = id;
+    queueObj.asset_tag = assetTag || null;
     queue.push(queueObj);
     dbSave("queue", queue);
   }
 
   p_cart_removeItem(id, assetTag);
   const myPos = assetTag
-    ? queue.filter(q => q.asset_tag === assetTag).findIndex(q => q.student_id === stu) + 1
-    : queue.filter(q => q.item_id === id).findIndex(q => q.student_id === stu) + 1;
+    ? queue.filter(q => isActiveQueue(q) && q.asset_tag === assetTag).findIndex(q => q.student_id === stu) + 1
+    : queue.filter(q => isActiveQueue(q) && q.item_id === id).findIndex(q => q.student_id === stu) + 1;
   const est = getQueueEstimate(id, assetTag, myPos);
   showQueueSuccessModal({
     item: item,
@@ -337,17 +342,7 @@ function p_cart_convertToQueue(id, assetTag) {
 }
 
 function p_cart_removeAllSnipped() {
-  const units = db("units");
-  let cart = db("cart");
-  cart = cart.filter(c => {
-    const item = itemById(c.item_id);
-    if (!item) return false;
-    if (item.type === "equipment") {
-      const u = c.asset_tag ? units.find(x => x.asset_tag === c.asset_tag) : null;
-      return !(u && (u.status === "BORROWED" || u.status === "DAMAGED"));
-    }
-    return item.qty_available > 0;
-  });
+  const cart = db("cart").filter(c => itemById(c.item_id) && !isCartEntryUnavailable(c));
   dbSave("cart", cart);
   toastBanner("🗑️ นำรายการที่ไม่พร้อมให้บริการออกจากตะกร้าแล้ว");
   p_cart_render();
@@ -454,17 +449,7 @@ function p_cart_removeItem(id, assetTag) {
 function p_cart_goRequestForm() {
   const cart = db("cart");
   if (cart.length === 0) return;
-  const units = db("units");
-
-  const hasSnipped = cart.some(c => {
-    const item = itemById(c.item_id);
-    if (!item) return false;
-    if (item.type === "equipment") {
-      const u = c.asset_tag ? units.find(x => x.asset_tag === c.asset_tag) : null;
-      return u && (u.status === "BORROWED" || u.status === "DAMAGED");
-    }
-    return item.qty_available <= 0 || (c.qty > item.qty_available);
-  });
+  const hasSnipped = cart.some(isCartEntryUnavailable);
   if (hasSnipped) {
     toastBanner("⚠️ มีรายการถูกยืมตัดหน้าหรือจำนวนเกินคงเหลือในคลัง กรุณาปรับปรุงก่อนส่งคำขอ", "error");
     return;

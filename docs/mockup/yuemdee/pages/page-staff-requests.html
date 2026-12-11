@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=Bai+Jamjuree:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        fontFamily: {
+          sans: ['Sarabun', 'Thonburi', 'Bai Jamjuree', 'Inter', 'sans-serif'],
+          heading: ['Sarabun', 'Thonburi', 'Space Grotesk', 'sans-serif'],
+          mono: ['IBM Plex Mono', 'monospace'],
+        }
+      }
+    }
+  }
+</script>
+<style>
+  html, body, button, input, select, textarea, div, p, span, h1, h2, h3, h4, h5, h6 {
+    font-family: 'Sarabun', 'Thonburi', 'Bai Jamjuree', 'Inter', sans-serif !important;
+  }
+  .font-mono, code, pre { font-family: 'IBM Plex Mono', monospace !important; }
+  html, body { margin: 0; height: 100%; }
+</style>
+<title>YuemDee · staff-requests</title>
+</head>
+<body class="bg-gray-50" onload="p_staff_requests_init()">
+
+<div id="view-staff-requests" class="w-full h-full overflow-y-auto p-6">
+  <div class="max-w-5xl mx-auto">
+    <div class="mb-4">
+      <h1 class="text-2xl font-bold text-gray-900">📨 คำขอสิทธิ์เจ้าหน้าที่</h1>
+      <p class="text-sm text-gray-500 mt-0.5">พิจารณาคำขอสิทธิ์เป็นเจ้าหน้าที่จากผู้ยืม (UC-40) · เมื่ออนุมัติ: ขอตอนสมัครเป็นเจ้าหน้าที่อย่างเดียว · ขอจากโปรไฟล์เป็นทั้งผู้ยืมและเจ้าหน้าที่ (สลับโหมดได้)</p>
+    </div>
+
+    <div class="bg-blue-50/80 border border-blue-200 text-blue-900 rounded-2xl p-4 mb-5 text-xs flex items-start gap-3 shadow-sm">
+      <span class="text-xl shrink-0">ℹ️</span>
+      <div>
+        <strong class="font-bold text-sm text-blue-950 block mb-0.5">ผู้ขอใช้งานในฐานะผู้ยืมได้ตามปกติระหว่างรอ</strong>
+        <span>การอนุมัติให้ผลเหมือนการกำหนด Role Override (UC-33) ยกเลิกสิทธิ์ภายหลังได้ที่หน้ารายละเอียดผู้ใช้ ส่วนผู้ที่ถูกปฏิเสธจะเห็นเหตุผลและขอใหม่ได้จากหน้าโปรไฟล์</span>
+      </div>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-4 mb-4 flex flex-wrap items-center gap-3">
+      <div class="min-w-[180px]">
+        <select id="p_sr_f-status" onchange="p_sr_render()" class="w-full border border-gray-300 rounded-xl px-3.5 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500">
+          <option value="PENDING">🟡 รอพิจารณา</option>
+          <option value="APPROVED">🟢 อนุมัติแล้ว</option>
+          <option value="REJECTED">🔴 ปฏิเสธแล้ว</option>
+          <option value="CANCELLED">⚪ ยกเลิกแล้ว</option>
+          <option value="">ทั้งหมด</option>
+        </select>
+      </div>
+      <p id="p_sr_summary" class="text-xs text-gray-500"></p>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+      <table class="w-full text-sm text-left">
+        <thead class="bg-gray-50 text-xs font-semibold uppercase text-gray-500 border-b border-gray-200">
+          <tr>
+            <th class="px-4 py-3">ผู้ขอ</th>
+            <th class="px-4 py-3">สังกัด / หน้าที่รับผิดชอบ</th>
+            <th class="px-4 py-3">วันที่ขอ</th>
+            <th class="px-4 py-3">สถานะ</th>
+            <th class="px-4 py-3 text-right">การจัดการ</th>
+          </tr>
+        </thead>
+        <tbody id="p_sr_rows" class="divide-y divide-gray-100"></tbody>
+      </table>
+      <div id="p_sr_empty" class="hidden p-10 text-center text-gray-500 text-sm">ไม่มีคำขอที่รอพิจารณา</div>
+    </div>
+  </div>
+</div>
+
+<script src="../shared.js"></script>
+<script>
+function p_sr_esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+// คำขอเก็บไว้กับข้อมูลผู้ยืม (students) ใน mockup · ใน ERD คือตาราง STAFF_REQUEST
+function p_sr_all() {
+  return (db("students") || []).filter(s => s.staff_requested).map(s => ({
+    id: s.id,
+    name: s.name,
+    email: s.email,
+    reason: s.staff_reason || "-",
+    status: s.staff_request_status || "PENDING",
+    created_at: s.staff_requested_at || s.first_login || "-",
+    reject_reason: s.staff_reject_reason || ""
+  }));
+}
+
+function p_staff_requests_init() {
+  notifyParentPage("staff-requests");
+  p_sr_render();
+}
+
+function p_sr_render() {
+  const filter = document.getElementById("p_sr_f-status").value;
+  const all = p_sr_all();
+  const pendingCount = all.filter(r => r.status === "PENDING").length;
+  document.getElementById("p_sr_summary").innerHTML = `รอพิจารณา ${pendingCount} คำขอ · ทั้งหมด ${all.length} คำขอ${mapCalc('STAFF_REQUEST.status, STAFF_REQUEST.id', 'นับคำขอสิทธิ์')}`;
+
+  const list = filter ? all.filter(r => r.status === filter) : all;
+  const emptyEl = document.getElementById("p_sr_empty");
+  emptyEl.textContent = filter === "PENDING" ? "ไม่มีคำขอที่รอพิจารณา" : "ไม่พบคำขอ";
+  emptyEl.classList.toggle("hidden", list.length !== 0);
+
+  const badge = {
+    PENDING: '<span class="bg-amber-100 text-amber-800 text-xs font-semibold px-2.5 py-0.5 rounded-full">🟡 รอพิจารณา</span>',
+    APPROVED: '<span class="bg-emerald-100 text-emerald-700 text-xs font-semibold px-2.5 py-0.5 rounded-full">🟢 อนุมัติแล้ว</span>',
+    REJECTED: '<span class="bg-red-100 text-red-700 text-xs font-semibold px-2.5 py-0.5 rounded-full">🔴 ปฏิเสธแล้ว</span>',
+    CANCELLED: '<span class="bg-gray-100 text-gray-600 text-xs font-semibold px-2.5 py-0.5 rounded-full">⚪ ยกเลิกแล้ว</span>'
+  };
+
+  document.getElementById("p_sr_rows").innerHTML = list.map(r => `
+    <tr class="hover:bg-gray-50 transition-colors">
+      <td class="px-4 py-3">
+        <p class="font-bold text-gray-800 text-sm">${p_sr_esc(r.name)}<span class="map-tag">USER.name</span></p>
+        <p class="text-xs text-gray-400 font-mono">${p_sr_esc(r.email)}<span class="map-tag">USER.email</span></p>
+      </td>
+      <td class="px-4 py-3 text-xs text-gray-700 max-w-[280px]">${p_sr_esc(r.reason)}<span class="map-tag">STAFF_REQUEST.reason</span></td>
+      <td class="px-4 py-3 font-mono text-xs text-gray-600">${p_sr_esc(r.created_at)}<span class="map-tag">STAFF_REQUEST.created_at</span></td>
+      <td class="px-4 py-3">
+        ${badge[r.status] || p_sr_esc(r.status)}<span class="map-tag">STAFF_REQUEST.status</span>
+        ${r.status === "REJECTED" && r.reject_reason ? `<p class="text-[11px] text-red-500 mt-1">เหตุผล: ${p_sr_esc(r.reject_reason)}<span class="map-tag">STAFF_REQUEST.reject_reason</span></p>` : ""}
+      </td>
+      <td class="px-4 py-3 text-right whitespace-nowrap">
+        ${r.status === "PENDING" ? `
+          <button onclick="p_sr_approve('${p_sr_esc(r.id)}')" class="text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-3 py-1.5 rounded-lg transition-all">อนุมัติ</button>
+          <button onclick="p_sr_reject('${p_sr_esc(r.id)}')" class="text-xs bg-white hover:bg-red-50 border border-red-300 text-red-600 font-semibold px-3 py-1.5 rounded-lg transition-all ml-1">ปฏิเสธ</button>
+        ` : `<span class="text-xs text-gray-400">พิจารณาแล้ว</span>`}
+      </td>
+    </tr>`).join("");
+}
+
+function p_sr_approve(id) {
+  const students = db("students") || [];
+  const s = students.find(x => x.id === id);
+  if (!s) return;
+  if (!confirm(`อนุมัติสิทธิ์เจ้าหน้าที่ให้ ${s.name} (${s.email})?\n${s.staff_request_at_signup ? "ผู้ขอจะเป็นเจ้าหน้าที่อย่างเดียว (ขอตอนสมัคร)" : "ผู้ขอจะเป็นทั้งผู้ยืมและเจ้าหน้าที่ สลับโหมดได้ (ขอจากโปรไฟล์)"}`)) return;
+
+  s.staff_request_status = "APPROVED";
+  s.staff_reject_reason = "";
+  s.staff_decided_at = new Date().toISOString().replace("T", " ").slice(0, 19);
+  dbSave("students", students);
+
+  // อนุมัติ = ให้สิทธิ์เหมือน Role Override (STAFF.is_override = true)
+  const overrides = db("role_overrides") || [];
+  const ov = overrides.find(o => o.email === s.email);
+  if (ov) { ov.role = "staff"; ov.active = true; }
+  else overrides.push({ email: s.email, role: "staff", active: true });
+  dbSave("role_overrides", overrides);
+
+  toastBanner(`อนุมัติสิทธิ์เจ้าหน้าที่ให้ ${s.name} แล้ว`, "success");
+  p_sr_render();
+}
+
+function p_sr_reject(id) {
+  const students = db("students") || [];
+  const s = students.find(x => x.id === id);
+  if (!s) return;
+  const reason = prompt(`เหตุผลที่ปฏิเสธคำขอของ ${s.name} (ไม่บังคับ):`);
+  if (reason === null) return;
+
+  s.staff_request_status = "REJECTED";
+  s.staff_reject_reason = reason.trim();
+  s.staff_decided_at = new Date().toISOString().replace("T", " ").slice(0, 19);
+  dbSave("students", students);
+
+  toastBanner(`ปฏิเสธคำขอของ ${s.name} แล้ว`, "info");
+  p_sr_render();
+}
+</script>
+</body>
+</html>

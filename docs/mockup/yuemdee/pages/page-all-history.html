@@ -51,18 +51,18 @@
     <div class="flex items-center gap-2 border-b border-gray-200">
       <button type="button" id="tab_btn_requests" onclick="p_all_history_switchTab('requests')"
         class="tab active pb-3 px-4 text-sm font-semibold flex items-center gap-2 cursor-pointer transition-colors">
-        <span>📋</span> ตามใบคำขอยืม (<span id="p_ah_req_count">0</span>)
+        <span>📋</span> ตามใบคำขอยืม (<span id="p_ah_req_count">0</span><span class="map-tag map-calc" title="นับคำขอทั้งหมด">BORROW_REQUEST.id</span>)
       </button>
       <button type="button" id="tab_btn_items" onclick="p_all_history_switchTab('items')"
         class="tab pb-3 px-4 text-sm font-semibold flex items-center gap-2 text-gray-400 hover:text-gray-700 cursor-pointer transition-colors">
-        <span>🏷️</span> ติดตามสิ่งของรายชิ้น (<span id="p_ah_item_count">0</span>)
+        <span>🏷️</span> ติดตามสิ่งของรายชิ้น (<span id="p_ah_item_count">0</span><span class="map-tag map-calc" title="นับรายการยืมรายชิ้น">BORROW_ITEM.id</span>)
       </button>
     </div>
 
     <!-- Search & Filter Controls -->
     <div class="bg-white rounded-2xl border border-gray-200 shadow-xs p-4 flex flex-wrap gap-3 items-end">
       <div class="flex-1 min-w-[220px]">
-        <label class="text-xs font-semibold text-gray-600 block mb-1">ค้นหา (ชื่อ/รหัสนักศึกษา, สิ่งของ, Asset Tag, เลขคำขอ)</label>
+        <label class="text-xs font-semibold text-gray-600 block mb-1">ค้นหา (ชื่อ/อีเมลผู้ยืม, สิ่งของ, Asset Tag, เลขคำขอ)</label>
         <input id="p_all_history_q" oninput="p_all_history_render()" placeholder="พิมพ์คำค้นหา..." 
           class="w-full border border-gray-300 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
       </div>
@@ -105,9 +105,9 @@
           <thead class="bg-gray-50 text-xs uppercase tracking-wider text-gray-500 border-b border-gray-100">
             <tr>
               <th class="px-4 py-3 w-16 text-center">คำขอ</th>
-              <th class="px-4 py-3">ผู้ยืม (นักศึกษา)</th>
+              <th class="px-4 py-3">ผู้ยืม</th>
               <th class="px-4 py-3">รายการสิ่งของ</th>
-              <th class="px-4 py-3 whitespace-nowrap">วันที่ยืม / กำหนดคืน</th>
+              <th class="px-4 py-3 whitespace-nowrap">วันที่ยืม</th>
               <th class="px-4 py-3 text-center">สถานะ</th>
               <th class="px-4 py-3 text-right">จัดการ</th>
             </tr>
@@ -129,7 +129,7 @@
             <tr>
               <th class="px-4 py-3">สิ่งของ</th>
               <th class="px-4 py-3">รหัส Asset Tag / ชนิด</th>
-              <th class="px-4 py-3">ผู้ถือครอง (นักศึกษา)</th>
+              <th class="px-4 py-3">ผู้ถือครอง (ผู้ยืม)</th>
               <th class="px-4 py-3 w-20 text-center">อ้างอิงคำขอ</th>
               <th class="px-4 py-3">สถานที่ใช้งานปัจจุบัน</th>
               <th class="px-4 py-3 whitespace-nowrap">กำหนดคืน</th>
@@ -271,6 +271,7 @@ function p_all_history_render() {
       const uid = (r.user_id || r.student_id || "").toLowerCase();
       const s = studentById(uid);
       const sName = s ? s.name.toLowerCase() : "";
+      const sEmail = s && s.email ? s.email.toLowerCase() : "";
       const idMatch = String(r.id).includes(q);
       const itemMatch = (r.items || []).some(it => {
         const itemObj = itemById(it.item_id);
@@ -278,7 +279,7 @@ function p_all_history_render() {
         const tagMatch = it.asset_tag && it.asset_tag.toLowerCase().includes(q);
         return nameMatch || tagMatch;
       });
-      return uid.includes(q) || sName.includes(q) || idMatch || itemMatch;
+      return uid.includes(q) || sName.includes(q) || sEmail.includes(q) || idMatch || itemMatch;
     });
   }
 
@@ -287,7 +288,7 @@ function p_all_history_render() {
 
   if (fStatus) {
     if (fStatus === "OVERDUE") {
-      reqs = reqs.filter(r => (r.status === "BORROWING" || r.status === "RETURN_PENDING") && daysLeft(r.due_date) < 0);
+      reqs = reqs.filter(r => getDueSummary(r).isOverdue);
     } else {
       reqs = reqs.filter(r => r.status === fStatus);
     }
@@ -302,8 +303,7 @@ function p_all_history_render() {
   reqHost.innerHTML = reqs.map(r => {
     const uid = r.user_id || r.student_id || "";
     const stu = studentById(uid);
-    const dl = daysLeft(r.due_date);
-    const isOverdue = (r.status === "BORROWING" || r.status === "RETURN_PENDING") && dl < 0;
+    const { isOverdue, overdueDays } = getDueSummary(r);
 
     const itemsSummaryHtml = (r.items || []).map(it => {
       const item = itemById(it.item_id);
@@ -311,10 +311,11 @@ function p_all_history_render() {
       const isEquip = item.type === "equipment";
       return `
         <div class="inline-flex items-center gap-1.5 bg-gray-50 border border-gray-200 rounded-lg px-2 py-0.5 text-xs text-gray-800 mr-1 mb-1">
-          <span>${item.image}</span>
-          <span class="font-medium">${item.name}</span>
-          ${it.asset_tag ? `<span class="font-mono text-[10px] text-blue-700 font-bold bg-blue-50 px-1 rounded">🏷️ ${it.asset_tag}</span>` : `<span class="text-[10px] text-gray-500 font-mono">(${it.qty} ${item.unit || 'ชิ้น'})</span>`}
+          ${itemThumbHtml(item.image, "w-5 h-5 rounded object-cover border border-gray-200 shrink-0")}
+          <span class="font-medium">${item.name}</span><span class="map-tag">ITEM.image</span><span class="map-tag">ITEM.name</span>
+          ${it.asset_tag ? `<span class="font-mono text-[10px] text-blue-700 font-bold bg-blue-50 px-1 rounded">🏷️ ${it.asset_tag}</span><span class="map-tag">EQUIPMENT.asset_tag</span>` : `<span class="text-[10px] text-gray-500 font-mono">(${it.qty} ${item.unit || 'ชิ้น'})</span>`}${it.asset_tag ? "" : '<span class="map-tag">BORROW_ITEM.qty</span><span class="map-tag">ITEM.unit</span>'}
           ${it.returned ? `<span class="text-[10px] text-emerald-700 font-bold">✓ คืนแล้ว</span>` : ''}
+          ${!it.returned && getBorrowItemDueDate(r, it) ? `<span class="text-[10px] text-gray-500">คืนภายใน ${getBorrowItemDueDate(r, it)}<span class="map-tag">BORROW_ITEM.due_date</span></span>` : ''}
         </div>
       `;
     }).join("");
@@ -322,11 +323,11 @@ function p_all_history_render() {
     return `
       <tr class="hover:bg-blue-50/40 transition-colors">
         <td class="px-4 py-3 text-center">
-          <span class="font-mono font-bold text-xs text-blue-700 bg-blue-50 px-2 py-1 rounded-md border border-blue-200">#${r.id}</span>
+          <span class="font-mono font-bold text-xs text-blue-700 bg-blue-50 px-2 py-1 rounded-md border border-blue-200">#${r.id}</span><span class="map-tag">BORROW_REQUEST.id</span>
         </td>
         <td class="px-4 py-3">
-          <div class="font-bold text-gray-900">${stu ? stu.name : uid}</div>
-          <div class="text-xs text-gray-400 font-mono mt-0.5">${uid} ${stu && stu.phone ? '· 📞 ' + stu.phone : ''}</div>
+          <div class="font-bold text-gray-900">${stu ? stu.name : uid}<span class="map-tag">USER.name</span></div>
+          <div class="text-xs text-gray-400 font-mono mt-0.5">${stu && stu.email ? stu.email : uid}<span class="map-tag">USER.email</span> ${stu && stu.phone ? '· 📞 ' + stu.phone + '<span class="map-tag">USER.phone</span>' : ''}</div>
         </td>
         <td class="px-4 py-3 max-w-md">
           <div class="flex flex-wrap items-center">
@@ -334,19 +335,17 @@ function p_all_history_render() {
           </div>
         </td>
         <td class="px-4 py-3 text-xs whitespace-nowrap">
-          <div class="text-gray-500">ขอยืม: <span class="font-medium text-gray-800">${r.created_at ? r.created_at.slice(0, 10) : "-"}</span></div>
-          <div class="mt-0.5 ${isOverdue ? 'text-red-600 font-bold' : 'text-gray-600'}">
-            กำหนด: ${r.due_date || "-"} ${isOverdue ? `<span class="bg-red-100 text-red-700 px-1.5 py-0.2 rounded text-[10px]">เกิน ${Math.abs(dl)} วัน</span>` : ''}
-          </div>
+          <div class="text-gray-500">ขอยืม: <span class="font-medium text-gray-800">${r.created_at ? r.created_at.slice(0, 10) : "-"}</span><span class="map-tag">BORROW_REQUEST.created_at</span></div>
+          <div class="mt-0.5">${isOverdue ? `<span class="bg-red-100 text-red-700 px-1.5 py-0.2 rounded text-[10px]">เกิน ${overdueDays} วัน</span>${mapCalc('BORROW_ITEM.due_date', 'วันนี้ลบกำหนดคืน')}` : ''}</div>
         </td>
         <td class="px-4 py-3 text-center whitespace-nowrap">
-          ${badgeHtml(r.status)}
+          ${badgeHtml(r.status)}<span class="map-tag">BORROW_REQUEST.status</span>
         </td>
         <td class="px-4 py-3 text-right whitespace-nowrap">
-          <button type="button" onclick="p_all_history_openModal(${r.id})" 
-            class="px-3 py-1.5 bg-white border border-gray-300 hover:border-blue-400 hover:text-blue-600 text-gray-700 rounded-xl text-xs font-semibold shadow-2xs transition-all cursor-pointer">
-            🔍 ดูรายละเอียด
-          </button>
+          <a href="javascript:void(0)" onclick="navigate('history-detail', { id: ${r.id} })" 
+            class="text-xs font-semibold text-blue-600 hover:underline">
+            ดูรายละเอียด
+          </a>
         </td>
       </tr>
     `;
@@ -358,9 +357,6 @@ function p_all_history_render() {
   rawReqs.forEach(r => {
     const uid = r.user_id || r.student_id || "";
     const stu = studentById(uid);
-    const dl = daysLeft(r.due_date);
-    const isOverdue = (r.status === "BORROWING" || r.status === "RETURN_PENDING") && dl < 0;
-
     (r.items || []).forEach((it, idx) => {
       const item = itemById(it.item_id);
       if (!item) return;
@@ -368,6 +364,8 @@ function p_all_history_render() {
       const isEquip = item.type === "equipment";
       const isDurable = item.type === "durable_material";
       const isConsumable = item.type === "material";
+      const dueDate = getBorrowItemDueDate(r, it);
+      const isOverdue = (r.status === "BORROWING" || r.status === "RETURN_PENDING") && !it.returned && !it.pending_return && !!dueDate && daysLeft(dueDate) < 0;
 
       // Item-level status determination
       let itemStatusKey = r.status;
@@ -375,10 +373,10 @@ function p_all_history_render() {
 
       if (it.condition === "lost") {
         itemStatusKey = "LOST";
-        itemStatusBadge = `<span class="bg-red-100 text-red-800 border border-red-200 text-xs font-bold px-2 py-0.5 rounded-full">🔴 สูญหาย</span>`;
+        itemStatusBadge = `<span class="bg-red-100 text-red-800 border border-red-200 text-xs font-bold px-2 py-0.5 rounded-full">🔴 สูญหาย</span><span class="map-tag">RETURN_ITEM.condition_status</span>`;
       } else if (it.condition === "damaged") {
         itemStatusKey = "DAMAGED";
-        itemStatusBadge = `<span class="bg-amber-100 text-amber-800 border border-amber-300 text-xs font-bold px-2 py-0.5 rounded-full">⚠️ ส่งคืนแล้ว (ชำรุด)</span>`;
+        itemStatusBadge = `<span class="bg-amber-100 text-amber-800 border border-amber-300 text-xs font-bold px-2 py-0.5 rounded-full">⚠️ ส่งคืนแล้ว (ชำรุด)</span><span class="map-tag">RETURN_ITEM.condition_status</span>`;
       } else if (it.returned || r.status === "RETURNED") {
         itemStatusKey = "RETURNED";
         itemStatusBadge = `<span class="bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold px-2 py-0.5 rounded-full">✅ ส่งคืนเรียบร้อย</span>`;
@@ -409,6 +407,7 @@ function p_all_history_render() {
         statusKey: itemStatusKey,
         statusBadge: itemStatusBadge,
         isOverdue: isOverdue,
+        dueDate: dueDate,
         isEquip: isEquip,
         isDurable: isDurable,
         isConsumable: isConsumable
@@ -422,9 +421,10 @@ function p_all_history_render() {
       const itemNameMatch = row.item.name.toLowerCase().includes(q);
       const tagMatch = row.itemDetail.asset_tag && row.itemDetail.asset_tag.toLowerCase().includes(q);
       const stuNameMatch = row.student && row.student.name.toLowerCase().includes(q);
+      const stuEmailMatch = row.student && row.student.email && row.student.email.toLowerCase().includes(q);
       const stuIdMatch = row.studentId.toLowerCase().includes(q);
       const reqIdMatch = String(row.request.id).includes(q);
-      return itemNameMatch || tagMatch || stuNameMatch || stuIdMatch || reqIdMatch;
+      return itemNameMatch || tagMatch || stuNameMatch || stuEmailMatch || stuIdMatch || reqIdMatch;
     });
   }
 
@@ -447,23 +447,23 @@ function p_all_history_render() {
     const stu = row.student;
 
     const typeLabel = row.isEquip 
-      ? `<span class="font-mono text-xs font-bold text-blue-800 bg-blue-50 border border-blue-200 rounded px-2 py-0.5">🏷️ ${it.asset_tag || 'ไม่ระบุ Asset Tag'}</span>`
+      ? `<span class="font-mono text-xs font-bold text-blue-800 bg-blue-50 border border-blue-200 rounded px-2 py-0.5">🏷️ ${it.asset_tag || 'ไม่ระบุ Asset Tag'}</span><span class="map-tag">EQUIPMENT.asset_tag</span>`
       : row.isDurable
-      ? `<span class="text-xs font-bold text-sky-800 bg-sky-50 border border-sky-200 rounded px-2 py-0.5">🔌 วัสดุคงทน (${it.qty} ${item.unit || 'ชิ้น'})</span>`
-      : `<span class="text-xs font-medium text-teal-800 bg-teal-50 border border-teal-200 rounded px-2 py-0.5">📦 เบิกใช้ (${it.qty} ${item.unit || 'ชิ้น'})</span>`;
+      ? `<span class="text-xs font-bold text-sky-800 bg-sky-50 border border-sky-200 rounded px-2 py-0.5">🔌 วัสดุคงทน (${it.qty} ${item.unit || 'ชิ้น'})</span><span class="map-tag">ITEM.item_type</span><span class="map-tag">BORROW_ITEM.qty</span><span class="map-tag">ITEM.unit</span>`
+      : `<span class="text-xs font-medium text-teal-800 bg-teal-50 border border-teal-200 rounded px-2 py-0.5">📦 เบิกใช้ (${it.qty} ${item.unit || 'ชิ้น'})</span><span class="map-tag">ITEM.item_type</span><span class="map-tag">BORROW_ITEM.qty</span><span class="map-tag">ITEM.unit</span>`;
 
     const locText = it.current_location 
-      ? `<span class="font-bold text-gray-800">📍 ${it.current_location}</span>${it.moved_at ? `<span class="text-[10px] text-gray-400 block font-mono">อัปเดต: ${it.moved_at.slice(0, 16)}</span>` : ''}`
+      ? `<span class="font-bold text-gray-800">📍 ${it.current_location}</span><span class="map-tag">BORROW_ITEM.current_location</span>${it.moved_at ? `<span class="text-[10px] text-gray-400 block font-mono">อัปเดต: ${it.moved_at.slice(0, 16)}</span><span class="map-tag">BORROW_ITEM.moved_at</span>` : ''}`
       : `<span class="text-gray-400 text-xs">ตามสถานที่ใช้งานในคำขอ</span>`;
 
     return `
       <tr class="hover:bg-blue-50/40 transition-colors">
         <td class="px-4 py-3">
-          <div class="flex items-center gap-2">
-            <span class="text-xl shrink-0">${item.image}</span>
+          <div class="flex items-center gap-2.5">
+            ${itemThumbHtml(item.image, "w-9 h-9 rounded-lg object-cover border border-gray-200 shrink-0")}
             <div>
-              <div class="font-bold text-gray-900">${item.name}</div>
-              <div class="text-[11px] text-gray-400">พิกัดคลังเดิม: ${item.location || 'ตู้จัดเก็บ'}</div>
+              <div class="font-bold text-gray-900">${item.name}</div><span class="map-tag">ITEM.image</span><span class="map-tag">ITEM.name</span>
+              <div class="text-[11px] text-gray-400">พิกัดคลังเดิม: ${item.location || 'ตู้จัดเก็บ'}<span class="map-tag">ITEM.location</span></div>
             </div>
           </div>
         </td>
@@ -471,29 +471,30 @@ function p_all_history_render() {
           ${typeLabel}
         </td>
         <td class="px-4 py-3">
-          <div class="font-bold text-gray-900">${stu ? stu.name : row.studentId}</div>
-          <div class="text-xs text-gray-400 font-mono">${row.studentId} ${stu && stu.phone ? '· ' + stu.phone : ''}</div>
+          <div class="font-bold text-gray-900">${stu ? stu.name : row.studentId}<span class="map-tag">USER.name</span></div>
+          <div class="text-xs text-gray-400 font-mono">${stu && stu.email ? stu.email : row.studentId}<span class="map-tag">USER.email</span> ${stu && stu.phone ? '· 📞 ' + stu.phone + '<span class="map-tag">USER.phone</span>' : ''}</div>
         </td>
         <td class="px-4 py-3 text-center">
-          <a href="javascript:void(0)" onclick="p_all_history_openModal(${r.id})" class="font-mono font-bold text-xs text-blue-600 hover:underline">
+          <a href="javascript:void(0)" onclick="navigate('history-detail', { id: ${r.id} })" class="font-mono font-bold text-xs text-blue-600 hover:underline">
             #${r.id}
+<span class="map-tag">BORROW_REQUEST.id</span>
           </a>
         </td>
         <td class="px-4 py-3 text-xs max-w-xs">
           ${locText}
         </td>
         <td class="px-4 py-3 text-xs whitespace-nowrap">
-          <div class="${row.isOverdue ? 'text-red-600 font-bold' : 'text-gray-700'}">${r.due_date || '-'}</div>
-          ${row.isOverdue ? `<span class="text-[10px] text-red-500 font-bold block">เกิน ${Math.abs(daysLeft(r.due_date))} วัน</span>` : ''}
+          <div class="${row.isOverdue ? 'text-red-600 font-bold' : 'text-gray-700'}">${row.dueDate || '-'}${row.dueDate ? '<span class="map-tag">BORROW_ITEM.due_date</span>' : ''}</div>
+          ${row.isOverdue ? `<span class="text-[10px] text-red-500 font-bold block">เกิน ${Math.abs(daysLeft(row.dueDate))} วัน</span>${mapCalc('BORROW_ITEM.due_date', 'วันนี้ลบกำหนดคืน')}` : ''}
         </td>
         <td class="px-4 py-3 text-center whitespace-nowrap">
           ${row.statusBadge}
         </td>
         <td class="px-4 py-3 text-right whitespace-nowrap">
-          <button type="button" onclick="p_all_history_openModal(${r.id})" 
+          <a href="javascript:void(0)" onclick="navigate('history-detail', { id: ${r.id} })" 
             class="px-2.5 py-1 text-xs text-blue-600 hover:text-blue-800 font-semibold hover:underline">
-            ดูคำขอ →
-          </button>
+            ดูรายละเอียด →
+          </a>
         </td>
       </tr>
     `;
@@ -504,100 +505,7 @@ function p_all_history_render() {
 // DETAIL MODAL LOGIC (UC-19 FULL TIMELINE & SPECIFICATIONS)
 // ============================================================
 function p_all_history_openModal(reqId) {
-  const req = (db("requests") || []).find(r => r.id === reqId);
-  if (!req) return;
-
-  const stu = studentById(req.user_id || req.student_id);
-  const uid = req.user_id || req.student_id || "-";
-
-  document.getElementById("p_modal_title").textContent = `รายละเอียดคำขอยืม #${req.id}`;
-  document.getElementById("p_modal_status_badge").innerHTML = badgeHtml(req.status);
-  document.getElementById("p_modal_dates").textContent = `วันที่ส่งคำขอ: ${req.created_at || "-"} · อนุมัติเมื่อ: ${req.approved_at || "-"} · กำหนดส่งคืน: ${req.due_date || "-"}`;
-
-  document.getElementById("p_modal_borrower_name").textContent = stu ? stu.name : uid;
-  document.getElementById("p_modal_borrower_contact").textContent = `รหัสนักศึกษา: ${uid} · เบอร์โทร: ${stu && stu.phone ? stu.phone : "ไม่ได้ระบุ"} · อีเมล: ${stu && stu.email ? stu.email : "-"}`;
-  document.getElementById("p_modal_request_type").textContent = req.is_special ? "⚡ ขอยืมระยะยาวพิเศษ" : "การยืมปกติ";
-
-  const items = req.items || [];
-  document.getElementById("p_modal_items_count").textContent = items.length;
-
-  document.getElementById("p_modal_items_list").innerHTML = items.map((it, idx) => {
-    const item = itemById(it.item_id);
-    if (!item) return "";
-    const isEquip = item.type === "equipment";
-
-    let pieceStatusBadge = it.condition === "lost" 
-      ? `<span class="bg-red-100 text-red-800 text-[11px] font-bold px-2 py-0.5 rounded-md">🔴 สูญหาย (ชดใช้: ฿${(it.lost_compensation || 0).toLocaleString()})</span>`
-      : it.condition === "damaged"
-      ? `<span class="bg-amber-100 text-amber-800 text-[11px] font-bold px-2 py-0.5 rounded-md">⚠️ ส่งคืนแล้ว (ชำรุด)</span>`
-      : it.returned || req.status === "RETURNED"
-      ? `<span class="bg-emerald-100 text-emerald-800 text-[11px] font-bold px-2 py-0.5 rounded-md">✅ ส่งคืนครบถ้วนแล้ว</span>`
-      : req.status === "ISSUED" || item.type === "material"
-      ? `<span class="bg-teal-100 text-teal-800 text-[11px] font-bold px-2 py-0.5 rounded-md">📦 เบิกจ่ายสำเร็จ (ไม่ต้องคืน)</span>`
-      : `<span class="bg-blue-100 text-blue-800 text-[11px] font-bold px-2 py-0.5 rounded-md">🔵 อยู่ระหว่างการยืม (ยังไม่คืน)</span>`;
-
-    return `
-      <div class="p-3.5 bg-gray-50 border border-gray-200/80 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div class="flex items-center gap-3">
-          <span class="text-3xl shrink-0 p-1.5 bg-white rounded-xl border border-gray-200 shadow-2xs">${item.image}</span>
-          <div>
-            <div class="flex items-center gap-2 flex-wrap">
-              <span class="font-bold text-sm text-gray-900">${item.name}</span>
-              ${it.asset_tag ? `<span class="font-mono text-xs font-bold text-blue-700 bg-blue-100 px-2 py-0.5 rounded-md border border-blue-200">🏷️ ${it.asset_tag}</span>` : ''}
-            </div>
-            <div class="text-xs text-gray-500 mt-0.5">
-              จำนวน: <strong class="text-gray-800">${it.qty}</strong> ${item.unit || 'ชิ้น'} · พิกัดคลัง: ${item.location || 'ตู้จัดเก็บ'}
-            </div>
-            ${it.current_location ? `
-              <div class="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1 mt-1 font-medium">
-                📍 ที่ตั้งปัจจุบัน: <strong>${it.current_location}</strong> ${it.moved_at ? `(แจ้งเมื่อ ${it.moved_at})` : ''}
-              </div>
-            ` : ''}
-          </div>
-        </div>
-        <div class="shrink-0 self-start sm:self-auto">
-          ${pieceStatusBadge}
-        </div>
-      </div>
-    `;
-  }).join("");
-
-  // Evidence Photos
-  const evidenceGrid = document.getElementById("p_modal_evidence_grid");
-  const evidenceSec = document.getElementById("p_modal_evidence_section");
-  let evidenceHtml = "";
-
-  if (req.pickup_photo) {
-    evidenceHtml += `
-      <div class="border border-gray-200 rounded-2xl p-2.5 bg-gray-50">
-        <span class="text-xs font-semibold text-gray-700 block mb-1.5">📸 รูปถ่ายตรวจรับของหน้าเคาน์เตอร์:</span>
-        <img src="${req.pickup_photo}" class="w-full h-32 object-cover rounded-xl border border-gray-200">
-      </div>
-    `;
-  }
-
-  const initialPhotoItem = (req.items || []).find(it => it.initial_photo);
-  if (initialPhotoItem) {
-    evidenceHtml += `
-      <div class="border border-gray-200 rounded-2xl p-2.5 bg-gray-50">
-        <span class="text-xs font-semibold text-gray-700 block mb-1.5">📸 รูปถ่ายสภาพก่อนยืม (ผู้ยืมแนบ):</span>
-        <img src="${initialPhotoItem.initial_photo}" class="w-full h-32 object-cover rounded-xl border border-gray-200">
-      </div>
-    `;
-  }
-
-  if (evidenceHtml) {
-    evidenceGrid.innerHTML = evidenceHtml;
-    evidenceSec.classList.remove("hidden");
-  } else {
-    evidenceSec.classList.add("hidden");
-  }
-
-  document.getElementById("p_all_history_modal").classList.remove("hidden");
-}
-
-function p_all_history_closeModal() {
-  document.getElementById("p_all_history_modal").classList.add("hidden");
+  navigate('history-detail', { id: reqId });
 }
 </script>
 </body>

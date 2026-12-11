@@ -39,17 +39,14 @@
         <h1 class="text-2xl font-bold text-gray-900">👥 รายชื่อและสถานะบัญชีผู้ใช้งาน</h1>
         <p class="text-sm text-gray-500 mt-0.5">ตรวจสอบบทบาทสิทธิ์และสถานะการใช้งานของบัญชีผู้ใช้ในระบบ</p>
       </div>
-      <a href="javascript:void(0)" onclick="navigate('personnel-export')" class="inline-flex items-center gap-1.5 bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 text-xs font-semibold rounded-xl px-3.5 py-2 shadow-sm transition-all">
-        📤 ส่งออกรายชื่อ (CSV)
-      </a>
     </div>
 
-    <!-- SSO Auto Auth Notice Banner -->
+    <!-- Google Auth Notice Banner -->
     <div class="bg-blue-50/80 border border-blue-200 text-blue-900 rounded-2xl p-4 mb-5 text-xs flex items-start gap-3 shadow-sm">
       <span class="text-xl shrink-0">🔐</span>
       <div>
-        <strong class="font-bold text-sm text-blue-950 block mb-0.5">ระบบยืนยันตัวตนอัตโนมัติผ่าน UBU Single Sign-On (@ubu.ac.th)</strong>
-        <span>ผู้ใช้อีเมลมหาวิทยาลัยเข้าใช้งานและรับสิทธิ์สอดคล้องตามฐานข้อมูล SSO ของมหาวิทยาลัยโดยอัตโนมัติ Admin สามารถตรวจสอบสถานะสิทธิ์และสถานะบัญชีของผู้ใช้งานทั้งหมดได้จากตารางด้านล่าง</span>
+        <strong class="font-bold text-sm text-blue-950 block mb-0.5">ระบบยืนยันตัวตนผ่านบัญชี Google</strong>
+        <span>ผู้ใช้เข้าใช้งานด้วยบัญชี Google และได้รับสิทธิ์ตามที่ระบบกำหนด Admin สามารถตรวจสอบสถานะสิทธิ์และสถานะบัญชีของผู้ใช้งานทั้งหมดได้จากตารางด้านล่าง</span>
       </div>
     </div>
 
@@ -61,7 +58,7 @@
       <div class="min-w-[150px]">
         <select id="p_user_list_f-role" onchange="p_user_list_render()" class="w-full border border-gray-300 rounded-xl px-3.5 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500">
           <option value="">บทบาททั้งหมด</option>
-          <option value="student">🎓 นักศึกษา</option>
+          <option value="student">👤 ผู้ยืม</option>
           <option value="staff">👷 เจ้าหน้าที่</option>
           <option value="admin">👑 ผู้ดูแลระบบ</option>
         </select>
@@ -127,21 +124,21 @@ function p_user_list_allUsers() {
       hostEl.innerHTML = users.map(u => {
         const isStudent = u.effectiveRole === "student";
         const roleBadge = isStudent
-          ? `<span class="bg-blue-100 text-blue-800 text-xs font-semibold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1">🎓 นักศึกษา</span>`
+          ? `<span class="bg-blue-100 text-blue-800 text-xs font-semibold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1">👤 ผู้ยืม</span>`
           : u.effectiveRole === "staff"
           ? `<span class="bg-indigo-100 text-indigo-800 text-xs font-semibold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1">👷 เจ้าหน้าที่</span>`
           : `<span class="bg-purple-100 text-purple-800 text-xs font-semibold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1">👑 ผู้ดูแลระบบ</span>`;
 
         const statusBadge = u.blocked
-          ? `<span class="bg-red-100 text-red-700 text-xs font-semibold px-2.5 py-0.5 rounded-full">🔴 ถูกระงับสิทธิ์</span>`
-          : `<span class="bg-emerald-100 text-emerald-700 text-xs font-semibold px-2.5 py-0.5 rounded-full">🟢 ปกติ</span>`;
+          ? `<span class="bg-red-100 text-red-700 text-xs font-semibold px-2.5 py-0.5 rounded-full">🔴 ถูกระงับสิทธิ์</span><span class="map-tag">BORROWER.blocked</span>`
+          : `<span class="bg-emerald-100 text-emerald-700 text-xs font-semibold px-2.5 py-0.5 rounded-full">🟢 ปกติ</span><span class="map-tag">BORROWER.blocked</span>`;
 
         return `<tr class="hover:bg-gray-50 transition-colors">
           <td class="px-4 py-3">
-            <p class="font-bold text-gray-800 text-sm">${u.name}</p>
-            ${u.studentId ? `<p class="text-xs text-gray-400 font-mono">ID: ${u.studentId}</p>` : ''}
+            <p class="font-bold text-gray-800 text-sm">${u.name}<span class="map-tag">USER.name</span></p>
+            ${u.studentId ? `<p class="text-xs text-gray-400 font-mono">ID: ${u.studentId}<span class="map-tag">USER.id</span></p>` : ''}
           </td>
-          <td class="px-4 py-3 font-mono text-xs text-gray-600">${u.email}</td>
+          <td class="px-4 py-3 font-mono text-xs text-gray-600">${u.email}<span class="map-tag">USER.email</span></td>
           <td class="px-4 py-3">${roleBadge}</td>
           <td class="px-4 py-3">${statusBadge}</td>
           <td class="px-4 py-3 text-right">

@@ -33,19 +33,32 @@
 <body class="bg-gray-50" onload="p_bulk_import_init()">
 
 <div id="view-bulk-import" class="w-full h-full overflow-y-auto p-6">
-<div class="max-w-xl mx-auto">
+  <div class="max-w-xl mx-auto">
     <a href="javascript:void(0)" onclick="navigate('item-overview')" class="text-sm text-blue-600 hover:underline">← กลับภาพรวมคลัง</a>
     <h1 class="text-2xl font-bold text-gray-800 mt-2 mb-1">นำเข้าคลังแบบชุด (CSV)</h1>
-    <p class="text-sm text-gray-500 mb-6">รูปแบบไฟล์: name,type(material/durable_material/equipment),category_id,qty_total,max_borrow_days</p>
+    <p class="text-sm text-gray-500 mb-6">ระบบนำเข้าข้อมูลสิ่งของและครุภัณฑ์แบบกลุ่ม</p>
 
-    <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 space-y-4">
-      <button onclick="p_bulk_import_downloadTemplate()" class="bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 text-sm font-semibold rounded-xl px-4 py-2">📥 ดาวน์โหลดไฟล์ต้นแบบ (template.csv)</button>
-      <div>
-        <label class="text-sm font-semibold text-gray-700">อัปโหลดไฟล์ CSV</label>
-        <input id="p_bulk_import_file" type="file" accept=".csv" class="w-full mt-1 border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white">
+    <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-10 text-center space-y-4">
+      <div class="w-16 h-16 bg-blue-50 text-blue-600 rounded-3xl flex items-center justify-center text-3xl mx-auto">
+        📊
       </div>
-      <button onclick="p_bulk_import_doImport()" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl px-5 py-2">นำเข้าข้อมูล</button>
-      <div id="p_bulk_import_result"></div>
+      <div>
+        <h2 class="text-lg font-bold text-gray-900">ฟังก์ชันนี้ยังไม่เปิดให้บริการในเวอร์ชันปัจจุบัน</h2>
+        <p class="text-sm text-gray-500 mt-1">
+          ระบบนำเข้าข้อมูลแบบชุด (Bulk Import via CSV) อยู่ระหว่างการพัฒนา (Coming Soon) เพื่อรองรับการตรวจสอบรูปแบบรหัสครุภัณฑ์ที่เข้มงวดยิ่งขึ้น
+        </p>
+      </div>
+      <div class="bg-amber-50 border border-amber-200 text-amber-900 rounded-xl p-3 text-xs text-left">
+        💡 <b>คำแนะนำ:</b> เจ้าหน้าที่สามารถเพิ่มสิ่งของและครุภัณฑ์เข้าคลังได้โดยตรงที่หน้า <b>"เพิ่มสิ่งของเข้าคลัง"</b>
+      </div>
+      <div class="pt-2">
+        <button onclick="navigate('item-form')" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl px-5 py-2.5 shadow-sm transition-colors cursor-pointer mr-2">
+          + เพิ่มสิ่งของเข้าคลัง
+        </button>
+        <button onclick="navigate('item-overview')" class="bg-white hover:bg-gray-50 border border-gray-300 text-gray-700 text-sm font-semibold rounded-xl px-4 py-2.5 transition-colors cursor-pointer">
+          กลับไปภาพรวมคลัง
+        </button>
+      </div>
     </div>
   </div>
 </div>
@@ -55,41 +68,6 @@
 function p_bulk_import_init() {
   notifyParentPage("bulk-import");
 }
-
-function p_bulk_import_downloadTemplate() {
-      const csv = "name,type,category_id,qty_total,max_borrow_days\nตัวอย่าง จอมอนิเตอร์ 24 นิ้ว,equipment,1,5,7\nตัวอย่าง สาย HDMI 5 เมตร,durable_material,2,10,7\nตัวอย่าง สมุดบันทึก,material,3,30,\n";
-      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "template_import_item.csv"; a.click();
-    }
-    function p_bulk_import_doImport() {
-      const fileInput = document.getElementById("p_bulk_import_file");
-      const resultBox = document.getElementById("p_bulk_import_result");
-      if (!fileInput.files.length) { toastBanner("กรุณาเลือกไฟล์ก่อน", "error"); return; }
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const text = e.target.result;
-        const lines = text.split(/\r?\n/).filter(l => l.trim() !== "");
-        const header = lines.shift();
-        const items = db("items");
-        const errors = []; let ok = 0;
-        lines.forEach((line, idx) => {
-          const [name, type, catId, qty, days] = line.split(",").map(s => (s||"").trim());
-          const rowNum = idx + 2;
-          if (!name || !["material","equipment","durable_material"].includes(type) || !catId || isNaN(Number(qty))) {
-            errors.push(`แถวที่ ${rowNum}: รูปแบบไม่ถูกต้อง (${line})`); return;
-          }
-          items.push({ id: nextId(items), name, type, category_id: Number(catId), position_id: 1, qty_total: Number(qty), qty_available: Number(qty), max_borrow_days: (type === "equipment" || type === "durable_material") ? (Number(days)||7) : null, base_status: "พร้อมให้ยืม", image: "📦" });
-          ok++;
-        });
-        dbSave("items", items);
-        resultBox.innerHTML = `<div class="mt-2 text-sm">
-          <p class="text-green-700 font-semibold">นำเข้าสำเร็จ ${ok} รายการ</p>
-          ${errors.length ? `<p class="text-red-600 font-semibold mt-2">พบข้อผิดพลาด ${errors.length} แถว (ไม่ถูกนำเข้า):</p><ul class="list-disc list-inside text-xs text-red-500">${errors.map(e=>`<li>${e}</li>`).join("")}</ul>` : ""}
-        </div>`;
-        toastBanner(`นำเข้าสำเร็จ ${ok} รายการ`);
-      };
-      reader.readAsText(fileInput.files[0]);
-    }
 </script>
 </body>
 </html>

@@ -51,7 +51,7 @@ function p_item_delete_init() { notifyParentPage("item-delete"); p_item_delete_r
       const host = document.getElementById("p_item_delete_rows");
       if (materials.length === 0) { host.innerHTML = `<p class="text-xs text-gray-400">ไม่มีวัสดุในระบบ</p>`; return; }
       host.innerHTML = materials.map(i => `<label class="flex items-center gap-3 bg-white border border-gray-200 rounded-xl p-3 text-sm cursor-pointer hover:bg-gray-50">
-        <input type="checkbox" class="sel" value="${i.id}"><span>${i.image}</span><span>${i.name}</span><span class="text-xs text-gray-400 ml-auto">คงเหลือ ${i.qty_available}/${i.qty_total}</span>
+        <input type="checkbox" class="sel" value="${i.id}">${itemThumbHtml(i.image, "w-8 h-8 rounded-lg object-cover border border-gray-200 shrink-0")}<span>${i.name}</span><span class="map-tag">ITEM.image</span><span class="map-tag">ITEM.name</span><span class="text-xs text-gray-400 ml-auto">คงเหลือ ${i.qty_available}/${i.qty_total}<span class="map-tag">MATERIAL.qty_available</span><span class="map-tag">MATERIAL.qty_total</span></span>
       </label>`).join("");
     }
     function p_item_delete_hasPendingRequest(itemId) {
@@ -69,6 +69,9 @@ function p_item_delete_init() { notifyParentPage("item-delete"); p_item_delete_r
       });
       items = items.filter(i => !deleted.includes(i.id));
       dbSave("items", items);
+      deleted.forEach(id => {
+        cancelQueuesForItem(id, null, "สิ่งของถูกลบออกจากระบบ");
+      });
       document.getElementById("p_item_delete_result").innerHTML = `
         ${deleted.length ? `<p class="text-green-700 text-sm">ลบสำเร็จ ${deleted.length} รายการ</p>` : ""}
         ${blocked.length ? `<p class="text-red-600 text-sm mt-1">ไม่สามารถลบได้ (มีคำขอยืมค้างอยู่): ${blocked.join(", ")}</p>` : ""}`;

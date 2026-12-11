@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&family=Bai+Jamjuree:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        fontFamily: {
+          sans: ['Sarabun', 'Thonburi', 'Bai Jamjuree', 'Inter', 'sans-serif'],
+          heading: ['Sarabun', 'Thonburi', 'Space Grotesk', 'sans-serif'],
+          mono: ['IBM Plex Mono', 'monospace'],
+        }
+      }
+    }
+  }
+</script>
+<style>
+  html, body, button, input, select, textarea, div, p, span, h1, h2, h3, h4, h5, h6 {
+    font-family: 'Sarabun', 'Thonburi', 'Bai Jamjuree', 'Inter', sans-serif !important;
+  }
+  .font-mono, code, pre { font-family: 'IBM Plex Mono', monospace !important; }
+  html, body { margin: 0; height: 100%; }
+</style>
+<title>YuemDee · รอยืนยันสิทธิ์</title>
+</head>
+<body class="bg-gray-50" onload="p_staff_waiting_init()">
+
+<div id="view-staff-waiting" class="w-full h-full overflow-y-auto p-6 bg-gray-50 flex items-center justify-center">
+  <div class="bg-white rounded-3xl shadow-xl p-8 max-w-lg w-full border border-amber-200 text-center">
+    <h1 class="text-xl font-bold text-amber-800">คำขอสิทธิ์เจ้าหน้าที่อยู่ระหว่างรอแอดมินพิจารณา<span class="map-tag">STAFF_REQUEST.status</span></h1>
+    <p class="text-sm text-gray-600 mt-3">สวัสดี, <strong id="p_sw_name"></strong><span class="map-tag">USER.name</span></p>
+    <div class="mt-4 bg-amber-50 border border-amber-200 rounded-2xl p-4 text-left text-xs text-amber-900 space-y-1">
+      <p>สังกัด/หน้าที่ที่ระบุ: <strong id="p_sw_reason"></strong><span class="map-tag">STAFF_REQUEST.reason</span></p>
+      <p>ส่งคำขอเมื่อ: <strong id="p_sw_at"></strong><span class="map-tag">STAFF_REQUEST.created_at</span></p>
+    </div>
+    <p class="text-xs text-gray-500 mt-4">เมื่อแอดมินอนุมัติ คุณจะเข้าใช้งานในฐานะเจ้าหน้าที่ได้ · หากไม่อนุมัติ จะกลับมาใช้งานในฐานะผู้ยืมตามปกติ ระหว่างนี้ยังใช้งานหน้าอื่นไม่ได้</p>
+    <div class="mt-6 flex justify-center gap-2">
+      <button onclick="p_staff_waiting_cancel()" class="bg-white border border-red-300 hover:bg-red-50 text-red-600 text-sm font-semibold rounded-xl px-4 py-2 cursor-pointer">ยกเลิกคำขอ<span class="map-tag">STAFF_REQUEST.status</span></button>
+      <button onclick="p_staff_waiting_logout()" class="bg-gray-800 hover:bg-gray-900 text-white text-sm font-semibold rounded-xl px-4 py-2 cursor-pointer">ออกจากระบบ</button>
+    </div>
+  </div>
+</div>
+
+<script src="../shared.js"></script>
+<script>
+function p_staff_waiting_init() {
+  notifyParentPage("staff-waiting");
+  const stu = currentStudent();
+  if (!stu || !stu.staff_request_at_signup || (stu.staff_request_status || (stu.staff_requested ? "PENDING" : "")) !== "PENDING") {
+    navigate(HOME_PAGE[getRole() || "student"]);  // ไม่มีคำขอที่รอแล้ว → เข้าหน้าหลักตามบทบาท
+    return;
+  }
+  document.getElementById("p_sw_name").textContent = stu.name;
+  document.getElementById("p_sw_reason").textContent = stu.staff_reason || "-";
+  document.getElementById("p_sw_at").textContent = stu.staff_requested_at || "-";
+}
+function p_staff_waiting_cancel() {
+  if (!confirm("ยืนยันยกเลิกคำขอสิทธิ์เจ้าหน้าที่? คุณจะกลับมาใช้งานในฐานะผู้ยืมตามปกติ")) return;
+  const students = db("students");
+  const me = students.find(s => s.id === currentUserId());
+  if (me) { me.staff_request_status = "CANCELLED"; dbSave("students", students); }
+  toastBanner("ยกเลิกคำขอสิทธิ์เจ้าหน้าที่แล้ว");
+  setTimeout(() => navigate(HOME_PAGE.student), 400);
+}
+function p_staff_waiting_logout() {
+  localStorage.removeItem(LS_PREFIX + "current_role");
+  localStorage.removeItem(LS_PREFIX + "current_user");
+  navigate("login");
+}
+</script>
+</body>
+</html>

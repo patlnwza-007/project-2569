@@ -33,61 +33,104 @@
 <body class="bg-gray-50" onload="p_item_form_init()">
 
 <div id="view-item-form" class="w-full h-full overflow-y-auto p-6">
-<div class="max-w-xl mx-auto">
-    <a href="javascript:void(0)" onclick="navigate('item-overview')" class="text-sm text-blue-600 hover:underline">← กลับภาพรวมคลัง</a>
-    <h1 id="p_item_form_title" class="text-2xl font-bold text-gray-800 mt-2 mb-1">เพิ่มสิ่งของใหม่</h1>
-    <p class="text-sm text-gray-500 mb-6">กำหนดรายละเอียดสิ่งของ หมวดหมู่ และตำแหน่งจัดเก็บในคลังโดยตรง</p>
-    <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 space-y-4">
-      <div><label class="text-sm font-semibold text-gray-700">ชื่อสิ่งของ <span class="text-red-500">*</span></label>
-        <input id="p_item_form_f-name" class="w-full mt-1 border border-gray-300 rounded-lg px-3 py-2 text-sm"></div>
-      <div><label class="text-sm font-semibold text-gray-700">รูปภาพ (emoji แทนรูปถ่ายจริงในสาธิต)</label>
-        <input id="p_item_form_f-image" placeholder="📦" class="w-full mt-1 border border-gray-300 rounded-lg px-3 py-2 text-sm"></div>
-      <div><label class="text-sm font-semibold text-gray-700">ตำแหน่งจัดเก็บ (location) <span class="text-red-500">*</span></label>
-        <input id="p_item_form_f-loc" placeholder="เช่น ห้อง EN6-101 · ตู้ A1 ชั้น 2" class="w-full mt-1 border border-gray-300 rounded-lg px-3 py-2 text-sm"></div>
+  <div class="max-w-2xl mx-auto">
+    <a href="javascript:void(0)" onclick="navigate('item-overview')" class="text-sm text-gray-500 hover:text-blue-600">← กลับไปภาพรวมคลัง</a>
+    <h1 id="p_item_form_title" class="text-2xl font-bold text-gray-800 mt-2 mb-1">เพิ่มสิ่งของเข้าคลัง</h1>
+    <p id="p_item_form_subtitle" class="text-sm text-gray-500 mb-6">กำหนดรายละเอียดสิ่งของและตำแหน่งจัดเก็บในคลัง</p>
 
-      <div class="grid grid-cols-2 gap-3">
-        <div><label class="text-sm font-semibold text-gray-700">จำนวนทั้งหมด <span class="text-red-500">*</span></label>
-          <input id="p_item_form_f-qty" type="number" min="1" oninput="p_item_form_renderUnitInputs()" class="w-full mt-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300">
-        </div>
-        <div><label class="text-sm font-semibold text-gray-700">หน่วยนับ (เช่น เครื่อง, ตัว, รีม, แพ็ค) <span class="text-red-500">*</span></label>
-          <input id="p_item_form_f-unit" placeholder="เช่น เครื่อง, ชิ้น, รีม" class="w-full mt-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300">
-        </div>
+    <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 space-y-5">
+      <!-- Item Type Selector -->
+      <div>
+        <label class="block text-xs font-bold text-gray-700 mb-1.5">ประเภทสิ่งของ <span class="text-red-500">*</span><span class="map-tag">ITEM.item_type</span></label>
+        <select id="p_item_form_type" onchange="p_item_form_onTypeChange(this.value)" class="w-full border border-gray-300 rounded-xl px-3.5 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+          <option value="EQUIPMENT">ครุภัณฑ์ (Equipment) — เพิ่มครั้งละ 1 ชิ้น มีรหัสประจำชิ้น</option>
+          <option value="DURABLE_MATERIAL">วัสดุคงทน (Durable Material) — ยืม-คืนได้ นับจำนวน</option>
+          <option value="MATERIAL">วัสดุสิ้นเปลือง (Material) — เบิกใช้หมดไป ไม่ต้องคืน</option>
+        </select>
       </div>
 
-      <div><label class="text-sm font-semibold text-gray-700">ราคาจัดซื้อเดิม (บาท)</label>
-        <input id="p_item_form_f-price" type="number" min="0" placeholder="เช่น 25000" class="w-full mt-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300">
+      <!-- Equipment: Single Asset Tag Input -->
+      <div id="p_item_form_tags" class="p-4 bg-indigo-50/50 border border-indigo-100 rounded-2xl space-y-2">
+        <label for="p_item_form_asset_tag" class="block text-xs font-bold text-indigo-800">🏷️ รหัสครุภัณฑ์ (Asset Tag) <span class="text-red-500">*</span><span class="map-tag">EQUIPMENT.asset_tag</span></label>
+        <input type="text" id="p_item_form_asset_tag" placeholder="เช่น UBU-EQ-001-01"
+               class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm font-mono bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500">
+        <p class="text-[11px] text-gray-500">* ครุภัณฑ์เพิ่มครั้งละ 1 ชิ้นและระบุรหัสประจำชิ้น (การเพิ่มจำนวนมากทำผ่าน CSV ภายหลัง)</p>
       </div>
 
-      <!-- Max borrow days & Fine rate per day for Equipment and Durable Material -->
-      <div id="p_item_form_days-field" class="grid grid-cols-2 gap-3">
+      <!-- Equipment: Custodian (ผู้รับผิดชอบ) -->
+      <div id="p_item_form_custodian_box" class="space-y-1">
+        <label class="block text-xs font-semibold text-gray-700">ผู้รับผิดชอบ (custodian)<span class="map-tag">EQUIPMENT.custodian</span></label>
+        <input id="p_item_form_custodian" placeholder="เช่น นายสมศักดิ์ รักงาน (เจ้าหน้าที่พัสดุ)" class="w-full border border-gray-300 rounded-xl px-3.5 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+      </div>
+
+      <!-- Item Name -->
+      <div>
+        <label class="block text-xs font-semibold text-gray-700 mb-1">ชื่อสิ่งของ <span class="text-red-500">*</span><span class="map-tag">ITEM.name</span></label>
+        <input id="p_item_form_f-name" class="w-full border border-gray-300 rounded-xl px-3.5 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+      </div>
+
+      <!-- Location & Unit -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <label class="text-sm font-semibold text-gray-700">จำนวนวันสูงสุดที่ยืมได้</label>
-          <input id="p_item_form_f-days" type="number" min="1" class="w-full mt-1 border border-gray-300 rounded-lg px-3 py-2 text-sm">
+          <label class="block text-xs font-semibold text-gray-700 mb-1">ตำแหน่งจัดเก็บในคลัง (location) <span class="text-red-500">*</span><span class="map-tag">ITEM.location</span></label>
+          <input id="p_item_form_f-loc" placeholder="เช่น ห้อง EN6-101 · ตู้ A1 ชั้น 2" class="w-full border border-gray-300 rounded-xl px-3.5 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
         </div>
         <div>
-          <label class="text-sm font-semibold text-gray-700">อัตราค่าปรับล่าช้า (บาท/วัน)</label>
-          <input id="p_item_form_f-fine" type="number" min="0" placeholder="เช่น 20" class="w-full mt-1 border border-gray-300 rounded-lg px-3 py-2 text-sm">
+          <label class="block text-xs font-semibold text-gray-700 mb-1">หน่วยนับ (เช่น เครื่อง, ตัว, อัน) <span class="text-red-500">*</span><span class="map-tag">ITEM.unit</span></label>
+          <input id="p_item_form_f-unit" placeholder="เช่น เครื่อง, ชิ้น, รีม" class="w-full border border-gray-300 rounded-xl px-3.5 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
         </div>
       </div>
 
-      <!-- Description field -->
-      <div><label class="text-sm font-semibold text-gray-700">รายละเอียด / หมายเหตุสภาพสิ่งของ (description)</label>
-        <textarea id="p_item_form_f-desc" rows="2" placeholder="ระบุรายละเอียด การใช้งาน หรือหมายเหตุสภาพสิ่งของ..." class="w-full mt-1 border border-gray-300 rounded-lg px-3 py-2 text-sm"></textarea>
+      <!-- Purchase Price -->
+      <div>
+        <label class="block text-xs font-semibold text-gray-700 mb-1">ราคาจัดซื้อเดิม (บาท)<span class="map-tag">ITEM.purchase_price</span></label>
+        <input id="p_item_form_f-price" type="number" min="0" placeholder="เช่น 25000" class="w-full border border-gray-300 rounded-xl px-3.5 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
       </div>
 
-      <!-- Asset Tags Input Box for Equipment -->
-      <div id="p_item_form_units-box" class="hidden bg-gray-50 border border-blue-200 rounded-2xl p-4 space-y-3">
-        <div>
-          <h3 class="text-xs font-bold text-blue-900 flex items-center gap-1">
-            <span>🏷️</span> รหัสครุภัณฑ์รายชิ้น (Asset Tags / Serial No.)
-          </h3>
-          <p class="text-[11px] text-gray-500">ระบุรหัสประจำชิ้นสำหรับครุภัณฑ์แต่ละชิ้น (เจ้าหน้าที่เป็นผู้กรอกข้อมูล)</p>
+      <!-- Description -->
+      <div>
+        <label class="block text-xs font-semibold text-gray-700 mb-1">รายละเอียด / หมายเหตุสภาพสิ่งของ<span class="map-tag">ITEM.description</span></label>
+        <textarea id="p_item_form_f-desc" rows="2" placeholder="ระบุรายละเอียด การใช้งาน หรือหมายเหตุ..." class="w-full border border-gray-300 rounded-xl px-3.5 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+      </div>
+
+      <!-- Image -->
+      <div>
+        <label class="block text-xs font-semibold text-gray-700 mb-1">รูปภาพ (emoji หรือ URL รูปถ่าย)<span class="map-tag">ITEM.image</span></label>
+        <input id="p_item_form_f-image" placeholder="📦" class="w-full border border-gray-300 rounded-xl px-3.5 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+      </div>
+
+      <!-- Material & Durable Material: Quantity Box -->
+      <div id="p_item_form_qty_box" class="hidden p-4 bg-teal-50/50 border border-teal-100 rounded-2xl space-y-2">
+        <p class="text-xs font-bold text-teal-800">📦 จำนวนในคลัง</p>
+        <label class="block text-xs font-semibold text-gray-700">จำนวนทั้งหมด <span class="text-red-500">*</span><span class="map-tag">MATERIAL.qty_total</span><span class="map-tag">DURABLE_MATERIAL.qty_total</span></label>
+        <input id="p_item_form_f-qty" type="number" min="1" value="1" class="w-full border border-gray-300 rounded-xl px-3.5 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+      </div>
+
+      <!-- Durable Material & Equipment: Borrowing Rules Box -->
+      <div id="p_item_form_rules_box" class="p-4 bg-sky-50/50 border border-sky-100 rounded-2xl space-y-4">
+        <p class="text-xs font-bold text-sky-800">⏱️ กติกาการยืม</p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1">จำนวนวันสูงสุดที่ยืมได้<span class="map-tag">DURABLE_MATERIAL.max_borrow_days</span><span class="map-tag">EQUIPMENT.max_borrow_days</span></label>
+            <input id="p_item_form_f-days" type="number" min="1" value="7" class="w-full border border-gray-300 rounded-xl px-3.5 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-500">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 mb-1">อัตราค่าปรับล่าช้า (บาท/วัน)<span class="map-tag">DURABLE_MATERIAL.fine_rate_per_day</span><span class="map-tag">EQUIPMENT.fine_rate_per_day</span></label>
+            <input id="p_item_form_f-fine" type="number" min="0" value="20" class="w-full border border-gray-300 rounded-xl px-3.5 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-sky-500">
+          </div>
         </div>
-        <div id="p_item_form_units-list" class="space-y-2 max-h-48 overflow-y-auto pr-1"></div>
       </div>
 
-      <p id="p_item_form_err" class="hidden text-xs text-red-600 font-medium">⚠️ กรุณากรอกข้อมูลบังคับและรหัสครุภัณฑ์ให้ครบถ้วนก่อนบันทึก</p>
-      <button onclick="p_item_form_save()" class="bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white text-sm font-semibold rounded-xl px-6 py-2.5 shadow-sm transition-all">บันทึกสิ่งของ</button>
+      <p id="p_item_form_err" class="hidden text-xs text-red-600 font-medium">⚠️ กรุณากรอกข้อมูลบังคับให้ครบถ้วนก่อนบันทึก</p>
+
+      <div class="flex items-center gap-2 pt-2">
+        <button type="button" onclick="p_item_form_save()" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl px-5 py-2.5 cursor-pointer shadow-xs transition-colors">
+          ✓ บันทึก
+        </button>
+        <a href="javascript:void(0)" onclick="navigate('item-overview')" class="bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-medium rounded-xl px-4 py-2.5 cursor-pointer transition-colors">
+          ยกเลิก
+        </a>
+      </div>
     </div>
   </div>
 </div>
@@ -105,20 +148,40 @@ function p_item_form_init() {
     editId = Number(id);
     const item = itemById(editId);
     if (item) {
-      const pos = positionById(item.position_id);
-      document.getElementById("p_item_form_title").textContent = "แก้ไขสิ่งของ";
-      document.getElementById("p_item_form_f-name").value = item.name;
-      document.getElementById("p_item_form_f-image").value = item.image;
-      document.getElementById("p_item_form_f-loc").value = item.location || (pos ? pos.name : "");
-      document.getElementById("p_item_form_f-qty").value = item.qty_total;
+      document.getElementById("p_item_form_title").textContent = "แก้ไขข้อมูลสิ่งของ";
+      const isEquip = item.type === "equipment";
+      const u = isEquip ? (db("units") || []).find(x => x.item_id === editId) : null;
+
+      if (isEquip && u) {
+        document.getElementById("p_item_form_subtitle").innerHTML = `แก้ไขเฉพาะครุภัณฑ์ชิ้น <span class="font-mono font-bold">${u.asset_tag}</span><span class="map-tag">EQUIPMENT.asset_tag</span> · รหัสครุภัณฑ์แก้ไขไม่ได้`;
+      } else {
+        document.getElementById("p_item_form_subtitle").textContent = "แก้ไขข้อมูลหลักของสิ่งของ";
+      }
+
+      document.getElementById("p_item_form_type").value = item.type === "equipment" ? "EQUIPMENT" : (item.type === "material" ? "MATERIAL" : "DURABLE_MATERIAL");
+      document.getElementById("p_item_form_type").disabled = true;
+
+      document.getElementById("p_item_form_f-name").value = item.name || "";
+      document.getElementById("p_item_form_f-image").value = item.image || "";
+      document.getElementById("p_item_form_f-loc").value = item.location || "";
+      document.getElementById("p_item_form_f-qty").value = item.qty_total || 1;
       document.getElementById("p_item_form_f-unit").value = item.unit || "ชิ้น";
-      document.getElementById("p_item_form_f-price").value = item.price || "";
-      document.getElementById("p_item_form_f-days").value = item.max_borrow_days || "";
-      document.getElementById("p_item_form_f-fine").value = item.fine_rate_per_day !== undefined && item.fine_rate_per_day !== null ? item.fine_rate_per_day : 20;
+      document.getElementById("p_item_form_f-price").value = item.price || item.purchase_price || "";
+      document.getElementById("p_item_form_f-days").value = item.max_borrow_days || 7;
+      document.getElementById("p_item_form_f-fine").value = item.fine_rate_per_day !== undefined ? item.fine_rate_per_day : 20;
       document.getElementById("p_item_form_f-desc").value = item.description || "";
+      document.getElementById("p_item_form_custodian").value = item.custodian || "";
+
+      if (u) {
+        document.getElementById("p_item_form_asset_tag").value = u.asset_tag;
+        document.getElementById("p_item_form_asset_tag").disabled = true;
+      }
     }
   } else {
-    document.getElementById("p_item_form_title").textContent = "เพิ่มสิ่งของใหม่";
+    document.getElementById("p_item_form_title").textContent = "เพิ่มสิ่งของเข้าคลัง";
+    document.getElementById("p_item_form_subtitle").textContent = "กำหนดรายละเอียดสิ่งของและตำแหน่งจัดเก็บในคลัง";
+    document.getElementById("p_item_form_type").value = "EQUIPMENT";
+    document.getElementById("p_item_form_type").disabled = false;
     document.getElementById("p_item_form_f-name").value = "";
     document.getElementById("p_item_form_f-image").value = "";
     document.getElementById("p_item_form_f-loc").value = "ห้อง EN6-101 · ตู้ A1 ชั้น 1";
@@ -128,105 +191,86 @@ function p_item_form_init() {
     document.getElementById("p_item_form_f-days").value = "7";
     document.getElementById("p_item_form_f-fine").value = "20";
     document.getElementById("p_item_form_f-desc").value = "";
+    document.getElementById("p_item_form_asset_tag").value = "";
+    document.getElementById("p_item_form_asset_tag").disabled = false;
+    document.getElementById("p_item_form_custodian").value = "";
   }
 
-  p_item_form_toggleUnitsBox();
+  p_item_form_onTypeChange(document.getElementById("p_item_form_type").value);
 }
 
-function p_item_form_toggleUnitsBox() {
-  const showUnitsBox = !editId;
-  const unitsBox = document.getElementById("p_item_form_units-box");
-  if (unitsBox) unitsBox.classList.toggle("hidden", !showUnitsBox);
-  if (showUnitsBox) p_item_form_renderUnitInputs();
+function p_item_form_onTypeChange(type) {
+  const isEquip = type === "EQUIPMENT";
+  const isDurable = type === "DURABLE_MATERIAL";
+  const isMat = type === "MATERIAL";
 
-  // In edit mode for equipment, quantity is locked to registered units
-  const qtyInput = document.getElementById("p_item_form_f-qty");
-  const isEquip = editId ? (db("units").some(u => u.item_id === editId)) : false;
-  if (editId && isEquip) {
-    qtyInput.readOnly = true;
-    qtyInput.classList.add("bg-gray-100", "cursor-not-allowed");
-    qtyInput.title = "จำนวนของครุภัณฑ์ขึ้นอยู่กับรหัสประจำชิ้นที่มีอยู่ในระบบ";
-  } else {
-    qtyInput.readOnly = false;
-    qtyInput.classList.remove("bg-gray-100", "cursor-not-allowed");
-    qtyInput.title = "";
-  }
-}
+  const tagsBox = document.getElementById("p_item_form_tags");
+  const custBox = document.getElementById("p_item_form_custodian_box");
+  const qtyBox = document.getElementById("p_item_form_qty_box");
+  const rulesBox = document.getElementById("p_item_form_rules_box");
 
-function p_item_form_renderUnitInputs() {
-  if (editId) return;
-
-  const qty = Math.max(1, Math.min(50, Number(document.getElementById("p_item_form_f-qty").value) || 1));
-  const listEl = document.getElementById("p_item_form_units-list");
-  if (!listEl) return;
-
-  let html = "";
-  for (let i = 0; i < qty; i++) {
-    html += `<div class="flex items-center gap-2 text-xs">
-      <span class="text-gray-500 font-medium w-16 text-right shrink-0">ชิ้นที่ ${i + 1}:</span>
-      <input type="text" class="unit-tag-input border border-gray-300 rounded-lg px-2.5 py-1.5 font-mono text-xs w-full bg-white focus:outline-none focus:ring-2 focus:ring-blue-300" placeholder="ระบุรหัสครุภัณฑ์ (ถ้ามี) เช่น UBU-EQ-001-${String(i + 1).padStart(2, "0")}">
-    </div>`;
-  }
-
-  listEl.innerHTML = html;
+  if (tagsBox) tagsBox.classList.toggle("hidden", !isEquip);
+  if (custBox) custBox.classList.toggle("hidden", !isEquip);
+  if (qtyBox) qtyBox.classList.toggle("hidden", isEquip);
+  if (rulesBox) rulesBox.classList.toggle("hidden", isMat);
 }
 
 function p_item_form_save() {
+  const type = document.getElementById("p_item_form_type").value;
   const name = document.getElementById("p_item_form_f-name").value.trim();
   const loc = document.getElementById("p_item_form_f-loc").value.trim();
-  const qty = Number(document.getElementById("p_item_form_f-qty").value);
+  const unit = document.getElementById("p_item_form_f-unit").value.trim() || "ชิ้น";
   const errEl = document.getElementById("p_item_form_err");
 
-  if (!name || !loc || isNaN(qty) || qty <= 0) {
+  const isEquip = type === "EQUIPMENT";
+  const isDurable = type === "DURABLE_MATERIAL";
+  const isMat = type === "MATERIAL";
+
+  const assetTag = document.getElementById("p_item_form_asset_tag").value.trim();
+  const custodian = document.getElementById("p_item_form_custodian").value.trim();
+  const qty = isEquip ? 1 : Math.max(1, Number(document.getElementById("p_item_form_f-qty").value) || 1);
+
+  if (!name || !loc || !unit) {
     errEl.textContent = "⚠️ กรุณากรอกข้อมูลบังคับให้ครบถ้วนก่อนบันทึก";
     errEl.classList.remove("hidden");
     return;
   }
 
-  // Check tag inputs on create
-  const tagInputs = !editId ? document.querySelectorAll(".unit-tag-input") : [];
-  const enteredTags = [];
-  let hasDuplicate = false;
-
-  tagInputs.forEach(input => {
-    const val = input.value.trim();
-    if (val) {
-      if (enteredTags.includes(val)) {
-        hasDuplicate = true;
-      } else {
-        enteredTags.push(val);
-      }
-    }
-  });
-
-  if (hasDuplicate) {
-    errEl.textContent = "⚠️ มีรหัสครุภัณฑ์ซ้ำกัน กรุณาตรวจสอบให้รหัสแต่ละชิ้นไม่ซ้ำกัน";
+  if (isEquip && !editId && !assetTag) {
+    errEl.textContent = "⚠️ กรุณาระบุรหัสครุภัณฑ์ (Asset Tag) สำหรับครุภัณฑ์";
     errEl.classList.remove("hidden");
     return;
   }
 
+  // Check unique asset tag on create
+  if (isEquip && !editId) {
+    const existingUnit = (db("units") || []).find(u => u.asset_tag.toLowerCase() === assetTag.toLowerCase());
+    if (existingUnit) {
+      errEl.textContent = `⚠️ รหัสครุภัณฑ์ "${assetTag}" มีอยู่ในระบบแล้ว กรุณาใช้รหัสอื่น`;
+      errEl.classList.remove("hidden");
+      return;
+    }
+  }
+
   errEl.classList.add("hidden");
 
-  const items = db("items");
+  const items = db("items") || [];
   const fineVal = Number(document.getElementById("p_item_form_f-fine").value);
   const daysVal = Number(document.getElementById("p_item_form_f-days").value);
 
-  // Determine item type for underlying storage
-  let inferredType = "durable_material";
-  if (enteredTags.length > 0) inferredType = "equipment";
-  else if (!daysVal || daysVal <= 0) inferredType = "material";
+  const itemRecordType = isEquip ? "equipment" : (isDurable ? "durable_material" : "material");
 
   const data = {
     name,
     image: document.getElementById("p_item_form_f-image").value.trim() || "📦",
     location: loc,
-    unit: document.getElementById("p_item_form_f-unit").value.trim() || "ชิ้น",
+    unit,
     price: Number(document.getElementById("p_item_form_f-price").value) || 0,
     purchase_price: Number(document.getElementById("p_item_form_f-price").value) || 0,
-    max_borrow_days: !isNaN(daysVal) && daysVal > 0 ? daysVal : null,
-    fine_rate_per_day: !isNaN(fineVal) && fineVal >= 0 ? fineVal : 20,
+    max_borrow_days: !isMat && !isNaN(daysVal) && daysVal > 0 ? daysVal : null,
+    fine_rate_per_day: !isMat && !isNaN(fineVal) && fineVal >= 0 ? fineVal : 20,
     description: document.getElementById("p_item_form_f-desc").value.trim(),
-    base_status: "พร้อมให้ยืม",
+    custodian: isEquip ? custodian : null,
   };
 
   let targetItemId = editId;
@@ -235,29 +279,34 @@ function p_item_form_save() {
     const item = items.find(i => i.id === editId);
     if (item) {
       if (item.type !== "equipment") {
-        const diff = qty - item.qty_total;
+        const diff = qty - (item.qty_total || 0);
         item.qty_total = qty;
-        item.qty_available = Math.max(0, item.qty_available + diff);
+        item.qty_available = Math.max(0, (item.qty_available || 0) + diff);
       }
       Object.assign(item, data);
     }
   } else {
     targetItemId = nextId(items);
-    items.push({ id: targetItemId, type: inferredType, qty_total: qty, qty_available: qty, ...data });
+    items.push({
+      id: targetItemId,
+      type: itemRecordType,
+      base_status: "พร้อมให้ยืม",
+      qty_total: qty,
+      qty_available: qty,
+      ...data
+    });
   }
 
   dbSave("items", items);
 
-  // Save tags if provided on create
-  if (!editId && enteredTags.length > 0) {
-    const units = db("units");
-    enteredTags.forEach(tag => {
-      units.push({
-        asset_tag: tag,
-        item_id: targetItemId,
-        status: "AVAILABLE",
-        note: ""
-      });
+  // If equipment on create, register unit
+  if (isEquip && !editId) {
+    const units = db("units") || [];
+    units.push({
+      asset_tag: assetTag,
+      item_id: targetItemId,
+      status: "AVAILABLE",
+      note: ""
     });
     dbSave("units", units);
   }

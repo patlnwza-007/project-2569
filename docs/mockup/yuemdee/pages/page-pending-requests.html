@@ -36,13 +36,10 @@
     <!-- Top Header Banner -->
     <div class="bg-white p-6 rounded-3xl border border-gray-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
       <div>
-        <div class="flex items-center gap-2 mb-1">
+        <div class="flex items-center gap-2">
           <span class="text-2xl">📋</span>
           <h1 class="text-2xl font-bold text-gray-900">คำขอรออนุมัติ</h1>
         </div>
-        <p class="text-xs md:text-sm text-gray-500">
-          ตรวจสอบรายการครุภัณฑ์และวัสดุก่อนกดยืนยันอนุมัติปล่อยของ <strong>(ระบบจะเปลี่ยนสถานะเป็นกำลังยืมทันที)</strong>
-        </p>
       </div>
       <div class="flex items-center gap-2 shrink-0">
         <span class="text-xs bg-amber-50 text-amber-900 font-bold px-3.5 py-2 rounded-2xl border border-amber-200 flex items-center gap-2 shadow-xs">
@@ -53,6 +50,14 @@
         </span>
       </div>
     </div>
+
+    <!-- ค้นหา (ไม่ map: เป็นตัวกรองหน้าจอ) · ซ่อน/แสดงการ์ด ไม่วาดใหม่ เพื่อไม่ให้ที่ติ๊กหรือจำนวนที่แก้ไว้หาย -->
+    <div class="mb-4">
+      <input id="p_pr_search" type="text" oninput="p_pending_requests_filter()" autocomplete="off"
+             placeholder="ค้นหาเลขคำขอ / ชื่อผู้ยืม / ชื่อสิ่งของ / รหัสครุภัณฑ์"
+             class="w-full bg-white border border-gray-300 rounded-2xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500">
+    </div>
+    <div id="p_pr_no_match" class="hidden bg-white rounded-3xl border border-dashed border-gray-300 p-10 text-center text-sm text-gray-500 mb-4">ไม่พบคำขอที่ค้นหา</div>
 
     <!-- Requests List Host -->
     <div id="p_pending_requests_rows" class="space-y-5"></div>
@@ -70,10 +75,10 @@
       <button onclick="p_pending_requests_closePhotoModal()" class="w-7 h-7 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-500 hover:text-gray-800 flex items-center justify-center text-xs font-bold transition-colors">✕</button>
     </div>
     <div class="flex justify-center bg-gray-900/5 rounded-2xl p-2 border border-gray-200 overflow-hidden">
-      <img id="p_photo_modal_img" src="" class="max-h-[60vh] object-contain rounded-xl" alt="รูปหลักฐานสภาพของ" />
+      <img id="p_photo_modal_img" src="" class="max-h-[60vh] object-contain rounded-xl" alt="รูปหลักฐานสภาพของ" /><span class="map-tag">BORROW_ITEM.initial_photo</span>
     </div>
     <p class="text-[11px] text-gray-500 mt-2.5 text-center">
-      * รูปหลักฐานที่นักศึกษาถ่ายสภาพสิ่งของ/ตำหนิเดิมไว้ตอนส่งคำขอ เพื่อใช้ตรวจสอบเทียบสภาพตอนรับคืน
+      * รูปหลักฐานที่ผู้ยืมถ่ายสภาพสิ่งของ/ตำหนิเดิมไว้ตอนส่งคำขอ เพื่อใช้ตรวจสอบเทียบสภาพตอนรับคืน
     </p>
   </div>
 </div>
@@ -97,7 +102,7 @@ function p_pending_requests_render() {
     host.innerHTML = `<div class="bg-white rounded-3xl border border-dashed border-gray-300 p-12 text-center shadow-xs">
       <div class="text-5xl mb-3">✅</div>
       <p class="text-gray-800 font-bold text-base">ไม่มีคำขอยืมที่รออนุมัติขณะนี้</p>
-      <p class="text-xs text-gray-400 mt-1">เมื่อนักศึกษาส่งคำขอยืม รายการจะแสดงที่นี่เพื่อให้เจ้าหน้าที่ตรวจสอบและอนุมัติปล่อยของ</p>
+      <p class="text-xs text-gray-400 mt-1">เมื่อผู้ยืมส่งคำขอยืม รายการจะแสดงที่นี่เพื่อให้เจ้าหน้าที่ตรวจสอบและอนุมัติปล่อยของ</p>
     </div>`;
     return;
   }
@@ -106,13 +111,10 @@ function p_pending_requests_render() {
 
   host.innerHTML = reqs.map(r => {
     const stu = studentById(r.student_id);
-    let hasStockIssue = false;
 
     // Item checklist rows
     const itemRowsHtml = r.items.map((it, idx) => {
       const i = itemById(it.item_id);
-      const isShort = i && i.qty_available < it.qty;
-      if (isShort) hasStockIssue = true;
       const isEquip = i && i.type === 'equipment';
       const isDurable = i && i.type === 'durable_material';
       const tag = it.asset_tag || (units.find(u => u.item_id === it.item_id && u.status === "AVAILABLE")?.asset_tag || "");
@@ -129,16 +131,15 @@ function p_pending_requests_render() {
               
               <div class="min-w-0 flex-1">
                 <div class="flex items-center gap-2 flex-wrap">
-                  <span class="text-xl shrink-0">${i?.image || "📦"}</span>
-                  <span class="font-bold text-sm text-gray-900 truncate">${i?.name || "ไม่พบสิ่งของ"}</span>
-                  <span class="text-xs font-mono bg-gray-100 text-gray-800 font-bold px-2 py-0.5 rounded-md">×${it.qty} ${i?.unit || 'ชิ้น'}</span>
-                  ${isEquip && tag ? `<span class="bg-blue-50 text-blue-800 border border-blue-200 font-mono text-xs px-2 py-0.5 rounded-md font-bold">🏷️ ${tag}</span>` : ''}
-                  ${isDurable ? `<span class="bg-sky-50 text-sky-800 border border-sky-200 text-xs px-2 py-0.5 rounded-md font-bold">🔌 วัสดุคงทน (ยืม)</span>` : ''}
-                  ${!isEquip ? `
-                    <span class="text-[11px] ${isShort ? 'bg-red-50 text-red-700 font-bold border border-red-200' : 'bg-gray-100 text-gray-500'} px-2 py-0.5 rounded-md">
-                      ${isShort ? `⚠️ สต็อกไม่พอ (เหลือ ${i?.qty_available || 0})` : `คงเหลือ ${i?.qty_available || 0} ${i?.unit || 'ชิ้น'}`}
-                    </span>
-                  ` : ''}
+                  ${itemThumbHtml(i?.image, "w-9 h-9 rounded-lg object-cover border border-gray-200 shrink-0")}
+                  <span class="font-bold text-sm text-gray-900 truncate">${i?.name || "ไม่พบสิ่งของ"}</span><span class="map-tag">ITEM.image</span><span class="map-tag">ITEM.name</span>
+                  ${isEquip
+                    ? `<span class="text-xs font-mono bg-gray-100 text-gray-800 font-bold px-2 py-0.5 rounded-md">×${it.qty} ${i?.unit || 'ชิ้น'}</span>`
+                    : `<span class="text-xs bg-gray-100 text-gray-800 font-bold px-2 py-0.5 rounded-md flex items-center gap-1">ปล่อย
+                        <input type="number" id="p_pr_qty_${r.id}_${idx}" min="1" max="${it.qty}" value="${it.qty}" onchange="p_pending_requests_onQty(${r.id}, ${idx})" class="w-14 border border-gray-300 rounded-md px-1.5 py-0.5 font-mono bg-white">
+                        / ขอ ${it.qty} ${i?.unit || 'ชิ้น'}</span>`}<span class="map-tag">BORROW_ITEM.qty</span><span class="map-tag">ITEM.unit</span>
+                  ${isEquip && tag ? `<span class="bg-blue-50 text-blue-800 border border-blue-200 font-mono text-xs px-2 py-0.5 rounded-md font-bold">🏷️ ${tag}</span><span class="map-tag">EQUIPMENT.asset_tag</span>` : ''}
+                  ${isDurable ? `<span class="bg-sky-50 text-sky-800 border border-sky-200 text-xs px-2 py-0.5 rounded-md font-bold">🔌 วัสดุคงทน (ยืม)</span><span class="map-tag">ITEM.item_type</span>` : ''}
                 </div>
                 <div id="p_pr_hint_${r.id}_${idx}" class="text-[11px] text-emerald-600 font-semibold mt-1 flex items-center gap-1">
                   <span>✓</span> ตรวจพบของจริงบนโต๊ะ — เจ้าหน้าที่ยืนยันให้ยืมชิ้นนี้
@@ -154,9 +155,9 @@ function p_pending_requests_render() {
                   title="คลิกเพื่อดูรูปขยาย">
                   <img src="${itemPhoto}" class="w-8 h-8 object-cover rounded-lg border border-blue-300 group-hover:scale-105 transition-transform" alt="รูปหลักฐาน" />
                   <span class="hidden sm:inline pr-1">📸 รูปตำหนิเดิม</span>
-                </button>
+                </button><span class="map-tag">BORROW_ITEM.initial_photo</span>
               ` : `
-                <span class="text-[10px] text-gray-400 italic px-2 py-1 bg-gray-50 rounded-lg">ไม่มีตำหนิเดิม</span>
+                <span class="text-[10px] text-gray-400 italic px-2 py-1 bg-gray-50 rounded-lg">ไม่มีตำหนิเดิม</span><span class="map-tag">BORROW_ITEM.initial_photo</span>
               `}
             </div>
           </div>
@@ -172,11 +173,11 @@ function p_pending_requests_render() {
             <span>⚡</span> คำขอยืมระยะยาวเป็นกรณีพิเศษ
           </span>
           <span class="bg-amber-200 text-amber-950 font-mono font-bold px-2.5 py-0.5 rounded-lg text-[11px]">
-            นศ. ขอส่งคืน: ${r.custom_due_date || '-'}
+            นศ. ขอส่งคืน: ${r.custom_due_date || '-'}<span class="map-tag">BORROW_REQUEST.custom_due_date</span>
           </span>
         </div>
         <div class="flex items-center gap-2 mt-2 pt-2 border-t border-amber-200/60">
-          <label class="text-gray-700 font-semibold text-xs">วันคืนที่เจ้าหน้าที่กำหนด:</label>
+          <label class="text-gray-700 font-semibold text-xs">วันคืนที่เจ้าหน้าที่กำหนด:<span class="map-tag">BORROW_REQUEST.custom_due_date</span></label>
           <input type="date" id="appr_due_${r.id}" value="${r.custom_due_date || '2026-11-30'}" 
             class="border border-amber-300 rounded-lg px-2.5 py-1 text-xs bg-white font-medium focus:ring-2 focus:ring-amber-400 focus:outline-none text-gray-800" />
           <span class="text-[11px] text-gray-500">(ปรับลดวันคืนได้ตามความเหมาะสม)</span>
@@ -184,36 +185,34 @@ function p_pending_requests_render() {
       </div>
     ` : "";
 
-    const warnBox = hasStockIssue ? `
-      <div class="p-3 bg-red-50 border border-red-200 rounded-2xl text-xs text-red-700 font-medium flex items-center gap-2 mt-3">
-        <span>⚠️</span> คำขอนี้มีสิ่งของที่สต็อกไม่เพียงพอ หากยืนยันปล่อยของ สต็อกจะหมดทันที
-      </div>
-    ` : "";
-
+    const searchText = [
+      r.id, stu?.name, stu?.email,
+      ...(r.items || []).flatMap(it => [itemById(it.item_id)?.name, it.asset_tag]),
+    ].filter(Boolean).join(" ").toLowerCase();
     return `
-      <div class="bg-white rounded-3xl border border-gray-200 shadow-xs p-6 hover:shadow-md transition-all duration-200">
+      <div data-request-card data-search="${searchText.replace(/"/g, "&quot;")}" class="bg-white rounded-3xl border border-gray-200 shadow-xs p-6 hover:shadow-md transition-all duration-200">
         <!-- 1. Header: Student Info Bar (No Avatar, Clean Tags) -->
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-4 border-b border-gray-100">
           <div class="flex items-center gap-2 flex-wrap">
             <span class="text-xs font-mono font-bold bg-blue-50 text-blue-800 border border-blue-200 px-2.5 py-1 rounded-xl">
               คำขอ #${r.id}
-            </span>
+            </span><span class="map-tag">BORROW_REQUEST.id</span>
             <span class="font-bold text-gray-900 text-sm flex items-center gap-1.5">
-              <span>🎓</span> [${r.student_id}] ${stu ? stu.name : r.student_id}
+              <span>👤</span> ${stu ? stu.name : (r.user_id || r.student_id || "-")}<span class="map-tag">USER.name</span>
             </span>
             ${stu && stu.phone ? `
               <span class="text-xs text-gray-600 font-semibold bg-gray-100 border border-gray-200 px-2.5 py-0.5 rounded-lg flex items-center gap-1">
-                <span>📞</span> ${stu.phone}
+                <span>📞</span> ${stu.phone}<span class="map-tag">USER.phone</span>
               </span>
             ` : ''}
             ${r.is_special ? `
               <span class="bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-bold px-2 py-0.5 rounded-full">
-                ⚡ ขอยืมพิเศษ
+                ⚡ ขอยืมพิเศษ<span class="map-tag">BORROW_REQUEST.is_special</span>
               </span>
             ` : ''}
           </div>
           <div class="text-xs text-gray-400 font-medium">
-            🕒 ส่งคำขอเมื่อ ${r.created_at || '-'}
+            🕒 ส่งคำขอเมื่อ ${r.created_at || '-'}<span class="map-tag">BORROW_REQUEST.created_at</span>
           </div>
         </div>
 
@@ -234,12 +233,7 @@ function p_pending_requests_render() {
           </div>
         </div>
 
-        ${r.use_date ? `<div class="text-xs text-gray-600 bg-gray-50 rounded-xl px-3.5 py-2.5 border border-gray-100 flex items-center gap-2">
-          <span class="text-gray-400">วันที่ใช้งาน: <strong>${r.use_date}</strong></span>
-        </div>` : ''}
-
         ${specialBox}
-        ${warnBox}
 
         <!-- 3. Full-width Action Footer -->
         <div class="mt-5 pt-4 border-t border-gray-100 flex flex-col sm:flex-row items-center justify-between gap-3">
@@ -258,6 +252,34 @@ function p_pending_requests_render() {
   }).join("");
 }
 
+/* จำนวนที่จะปล่อยจริง: ลดได้จากที่ขอ ต่ำสุด 1 (ครุภัณฑ์ไม่มีช่องกรอก) */
+function p_pending_requests_qty(rid, idx, requested) {
+  const input = document.getElementById(`p_pr_qty_${rid}_${idx}`);
+  if (!input) return requested;
+  const n = Math.floor(Number(input.value));
+  const qty = Number.isFinite(n) ? Math.min(Math.max(n, 1), requested) : requested;
+  input.value = qty;
+  return qty;
+}
+
+/* จำนวนที่ปล่อยต้องอยู่ระหว่าง 1 ถึงจำนวนที่ขอ (ของไม่พอจะเพิ่มลงตะกร้าไม่ได้ตั้งแต่แรก จึงไม่ตรวจสต็อกที่นี่) */
+function p_pending_requests_onQty(rid, idx) {
+  const r = db("requests").find(x => x.id === rid);
+  if (!r) return;
+  p_pending_requests_qty(rid, idx, r.items[idx].qty);
+}
+
+function p_pending_requests_filter() {
+  const q = (document.getElementById("p_pr_search")?.value || "").trim().toLowerCase();
+  let shown = 0;
+  document.querySelectorAll("[data-request-card]").forEach(card => {
+    const hit = !q || card.dataset.search.includes(q);
+    card.classList.toggle("hidden", !hit);
+    if (hit) shown++;
+  });
+  document.getElementById("p_pr_no_match")?.classList.toggle("hidden", !(q && shown === 0 && document.querySelector("[data-request-card]")));
+}
+
 function p_pending_requests_toggleItem(rid, idx) {
   const chk = document.getElementById(`p_pr_chk_${rid}_${idx}`);
   const row = document.getElementById(`p_pr_row_${rid}_${idx}`);
@@ -270,7 +292,7 @@ function p_pending_requests_toggleItem(rid, idx) {
   } else {
     row.classList.add("opacity-50", "bg-gray-100");
     hint.className = "text-[11px] text-red-600 font-bold mt-1 flex items-center gap-1";
-    hint.innerHTML = "<span>✕</span> ของขาด / ไม่ได้นำชิ้นนี้ไป (ตัดออกจากคำขอ ไม่ตัดสต็อก)";
+    hint.innerHTML = "<span>✕</span> ของขาด / ไม่ได้นำชิ้นนี้ไป (ตัดออกจากคำขอ และคืนสต็อก)";
   }
 
   p_pending_requests_updateFooterCounter(rid);
@@ -351,16 +373,34 @@ function p_pending_requests_confirmHandover(id) {
     return;
   }
 
-  const confirmMsg = uncheckedItems.length > 0
-    ? `ยืนยันปล่อยของคำขอ #${id}?\n\n⚠️ คุณติ๊กยืนยันนำไปจริง ${checkedItems.length} รายการ และติ๊กออก ${uncheckedItems.length} รายการ (รายการที่ติ๊กออกจะถูกยกเลิกและไม่ตัดสต็อก)`
-    : `ยืนยันการตรวจนับของจริงและปล่อยของคำขอ #${id} ครบทุกชิ้น?`;
+  // จำนวนที่ปล่อยจริงของแต่ละรายการ
+  const released = new Map();
+  const reduced = [];
+  r.items.forEach((it, idx) => {
+    if (!checkedItems.includes(it)) return;
+    const qty = p_pending_requests_qty(id, idx, it.qty);
+    released.set(it, qty);
+    if (qty < it.qty) reduced.push(`${itemById(it.item_id)?.name || "สิ่งของ"} ขอ ${it.qty} ปล่อย ${qty}`);
+  });
+  const reducedText = reduced.length > 0 ? `\n\nลดจำนวน:\n${reduced.join("\n")}` : "";
+
+  const confirmMsg = (uncheckedItems.length > 0
+    ? `ยืนยันปล่อยของคำขอ #${id}?\n\n⚠️ คุณติ๊กยืนยันนำไปจริง ${checkedItems.length} รายการ และติ๊กออก ${uncheckedItems.length} รายการ (รายการที่ติ๊กออกจะถูกยกเลิกและคืนสต็อก)`
+    : reduced.length > 0
+      ? `ยืนยันปล่อยของคำขอ #${id}?`
+      : `ยืนยันการตรวจนับของจริงและปล่อยของคำขอ #${id} ครบทุกชิ้น?`) + reducedText;
 
   if (!confirm(confirmMsg)) return;
 
   const items = db("items");
   const units = db("units");
 
-  // Keep only checked items
+  // สต็อกถูกตัดไปแล้วตอนส่งคำขอ → คืนส่วนที่ติ๊กออกและส่วนที่ลดจำนวน
+  uncheckedItems.forEach(it => giveBackStock(items, it.item_id, it.qty));
+  checkedItems.forEach(it => giveBackStock(items, it.item_id, it.qty - released.get(it)));
+
+  // Keep only checked items · BORROW_ITEM.qty = จำนวนที่ปล่อยจริง
+  checkedItems.forEach(it => { it.qty = released.get(it); });
   r.items = checkedItems;
 
   let hasReturnable = false;
@@ -368,7 +408,6 @@ function p_pending_requests_confirmHandover(id) {
   r.items.forEach(it => {
     const item = items.find(i => i.id === it.item_id);
     if (item) {
-      item.qty_available = Math.max(0, item.qty_available - it.qty);
       if (item.type === "equipment" || item.type === "durable_material") hasReturnable = true;
     }
 
@@ -391,22 +430,30 @@ function p_pending_requests_confirmHandover(id) {
   r.approved_by = currentUserId() || "STAFF01";
   r.picked_up_at = nowStr;
 
-  // Set return due date
+  // Set return due date per item (BORROW_ITEM.due_date)
   if (r.is_special) {
     const customInput = document.getElementById("appr_due_" + r.id);
     if (customInput && customInput.value) {
       r.custom_due_date = customInput.value;
       r.due_date = customInput.value;
+      r.items.forEach(it => {
+        const iObj = itemById(it.item_id);
+        if (iObj && iObj.type !== "material") it.due_date = customInput.value;
+      });
     }
   } else {
-    // Standard loan days calculation
-    const returnableDays = r.items.map(it => itemById(it.item_id))
-      .filter(i => i && (i.type === "equipment" || i.type === "durable_material"))
-      .map(i => i.max_borrow_days || 7);
-    const maxDays = returnableDays.length ? Math.max(...returnableDays) : 7;
-    const due = new Date();
-    due.setDate(due.getDate() + maxDays);
-    r.due_date = due.toISOString().slice(0, 10);
+    const dueDates = [];
+    r.items.forEach(it => {
+      const iObj = itemById(it.item_id);
+      if (iObj && (iObj.type === "equipment" || iObj.type === "durable_material")) {
+        it.due_date = calcDueDateStr("2026-07-23", iObj.max_borrow_days || 7);
+        dueDates.push(it.due_date);
+      } else {
+        it.due_date = null;
+      }
+    });
+    dueDates.sort();
+    if (dueDates.length > 0) r.due_date = dueDates[0];
   }
 
   // Ensure pickup_photo points to student's initial evidence photo
@@ -441,7 +488,11 @@ function p_pending_requests_rejectOne(id) {
   const reqs = db("requests");
   const r = reqs.find(x => x.id === id);
   if (!r || r.status !== "PENDING") { toastBanner("รายการนี้ถูกยกเลิกหรือดำเนินการไปแล้ว ข้ามรายการนี้", "error"); p_pending_requests_render(); return; }
+  const stock = db("items");
+  r.items.forEach(it => giveBackStock(stock, it.item_id, it.qty));
+  dbSave("items", stock);
   r.status = "REJECTED";
+  r.approved_at = new Date().toISOString().replace('T', ' ').slice(0, 19);
   r.reject_reason = reason.trim();
   r.approved_by = currentUserId() || "STAFF01";
   dbSave("requests", reqs);

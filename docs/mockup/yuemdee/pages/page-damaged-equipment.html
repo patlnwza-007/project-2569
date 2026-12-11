@@ -34,17 +34,17 @@
 <div id="view-damaged-equipment" class="w-full h-full overflow-y-auto p-6">
   <div class="max-w-4xl mx-auto">
     <h1 class="text-2xl font-bold text-gray-800 mb-1">⚠️ ครุภัณฑ์เสียหายและการแจ้งซ่อม</h1>
-    <p class="text-sm text-gray-500 mb-5">จัดการรายการครุภัณฑ์ที่เสียหายในคลัง และติดตามเรื่องแจ้งซ่อมอุปกรณ์ประจำห้องเรียน/สถานที่จากนักศึกษา</p>
+    <p class="text-sm text-gray-500 mb-5">จัดการรายการครุภัณฑ์ที่เสียหายในคลัง และติดตามเรื่องแจ้งซ่อมอุปกรณ์ประจำห้องเรียน/สถานที่จากผู้ยืม</p>
 
     <!-- Tabs Navigation -->
     <div class="flex border-b border-gray-200 mb-5 gap-6 text-sm font-semibold">
       <button id="tab_btn_units" onclick="p_damaged_equipment_switchTab('units')" class="pb-3 border-b-2 border-blue-600 text-blue-600 flex items-center gap-2">
         <span>⚠️ ครุภัณฑ์เสียหายในคลัง</span>
-        <span id="tab_count_units" class="bg-red-100 text-red-700 text-xs px-2 py-0.5 rounded-full font-bold">0</span>
+        <span id="tab_count_units" class="bg-red-100 text-red-700 text-xs px-2 py-0.5 rounded-full font-bold">0</span><span class="map-tag map-calc" title="นับชิ้นเสียหาย ส่งซ่อม ปลดระวาง">EQUIPMENT.status</span>
       </button>
       <button id="tab_btn_reports" onclick="p_damaged_equipment_switchTab('reports')" class="pb-3 border-b-2 border-transparent text-gray-500 hover:text-gray-700 flex items-center gap-2">
-        <span>📩 รายการแจ้งชำรุดจากนักศึกษา</span>
-        <span id="tab_count_reports" class="bg-blue-100 text-blue-700 text-xs px-2 py-0.5 rounded-full font-bold">0</span>
+        <span>📩 รายการแจ้งชำรุดจากผู้ยืม</span>
+        <span id="tab_count_reports" class="bg-blue-100 text-blue-700 text-xs px-2 py-0.5 rounded-full font-bold">0</span><span class="map-tag map-calc" title="นับใบแจ้งที่รอดำเนินการ">DAMAGE_REPORT.status</span>
       </button>
     </div>
 
@@ -194,6 +194,32 @@ function p_damaged_equipment_updateBatchBar() {
   }
 }
 
+/* อาการล่าสุดของครุภัณฑ์ชิ้นนี้ จากผลตรวจรับคืน (RETURN_ITEM.inspect_note)
+ * หรือเรื่องแจ้งชำรุดที่ยังไม่ปิด (DAMAGE_REPORT.symptom) */
+function p_damaged_equipment_symptomHtml(assetTag) {
+  const tag = c => `<span class="map-tag">${c}</span>`;
+  const found = [];
+  (db("damage_reports") || []).forEach(r => {
+    if (r.asset_tag === assetTag && r.status !== "RESOLVED") {
+      found.push({ source: "ผู้ยืมแจ้งชำรุด", text: r.symptom, date: r.created_at || "", location: r.location || "",
+        textTag: "DAMAGE_REPORT.symptom", dateTag: "DAMAGE_REPORT.created_at" });
+    }
+  });
+  (db("requests") || []).forEach(r => (r.items || []).forEach(it => {
+    if (it.asset_tag === assetTag && it.condition === "damaged") {
+      found.push({ source: "ตรวจรับคืน", text: it.damaged_note || "ชำรุด", date: it.returned_at || "",
+        textTag: "RETURN_ITEM.inspect_note", dateTag: "RETURN_REQUEST.returned_at" });
+    }
+  }));
+  const latest = found.sort((a, b) => b.date.localeCompare(a.date))[0];
+  if (!latest) return `<p class="text-xs text-gray-400 mt-1">ไม่มีบันทึกอาการ</p>`;
+  const foundAt = latest.location
+    ? `<p class="text-xs text-gray-500">📍 สถานที่พบชำรุด: ${latest.location}${tag("DAMAGE_REPORT.location")}</p>`
+    : "";
+  return foundAt + `<p class="text-xs text-gray-600 font-medium mt-1.5 bg-gray-50 border border-gray-200 rounded-lg p-2">📝 ${latest.source}: ${latest.text}${tag(latest.textTag)}`
+    + (latest.date ? ` · ${latest.date}${tag(latest.dateTag)}` : "") + `</p>`;
+}
+
 function p_damaged_equipment_render() {
   const allUnits = db("units").filter(u => u.status === "DAMAGED" || u.status === "MAINTENANCE" || u.status === "RETIRED");
   const damagedCount = allUnits.filter(u => u.status === "DAMAGED").length;
@@ -216,7 +242,7 @@ function p_damaged_equipment_render() {
   const hostUnits = document.getElementById("p_damaged_equipment_rows");
 
   summaryEl.innerHTML = `<div class="bg-red-50 border border-red-200 text-red-700 rounded-2xl px-4 py-2.5 text-xs font-semibold inline-flex items-center gap-2">
-    ⚠️ ครุภัณฑ์ในคลังที่เสียหายหรือปลดระวาง ${allUnits.length} ชิ้น (รอส่งซ่อม ${damagedCount} · กำลังซ่อม ${maintCount} · ปลดระวาง ${retiredCount} ชิ้น)
+    ⚠️ ครุภัณฑ์ในคลังที่เสียหายหรือปลดระวาง ${allUnits.length} ชิ้น (รอส่งซ่อม ${damagedCount} · กำลังซ่อม ${maintCount} · ปลดระวาง ${retiredCount} ชิ้น)${mapCalc('EQUIPMENT.status', 'นับตามสถานะชิ้น')}
   </div>`;
 
   if (units.length === 0) {
@@ -228,7 +254,6 @@ function p_damaged_equipment_render() {
   } else {
     hostUnits.innerHTML = units.map(u => {
       const item = itemById(u.item_id);
-      const pos = item ? positionById(item.position_id) : null;
       const isChecked = selectedUnits.has(u.asset_tag);
       const isDamaged = u.status === "DAMAGED";
       const isMaintenance = u.status === "MAINTENANCE";
@@ -248,13 +273,13 @@ function p_damaged_equipment_render() {
             </div>
             <div class="flex-1">
               <div class="flex flex-wrap items-center gap-2 mb-1">
-                <span class="text-xl">${item?.image || "📦"}</span>
-                <span class="text-sm font-bold text-gray-900">${item?.name || "ไม่พบสิ่งของ"}</span>
-                <span class="font-mono text-xs bg-gray-100 text-gray-700 px-1.5 py-0.5 rounded border border-gray-200 font-bold">🏷️ ${u.asset_tag}</span>
-                ${statusBadge}
+                ${itemThumbHtml(item?.image, "w-9 h-9 rounded-lg object-cover border border-gray-200 shrink-0")}
+                <span class="text-sm font-bold text-gray-900">${item?.name || "ไม่พบสิ่งของ"}</span><span class="map-tag">ITEM.image</span><span class="map-tag">ITEM.name</span>
+                <span class="font-mono text-xs bg-gray-100 text-gray-700 px-1.5 py-0.5 rounded border border-gray-200 font-bold">🏷️ ${u.asset_tag}</span><span class="map-tag">EQUIPMENT.asset_tag</span>
+                ${statusBadge}<span class="map-tag">EQUIPMENT.status</span>
               </div>
-              <p class="text-xs text-gray-500">ตำแหน่งจัดเก็บ: ${pos ? pos.name : "-"}</p>
-              ${u.note ? `<p class="text-xs text-gray-600 font-medium mt-1.5 bg-gray-50 border border-gray-200 rounded-lg p-2">📝 ${u.note}</p>` : ""}
+              <p class="text-xs text-gray-500">🏠 ตำแหน่งจัดเก็บ: ${item?.location || "-"}<span class="map-tag">ITEM.location</span></p>
+                ${p_damaged_equipment_symptomHtml(u.asset_tag)}
             </div>
           </div>
           <div class="flex flex-col sm:flex-row gap-2 shrink-0">
@@ -281,17 +306,17 @@ function p_damaged_equipment_render() {
   const summaryReports = document.getElementById("p_damaged_reports_summary");
 
   summaryReports.innerHTML = `<div class="bg-blue-50 border border-blue-200 text-blue-800 rounded-2xl px-4 py-2.5 text-xs font-semibold inline-flex items-center gap-2">
-    📩 ได้รับเรื่องแจ้งซ่อมจากนักศึกษาทั้งหมด ${reports.length} รายการ (รอดำเนินการ ${pendingReports.length} รายการ)
+    📩 ได้รับเรื่องแจ้งซ่อมจากผู้ยืมทั้งหมด ${reports.length} รายการ (รอดำเนินการ ${pendingReports.length} รายการ)${mapCalc('DAMAGE_REPORT.id, DAMAGE_REPORT.status', 'นับใบแจ้งชำรุด')}
   </div>`;
 
   if (reports.length === 0) {
-    hostReports.innerHTML = `<div class="bg-white rounded-2xl border border-dashed border-gray-300 p-12 text-center text-gray-400 text-xs">ยังไม่มีรายการแจ้งชำรุดจากนักศึกษา</div>`;
+    hostReports.innerHTML = `<div class="bg-white rounded-2xl border border-dashed border-gray-300 p-12 text-center text-gray-400 text-xs">ยังไม่มีรายการแจ้งชำรุดจากผู้ยืม</div>`;
   } else {
     hostReports.innerHTML = reports.map(r => {
       const item = r.equipment_id ? itemById(r.equipment_id) : (r.durable_material_id ? itemById(r.durable_material_id) : null);
-      const originLoc = r.origin_location || (item && item.location ? item.location : "ห้องคลัง EN6-101");
+      const originLoc = item && item.location ? item.location : "";
       const tagBadge = r.asset_tag
-        ? `<span class="bg-blue-100 text-blue-700 font-mono text-xs font-bold px-2 py-0.5 rounded border border-blue-200">🏷️ ${r.asset_tag}</span>`
+        ? `<span class="bg-blue-100 text-blue-700 font-mono text-xs font-bold px-2 py-0.5 rounded border border-blue-200">🏷️ ${r.asset_tag}</span><span class="map-tag">EQUIPMENT.asset_tag</span>`
         : `<span class="bg-amber-100 text-amber-800 text-[11px] font-bold px-2 py-0.5 rounded border border-amber-200">ไม่ทราบรหัสประจำชิ้น</span>`;
 
       const statusBadge = r.status === "PENDING"
@@ -305,19 +330,19 @@ function p_damaged_equipment_render() {
           <div class="flex-1">
             <div class="flex flex-wrap items-center gap-2 mb-1.5">
               ${tagBadge}
-              <span class="text-sm font-bold text-gray-900">${r.item_name}</span>
-              ${statusBadge}
+              <span class="text-sm font-bold text-gray-900">${r.item_name}</span><span class="map-tag">${item ? "ITEM.name" : "DAMAGE_REPORT.item_name"}</span>
+              ${statusBadge}<span class="map-tag">DAMAGE_REPORT.status</span>
             </div>
             <div class="text-xs text-gray-600 space-y-0.5">
-              <p>🏠 <b>สถานที่ตั้งเดิม:</b> ${originLoc}</p>
-              <p>📍 <b>สถานที่พบชำรุด:</b> <b class="text-blue-700">${r.location}</b></p>
-              <p>👤 <b>ผู้แจ้ง:</b> ${r.student_name} (${r.student_id}) · 🕒 ${r.created_at}</p>
+              ${originLoc ? `<p>🏠 <b>สถานที่ตั้งเดิม:</b> ${originLoc}<span class="map-tag">ITEM.location</span></p>` : ""}
+              <p>📍 <b>สถานที่พบชำรุด:</b> <b class="text-blue-700">${r.location}</b><span class="map-tag">DAMAGE_REPORT.location</span></p>
+              <p>👤 <b>ผู้แจ้ง:</b> ${r.student_name} (${r.student_id})<span class="map-tag">USER.name</span><span class="map-tag">USER.id</span> · 🕒 ${r.created_at}<span class="map-tag">DAMAGE_REPORT.created_at</span></p>
             </div>
             
             <div class="bg-gray-50 rounded-xl p-3 text-xs text-gray-700 mt-2 border border-gray-100 flex gap-3">
-              ${r.photo ? `<img src="${r.photo}" class="w-16 h-16 object-cover rounded-lg shrink-0 border border-gray-200" alt="รูป" />` : ''}
+              ${r.photo ? `<img src="${r.photo}" class="w-16 h-16 object-cover rounded-lg shrink-0 border border-gray-200" alt="รูป" />` : ''}${r.photo ? '<span class="map-tag">DAMAGE_REPORT.photo</span>' : ''}
               <div class="flex-1">
-                <p class="font-semibold text-gray-700">อาการชำรุดที่พบ:</p>
+                <p class="font-semibold text-gray-700">อาการชำรุดที่พบ:<span class="map-tag">DAMAGE_REPORT.symptom</span></p>
                 <p class="text-gray-800 mt-0.5">${r.symptom}</p>
               </div>
             </div>
@@ -347,6 +372,10 @@ function p_damaged_equipment_setStatus(assetTag, newStatus) {
   u.status = newStatus;
   if (newStatus === "AVAILABLE") u.note = "";
   dbSave("units", units);
+
+  if (newStatus === "MAINTENANCE" || newStatus === "RETIRED") {
+    cancelQueuesForItem(u.item_id, assetTag, `ครุภัณฑ์ถูกปรับสถานะเป็น ${label}`);
+  }
 
   const items = db("items");
   const item = items.find(i => i.id === u.item_id);
@@ -378,6 +407,9 @@ function p_damaged_equipment_batchSetStatus(newStatus) {
       u.status = newStatus;
       if (newStatus === "AVAILABLE") u.note = "";
       affectedItemIds.add(u.item_id);
+      if (newStatus === "MAINTENANCE" || newStatus === "RETIRED") {
+        cancelQueuesForItem(u.item_id, assetTag, `ครุภัณฑ์ถูกปรับสถานะเป็น ${label}`);
+      }
     }
   });
 

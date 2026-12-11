@@ -39,11 +39,11 @@
 
     <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 mb-6 space-y-4">
       <div>
-        <label class="text-sm font-semibold text-gray-700">ชื่อสิ่งของที่ต้องการเสนอแนะ <span class="text-red-500">*</span></label>
+        <label class="text-sm font-semibold text-gray-700">ชื่อสิ่งของที่ต้องการเสนอแนะ <span class="text-red-500">*</span><span class="map-tag">SUGGESTION.name</span></label>
         <input id="p_suggestion_f-name" placeholder="เช่น กล้องถ่ายภาพ DSLR, ขาตั้งกล้องทรงสูง..." class="w-full mt-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300">
       </div>
       <div>
-        <label class="text-sm font-semibold text-gray-700">รายละเอียด / เหตุผลที่ควรจัดซื้อ <span class="text-red-500">*</span></label>
+        <label class="text-sm font-semibold text-gray-700">รายละเอียด / เหตุผลที่ควรจัดซื้อ <span class="text-red-500">*</span><span class="map-tag">SUGGESTION.detail</span></label>
         <textarea id="p_suggestion_f-detail" rows="3" placeholder="ระบุเหตุผล เช่น ใช้ในกิจกรรมชมรม, ของที่มีอยู่เดิมชำรุดไม่พอ..." class="w-full mt-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300 resize-none"></textarea>
       </div>
       <p id="p_suggestion_err" class="hidden text-xs text-red-600 font-medium">⚠️ กรุณากรอกชื่อสิ่งของและรายละเอียดก่อนส่งข้อเสนอแนะ</p>
@@ -78,20 +78,13 @@ function p_suggestion_render() {
     return;
   }
 
-  const badgeMap = {
-    SUBMITTED: `<span class="bg-blue-100 text-blue-700 px-2.5 py-0.5 rounded-full text-xs font-semibold shrink-0">💡 ส่งข้อเสนอแนะแล้ว</span>`,
-    ACKNOWLEDGED: `<span class="bg-indigo-100 text-indigo-700 px-2.5 py-0.5 rounded-full text-xs font-semibold shrink-0">👁️ เจ้าหน้ารับทราบแล้ว</span>`,
-    PURCHASE_PLAN: `<span class="bg-emerald-100 text-emerald-700 px-2.5 py-0.5 rounded-full text-xs font-semibold shrink-0">🛒 เพิ่มในแผนจัดซื้อแล้ว</span>`,
-  };
-
   host.innerHTML = mine.map(s => `
     <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-4 hover:shadow-md transition-all flex items-start justify-between gap-4">
       <div>
-        <p class="text-sm font-bold text-gray-900">${s.name}</p>
-        <p class="text-xs text-gray-500 mt-1">${s.detail}</p>
-        <p class="text-[10px] text-gray-400 font-mono mt-1.5">ส่งเมื่อ ${s.created_at || "-"}</p>
+        <p class="text-sm font-bold text-gray-900">${s.name}<span class="map-tag">SUGGESTION.name</span></p>
+        <p class="text-xs text-gray-500 mt-1">${s.detail}<span class="map-tag">SUGGESTION.detail</span></p>
+        <p class="text-[10px] text-gray-400 font-mono mt-1.5">ส่งเมื่อ ${s.created_at || "-"}<span class="map-tag">SUGGESTION.created_at</span></p>
       </div>
-      ${badgeMap[s.status] || badgeMap.SUBMITTED}
     </div>
   `).join("");
 }
@@ -113,7 +106,6 @@ function p_suggestion_submitSuggestion() {
     student_id: curUid,
     name,
     detail,
-    status: "SUBMITTED",
     created_at: new Date().toISOString().replace('T', ' ').slice(0, 19)
   });
   dbSave("suggestions", list);

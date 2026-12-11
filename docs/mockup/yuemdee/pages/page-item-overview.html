@@ -36,8 +36,13 @@
 <div class="max-w-6xl mx-auto">
     <div class="flex items-center justify-between mb-1">
       <h1 class="text-2xl font-bold text-gray-800">ภาพรวมสถานะคลัง</h1>
-      <div class="flex gap-2">
-        <a href="javascript:void(0)" onclick="navigate('bulk-import')" class="bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 text-sm font-semibold rounded-xl px-4 py-2">นำเข้าแบบชุด (CSV)</a>
+      <div class="flex items-center gap-2">
+        <button onclick="p_item_overview_exportCSV()" class="bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 text-sm font-semibold rounded-xl px-4 py-2 flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer">
+          <span>📥</span> ส่งออก CSV
+        </button>
+        <a href="javascript:void(0)" onclick="navigate('bulk-import')" class="bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 text-sm font-semibold rounded-xl px-4 py-2 flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer">
+          <span>📄</span> เพิ่มสิ่งของผ่าน CSV
+        </a>
         <a href="javascript:void(0)" onclick="navigate('item-form')" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl px-4 py-2">+ เพิ่มสิ่งของ</a>
       </div>
     </div>
@@ -96,29 +101,13 @@
     
     <div class="space-y-4">
       <div>
-        <label class="block text-xs font-bold text-gray-700 mb-1.5">เลือกสถานะใหม่ที่ต้องการเปลี่ยน</label>
-        <select id="p_io_bulk_status" onchange="p_io_onBulkStatusChange(this.value)" class="w-full border border-gray-300 rounded-xl px-3.5 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+        <label class="block text-xs font-bold text-gray-700 mb-1.5">เลือกสถานะใหม่ที่ต้องการเปลี่ยน<span class="map-tag">EQUIPMENT.status</span></label>
+        <select id="p_io_bulk_status" class="w-full border border-gray-300 rounded-xl px-3.5 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
           <option value="AVAILABLE">✅ พร้อมใช้งาน (พร้อมให้ยืม)</option>
           <option value="DAMAGED">⚠️ ครุภัณฑ์เสียหาย</option>
           <option value="MAINTENANCE">🛠️ ส่งซ่อมคลัง</option>
-          <option value="RETIRED">📦 ปลดระวาง (ไม่ต้องระบุเหตุผล)</option>
+          <option value="RETIRED">📦 ปลดระวาง</option>
         </select>
-      </div>
-      <!-- Retired Notice (No Reason Needed) -->
-      <div id="p_io_bulk_retired_notice" class="hidden bg-slate-100 border border-slate-300 text-slate-800 rounded-xl p-3.5 text-xs flex items-center gap-2.5">
-        <span class="text-lg">📦</span>
-        <div>
-          <span class="font-bold">สถานะปลดระวางสำหรับครุภัณฑ์</span>
-          <p class="text-slate-600 mt-0.5">สามารถกดบันทึกสถานะได้ทันทีโดย<b>ไม่ต้องระบุเหตุผล</b></p>
-        </div>
-      </div>
-
-      <!-- Optional Note Container (Hidden when RETIRED) -->
-      <div id="p_io_bulk_note_container">
-        <label class="block text-xs font-semibold text-gray-700 mb-1.5">
-          หมายเหตุเพิ่มเติม <span class="font-normal text-gray-400">(ไม่บังคับ — เว้นว่างได้)</span>
-        </label>
-        <textarea id="p_io_bulk_note" rows="2" placeholder="ระบุเพิ่มเติมได้หากต้องการ หรือเว้นว่างไว้..." class="w-full border border-gray-300 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
       </div>
     </div>
 
@@ -200,7 +189,7 @@ function p_item_overview_init() {
                 assetTag: u.asset_tag,
                 qtyText: `<span class="text-gray-400 font-mono text-xs font-medium">—</span>`,
                 statusKey,
-                statusBadge: badge
+                statusBadge: badge + '<span class="map-tag">EQUIPMENT.status</span>'
               });
             });
           }
@@ -222,7 +211,7 @@ function p_item_overview_init() {
             item: i,
             unit: null,
             assetTag: null,
-            qtyText: `<span class="font-mono text-xs">${i.qty_available}/${i.qty_total} ${i.unit || 'ชิ้น'}</span>`,
+            qtyText: `<span class="font-mono text-xs">${i.qty_available}/${i.qty_total} ${i.unit || 'ชิ้น'}</span>` + ["qty_available", "qty_total"].map(c => `<span class="map-tag">${i.type === "material" ? "MATERIAL" : "DURABLE_MATERIAL"}.${c}</span>`).join("") + '<span class="map-tag">ITEM.unit</span>',
             statusKey,
             statusBadge
           });
@@ -241,17 +230,17 @@ function p_item_overview_init() {
           : `navigate('item-detail', {id: ${i.id}, from: 'item-overview'})`;
 
         const nameHtml = isEquip && r.unit ? `
-          <a href="javascript:void(0)" onclick="${detailNav}" class="group/item flex flex-col text-left cursor-pointer">
-            <span class="font-medium text-gray-900 group-hover/item:text-blue-600 group-hover/item:underline flex items-center gap-1.5">
-              <span>${i.image}</span>
-              <span>${i.name}</span>
+          <a href="javascript:void(0)" onclick="${detailNav}" class="group/item flex items-center gap-2.5 text-left cursor-pointer">
+            ${itemThumbHtml(i.image, "w-9 h-9 rounded-lg object-cover border border-gray-200 shrink-0")}
+            <span class="flex flex-col">
+              <span class="font-medium text-gray-900 group-hover/item:text-blue-600 group-hover/item:underline">${i.name}</span><span class="map-tag">ITEM.image</span><span class="map-tag">ITEM.name</span>
+              <span class="font-mono text-[11px] text-indigo-700 bg-indigo-50/80 border border-indigo-200 rounded px-1.5 py-0.5 w-fit mt-0.5 group-hover/item:border-blue-400 group-hover/item:bg-blue-50 transition-colors">🏷️ ${r.assetTag}</span><span class="map-tag">EQUIPMENT.asset_tag</span>
             </span>
-            <span class="font-mono text-[11px] text-indigo-700 bg-indigo-50/80 border border-indigo-200 rounded px-1.5 py-0.5 w-fit mt-0.5 group-hover/item:border-blue-400 group-hover/item:bg-blue-50 transition-colors">🏷️ ${r.assetTag}</span>
           </a>
         ` : `
-          <a href="javascript:void(0)" onclick="${detailNav}" class="group/item inline-flex items-center gap-1.5 font-medium text-gray-900 hover:text-blue-600 hover:underline cursor-pointer">
-            <span>${i.image}</span>
-            <span>${i.name}</span>
+          <a href="javascript:void(0)" onclick="${detailNav}" class="group/item inline-flex items-center gap-2.5 font-medium text-gray-900 hover:text-blue-600 hover:underline cursor-pointer">
+            ${itemThumbHtml(i.image, "w-9 h-9 rounded-lg object-cover border border-gray-200 shrink-0")}
+            <span>${i.name}</span><span class="map-tag">ITEM.image</span><span class="map-tag">ITEM.name</span>
           </a>
         `;
 
@@ -263,11 +252,11 @@ function p_item_overview_init() {
           <td class="text-center px-3 py-2">${checkboxHtml}</td>
           <td class="px-4 py-2">${nameHtml}</td>
           <td class="px-4 py-2 text-xs">${r.qtyText}</td>
-          <td class="px-4 py-2">${r.statusBadge}</td>
+          <td class="px-4 py-2">${r.statusBadge}${mapCalc(r.unit ? 'EQUIPMENT.status' : 'ITEM.base_status, DURABLE_MATERIAL.qty_available, MATERIAL.qty_available', 'สถานะที่แสดง')}</td>
           <td class="px-4 py-2 whitespace-nowrap">
             <a href="javascript:void(0)" onclick="${detailNav}" class="text-indigo-600 font-medium text-xs hover:underline mr-2.5">ดูรายละเอียด</a>
             <a href="javascript:void(0)" onclick="navigate('item-form', {id: ${i.id}})" class="text-blue-600 text-xs hover:underline mr-2.5">แก้ไข</a>
-            ${isEquip && r.unit ? `<a href="javascript:void(0)" onclick="navigate('item-status-change', {id: ${i.id}, tag: '${r.assetTag}'})" class="text-amber-600 font-medium text-xs hover:underline mr-2.5">เปลี่ยนสถานะ</a>` : (isEquip ? '' : `<a href="javascript:void(0)" onclick="navigate('item-delete', {id: ${i.id}})" class="text-red-600 text-xs hover:underline">ลบ</a>`)}
+            ${isEquip && r.unit ? `<a href="javascript:void(0)" onclick="navigate('item-status-change', {id: ${i.id}, tag: '${r.assetTag}'})" class="text-amber-600 font-medium text-xs hover:underline mr-2.5">เปลี่ยนสถานะ</a>` : (isEquip ? '' : i.type === 'durable_material' ? `<a href="javascript:void(0)" onclick="navigate('item-status-change', {id: ${i.id}})" class="text-amber-600 font-medium text-xs hover:underline">เปลี่ยนสถานะ</a>` : `<a href="javascript:void(0)" onclick="navigate('item-delete', {id: ${i.id}})" class="text-red-600 text-xs hover:underline">ลบ</a>`)}
           </td>
         </tr>`;
       }).join("");
@@ -310,25 +299,10 @@ function p_item_overview_init() {
       p_item_overview_updateSelectedCount();
     }
 
-    function p_io_onBulkStatusChange(val) {
-      const container = document.getElementById("p_io_bulk_note_container");
-      const retiredNotice = document.getElementById("p_io_bulk_retired_notice");
-      if (val === "RETIRED") {
-        if (container) container.classList.add("hidden");
-        if (retiredNotice) retiredNotice.classList.remove("hidden");
-      } else {
-        if (container) container.classList.remove("hidden");
-        if (retiredNotice) retiredNotice.classList.add("hidden");
-      }
-    }
-
     function p_item_overview_openBulkModal() {
       const chks = document.querySelectorAll(".p_io_chk:checked");
       if (chks.length === 0) return;
       document.getElementById("p_io_modal_count").textContent = chks.length;
-      document.getElementById("p_io_bulk_note").value = "";
-      const currentStatus = document.getElementById("p_io_bulk_status").value;
-      p_io_onBulkStatusChange(currentStatus);
       document.getElementById("p_io_bulk_modal").classList.remove("hidden");
     }
 
@@ -341,7 +315,6 @@ function p_item_overview_init() {
       if (chks.length === 0) return;
 
       const newStatus = document.getElementById("p_io_bulk_status").value;
-      const note = document.getElementById("p_io_bulk_note").value.trim();
 
       let allUnits = db("units");
       let items = db("items");
@@ -357,15 +330,12 @@ function p_item_overview_init() {
             // Skip borrowed units
           } else {
             u.status = newStatus;
-            if (newStatus === "AVAILABLE") {
-              u.note = "";
-            } else if (newStatus === "RETIRED") {
-              u.note = note || "";
-            } else if (note) {
-              u.note = note;
-            }
+            u.note = "";
             updatedCount++;
             affectedItemIds.add(itemId);
+            if (newStatus === "DAMAGED" || newStatus === "MAINTENANCE" || newStatus === "RETIRED") {
+              cancelQueuesForItem(itemId, tag, `ครุภัณฑ์ถูกปรับสถานะเป็น ${newStatus}`);
+            }
           }
         }
       });
@@ -396,6 +366,69 @@ function p_item_overview_init() {
       } else {
         alert(`เปลี่ยนสถานะครุภัณฑ์สำเร็จ ${updatedCount} รายการ`);
       }
+    }
+
+    function p_item_overview_exportCSV() {
+      const q = document.getElementById("p_item_overview_q")?.value.trim().toLowerCase() || "";
+      const fStatus = document.getElementById("p_item_overview_f-status")?.value || "";
+      const items = db("items") || [];
+      const allUnits = db("units") || [];
+
+      const filteredItems = items.filter(i => {
+        const matchQ = !q || i.name.toLowerCase().includes(q) || (i.type === "equipment" && allUnits.some(u => u.item_id === i.id && u.asset_tag && u.asset_tag.toLowerCase().includes(q)));
+        if (!matchQ) return false;
+
+        if (!fStatus) return true;
+
+        if (i.type === "equipment") {
+          const units = allUnits.filter(u => u.item_id === i.id);
+          if (units.length === 0) return fStatus === "unavailable";
+          if (fStatus === "available") return units.some(u => u.status === "AVAILABLE");
+          if (fStatus === "empty") return units.length > 0 && units.every(u => u.status === "BORROWED");
+          if (fStatus === "unavailable") return units.some(u => u.status === "DAMAGED" || u.status === "MAINTENANCE" || (u.status !== "AVAILABLE" && u.status !== "BORROWED" && u.status !== "RETIRED"));
+          if (fStatus === "retired") return units.some(u => u.status === "RETIRED");
+        } else {
+          const unavailable = i.base_status !== "พร้อมให้ยืม";
+          const empty = !unavailable && i.qty_available === 0;
+          let statusKey = unavailable ? "unavailable" : (empty ? "empty" : "available");
+          if (fStatus === "retired" && i.base_status === "ปลดระวาง") return true;
+          if (fStatus === "unavailable" && (unavailable || i.base_status === "ปลดระวาง")) return true;
+          return fStatus === statusKey;
+        }
+        return true;
+      });
+
+      if (filteredItems.length === 0) {
+        toastBanner("ไม่พบข้อมูลที่จะส่งออก", "error");
+        return;
+      }
+
+      let csv = "id,name,type,location,qty_total,qty_available,status\r\n";
+      filteredItems.forEach(i => {
+        const locName = i.location || positionById(i.position_id)?.name || "";
+        const cleanName = String(i.name || "").replace(/"/g, '""');
+        const cleanLoc = String(locName).replace(/"/g, '""');
+        const statusVal = i.type === "equipment" 
+          ? (i.qty_available > 0 ? "พร้อมใช้งาน" : "ไม่พร้อมใช้งาน/ถูกยืม") 
+          : (i.base_status || "พร้อมให้ยืม");
+        const cleanStatus = String(statusVal).replace(/"/g, '""');
+
+        csv += `${i.id},"${cleanName}",${i.type},"${cleanLoc}",${i.qty_total},${i.qty_available},"${cleanStatus}"\r\n`;
+      });
+
+      // UTF-8 BOM (\uFEFF) สำหรับให้โปรแกรม Excel เปิดภาษาไทยได้สมบูรณ์
+      const bom = "\uFEFF";
+      const blob = new Blob([bom + csv], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      const todayStr = new Date().toISOString().slice(0, 10);
+      a.href = URL.createObjectURL(blob);
+      a.download = `inventory_status_${todayStr}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(a.href);
+
+      toastBanner("ส่งออกข้อมูลสถานะคลัง (CSV) สำเร็จ");
     }
 </script>
 </body>

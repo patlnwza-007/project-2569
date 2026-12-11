@@ -50,7 +50,7 @@
         <label class="flex items-start gap-3 cursor-pointer">
           <input type="checkbox" id="p_request_form_is_special" onchange="p_request_form_toggleSpecial()" class="mt-1 w-4 h-4 text-amber-600 rounded border-gray-300 focus:ring-amber-500 cursor-pointer">
           <div class="flex-1">
-            <span class="text-sm font-bold text-gray-800">⚡ ขอยืมระยะยาวเป็นกรณีพิเศษ (เกินกำหนดมาตรฐาน / ยืมทั้งเทอม)</span>
+            <span class="text-sm font-bold text-gray-800">⚡ ขอยืมระยะยาวเป็นกรณีพิเศษ (เกินกำหนดมาตรฐาน / ยืมทั้งเทอม)</span><span class="map-tag">BORROW_REQUEST.is_special</span>
             <p class="text-xs text-gray-500 mt-0.5">เช่น ใช้ทำโครงงานปริญญานิพนธ์ (Senior Project), โครงการวิจัย, หรือกิจกรรมสโมสรตลอดภาคการศึกษา</p>
           </div>
         </label>
@@ -58,7 +58,7 @@
         <!-- Dynamic Expand Box -->
         <div id="p_request_form_special_box" class="hidden mt-4 pt-3 border-t border-amber-200/80 space-y-3">
           <div>
-            <label class="text-xs font-bold text-gray-700 block">📅 วันที่ประสงค์จะส่งคืน <span class="text-red-500">*</span></label>
+            <label class="text-xs font-bold text-gray-700 block">📅 วันที่ประสงค์จะส่งคืน <span class="text-red-500">*</span><span class="map-tag">BORROW_REQUEST.custom_due_date</span></label>
             <input type="date" id="p_request_form_custom_due" value="2026-11-30" min="2026-07-25" class="mt-1 border border-gray-300 rounded-lg px-3 py-1.5 text-xs text-gray-800 focus:outline-none focus:ring-2 focus:ring-amber-400 bg-white">
             <p class="text-[11px] text-gray-400 mt-0.5">* ไม่ต้องระบุเหตุผลการยืม (เจ้าหน้าที่มีสิทธิ์ปรับลดวันที่อนุญาตให้ยืมตามความเหมาะสมของคลัง)</p>
             <p id="p_request_form_err-special" class="hidden text-xs text-red-600 mt-1 font-medium">⚠️ กรุณาระบุวันที่ต้องการส่งคืน</p>
@@ -90,7 +90,7 @@ function p_request_form_init() {
         document.getElementById("p_request_form_form-box").classList.add("hidden");
         const box = document.getElementById("p_request_form_blocked-notice");
         box.classList.remove("hidden");
-        box.innerHTML = `ไม่สามารถส่งคำขอยืมได้ เนื่องจากบัญชีของคุณถูกระงับสิทธิ์การยืม (Block)<br><span class="text-xs">เหตุผล: ${stu.block_reason}</span>`;
+        box.innerHTML = `ไม่สามารถส่งคำขอยืมได้ เนื่องจากบัญชีของคุณถูกระงับสิทธิ์การยืม (Block)<br><span class="text-xs">เหตุผล: ${stu.block_reason}<span class="map-tag">BORROWER.block_reason</span></span>`;
         return;
       }
 
@@ -99,15 +99,19 @@ function p_request_form_init() {
         const serialBadge = c.asset_tag ? `<span class="bg-blue-100 text-blue-900 font-mono text-xs px-2 py-0.5 rounded border border-blue-300 font-bold ml-1">🏷️ ${c.asset_tag}</span>` : "";
         const typeText = i?.type === 'equipment' ? 'ครุภัณฑ์' : i?.type === 'durable_material' ? 'วัสดุคงทน' : 'วัสดุสิ้นเปลือง';
         const unitName = i?.unit || 'ชิ้น';
+        const dueBadge = (i && i.type !== 'material')
+          ? `<span class="text-[11px] text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full font-medium">ยืมได้ ${i.max_borrow_days || 7} วัน<span class="map-tag">${i.type === "equipment" ? "EQUIPMENT" : "DURABLE_MATERIAL"}.max_borrow_days</span> · คืนภายใน ${calcDueDateStr("2026-07-23", i.max_borrow_days || 7)}${mapCalc('EQUIPMENT.max_borrow_days, DURABLE_MATERIAL.max_borrow_days', 'วันส่งคำขอบวกจำนวนวันยืมสูงสุด')}</span>`
+          : `<span class="text-[11px] text-teal-700 bg-teal-50 border border-teal-200 px-2 py-0.5 rounded-full font-medium">เบิกใช้แล้วหมดไป (ไม่ต้องคืน)</span>${mapCalc('ITEM.item_type', 'วัสดุสิ้นเปลืองไม่ต้องคืน')}`;
         return `<div class="py-2.5 border-b border-gray-100 last:border-0">
-          <div class="flex items-center justify-between">
-            <span class="font-medium text-gray-800">${i?.image || "📦"} ${i?.name || ""} × ${c.qty} ${unitName} <span class="text-xs text-gray-400 font-normal">(${typeText})</span> ${serialBadge}</span>
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <span class="font-medium text-gray-800 inline-flex items-center gap-2 flex-wrap">${itemThumbHtml(i?.image, "w-7 h-7 rounded-md object-cover border border-gray-200 shrink-0")} <span>${i?.name || ""} × ${c.qty} ${unitName}<span class="map-tag">ITEM.image</span><span class="map-tag">ITEM.name</span><span class="map-tag">CART_ITEM.qty</span><span class="map-tag">ITEM.unit</span></span> <span class="text-xs text-gray-400 font-normal">(${typeText})</span><span class="map-tag">ITEM.item_type</span> ${serialBadge}${c.asset_tag ? '<span class="map-tag">EQUIPMENT.asset_tag</span>' : ""}</span>
+            ${dueBadge}
           </div>
           <div class="mt-2 bg-white p-2.5 rounded-xl border border-gray-200">
             <label class="block text-[11px] font-semibold text-gray-700 mb-1">
-              📸 ถ่ายรูปสภาพสิ่งของ/ตำหนิเดิมของชิ้นนี้ (ถ้ามี — เพื่อเป็นหลักฐานคุ้มครองตนเอง):
+              📷 รูปสภาพก่อนยืม <span class="text-gray-400 font-normal">(ไม่บังคับ — ถ่ายเก็บไว้เป็นหลักฐานก่อนยืม):</span><span class="map-tag">BORROW_ITEM.initial_photo</span>
             </label>
-            <input type="file" id="p_rf_photo_${idx}" accept="image/*" class="w-full text-xs text-gray-500 file:mr-2 file:py-1 file:px-2.5 file:rounded-md file:border-0 file:text-[11px] file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer" />
+            <input type="file" id="p_rf_photo_${idx}" accept="image/*" capture="environment" class="w-full text-xs text-gray-500 file:mr-2 file:py-1 file:px-2.5 file:rounded-md file:border-0 file:text-[11px] file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer" />
           </div>
         </div>`;
       }).join("");
@@ -120,13 +124,14 @@ function p_request_form_init() {
 
     function p_request_form_submitRequest() {
       const isSpecial = document.getElementById("p_request_form_is_special").checked;
-      let dueDate = null;
+      let specialDueDate = null;
 
       const cart = db("cart");
-      const returnables = cart.filter(c => {
-        const t = itemById(c.item_id)?.type;
-        return t === "equipment" || t === "durable_material";
-      });
+      if (cart.some(isCartEntryUnavailable)) {
+        toastBanner("มีรายการในตะกร้าที่ยืมไม่ได้ กรุณาตรวจสอบตะกร้าก่อนส่งคำขอ", "error");
+        navigate("cart");
+        return;
+      }
 
       if (isSpecial) {
         const customDueDate = document.getElementById("p_request_form_custom_due").value;
@@ -137,15 +142,7 @@ function p_request_form_init() {
           return;
         }
         errEl.classList.add("hidden");
-        dueDate = customDueDate;
-      } else {
-        // Calculate standard due date if cart contains equipment or durable material
-        if (returnables.length > 0) {
-          const maxDays = Math.max(...returnables.map(c => itemById(c.item_id)?.max_borrow_days || 7));
-          const targetDate = new Date("2026-07-23T00:00:00");
-          targetDate.setDate(targetDate.getDate() + maxDays);
-          dueDate = targetDate.toISOString().slice(0, 10);
-        }
+        specialDueDate = customDueDate;
       }
 
       const reqs = db("requests");
@@ -161,6 +158,9 @@ function p_request_form_init() {
         }
         const itemObj = itemById(c.item_id);
         const itemType = itemObj ? itemObj.type : "equipment";
+        const itemDueDate = itemType === "material"
+          ? null
+          : (isSpecial ? specialDueDate : calcDueDateStr("2026-07-23", itemObj?.max_borrow_days || 7));
 
         return {
           item_id: c.item_id,
@@ -169,17 +169,21 @@ function p_request_form_init() {
           equipment_id: itemType === "equipment" ? c.item_id : null,
           asset_tag: c.asset_tag || null,
           qty: c.qty || 1,
+          due_date: itemDueDate,
           initial_photo: photo
         };
       });
+
+      const returnableDueDates = requestItems.map(it => it.due_date).filter(Boolean).sort();
+      const summaryDueDate = returnableDueDates.length > 0 ? returnableDueDates[0] : null;
 
       reqs.push({
         id: newId,
         student_id: currentUserId(),
         user_id: currentUserId(),
         items: requestItems,
-        use_date: "2026-07-23",
-        due_date: dueDate,
+        due_date: summaryDueDate,
+        custom_due_date: isSpecial ? specialDueDate : null,
         is_special: isSpecial,
         status: "PENDING",
         created_at: "2026-07-23 " + new Date().toTimeString().slice(0, 5),
@@ -197,8 +201,17 @@ function p_request_form_init() {
         }
       });
 
+      // ตัดสต็อกตอนส่งคำขอ (คืนเมื่อยกเลิก/ปฏิเสธ/ติ๊กออก/ลดจำนวน)
+      const stockItems = db("items");
+      requestItems.forEach(it => {
+        const si = stockItems.find(i => i.id === Number(it.item_id));
+        if (si) si.qty_available = Math.max(0, (si.qty_available || 0) - it.qty);
+      });
+      dbSave("items", stockItems);
+
       dbSave("requests", reqs);
       dbSave("units", units);
+      useQueueClaims(cart);
       dbSave("cart", []);
       toastBanner("ส่งคำขอยืมสำเร็จ นำสิ่งของไปแสดงให้เจ้าหน้าที่ตรวจนับที่เคาน์เตอร์");
       setTimeout(() => navigate("request-list"), 700);
